@@ -414,6 +414,8 @@ function initializeCoreManagers() {
   const inference = require("./src/helpers/personalInference").registerPersonalInferenceIPC({
     ipcMain,
     userDataPath: app.getPath("userData"),
+    localSocketPath: () =>
+      require("./src/helpers/modelManagerBridge").default.serverManager?.socketPath || null,
     credentials: ipcHandlers.credentials,
     textOperationSnapshot: (request) => {
       const selected = require("./src/helpers/textOperationCapture").textOperationSnapshot(

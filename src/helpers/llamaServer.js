@@ -7,6 +7,11 @@ const { BoundedOutput } = require("./boundedOutput");
 const { killProcess } = require("../utils/process");
 const { isPortAvailable } = require("../utils/serverUtils");
 const { getSafeTempDir } = require("./safeTempDir");
+const {
+  engineSocketsSupported,
+  createEngineSocket,
+  removeEngineSocket,
+} = require("./engineSocket");
 const { app } = require("electron");
 const sidecarPidFile = require("./sidecarPidFile");
 const { BIN_SUBDIR: LLAMA_VULKAN_BIN_SUBDIR } = require("./llamaVulkanManager");
@@ -77,6 +82,10 @@ class LlamaServerManager {
   constructor() {
     this.process = null;
     this.port = null;
+    // On macOS the server listens on a Unix socket in a private per-launch
+    // directory instead of a port; see engineSocket.js.
+    this.socketDir = null;
+    this.socketPath = null;
     this.ready = false;
     this.modelPath = null;
     // draftModelPath is the REQUESTED drafter (stable across identical requests, drives
@@ -207,13 +216,14 @@ class LlamaServerManager {
   }
 
   _buildBaseArgs(modelPath, port, options = {}) {
+    // llama-server listens on a Unix socket when --host ends in ".sock".
+    const listen = this.socketPath
+      ? ["--host", this.socketPath]
+      : ["--host", "127.0.0.1", "--port", String(port)];
     const args = [
       "--model",
       modelPath,
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
+      ...listen,
       "--threads",
       String(options.threads || 4),
       // Unset, this defaults to the model's full trained context (128K+),
@@ -238,7 +248,17 @@ class LlamaServerManager {
     if (Object.keys(binaryPaths).length === 0) throw new Error("llama-server binary not found");
     if (!fs.existsSync(modelPath)) throw new Error(`Model file not found: ${modelPath}`);
 
-    this.port = await this.findAvailablePort();
+    this._closeSocket();
+    if (engineSocketsSupported()) {
+      const socket = createEngineSocket("llama");
+      if (socket) {
+        this.socketDir = socket.dir;
+        this.socketPath = socket.socketPath;
+      } else {
+        debugLogger.warn("llama-server socket unavailable, using a loopback port");
+      }
+    }
+    this.port = this.socketPath ? null : await this.findAvailablePort();
     options.signal?.throwIfAborted();
     this.modelPath = modelPath;
     // Store the REQUESTED drafter so start() compares against a stable value across
@@ -282,6 +302,7 @@ class LlamaServerManager {
     this.resetIdleTimer();
     debugLogger.info("llama-server started successfully", {
       port: this.port,
+      transport: this.socketPath ? "unix" : "tcp",
       model: path.basename(modelPath),
       backend: this.activeBackend,
       mtp: this.activeDraftModelPath !== null,
@@ -473,6 +494,7 @@ class LlamaServerManager {
         settle(() => reject(new Error(`Failed to spawn llama-server: ${error.message}`)));
       });
 
+      const launchSocketDir = this.socketDir;
       this.process.on("close", (code, signal) => {
         exitCode = code;
         exitSignal = signal;
@@ -481,6 +503,8 @@ class LlamaServerManager {
         this.process = null;
         this.stopHealthCheck();
         sidecarPidFile.clear("llama");
+        // Only this launch's directory, and only while no newer launch replaced it.
+        if (launchSocketDir && this.socketDir === launchSocketDir) this._closeSocket();
       });
 
       const getProcessInfo = () => ({ stderr: stderrOutput.toString(), exitCode, exitSignal });
@@ -568,12 +592,26 @@ class LlamaServerManager {
     this.ready = false;
   }
 
+  // Null when the server has neither a socket nor a port (stopped or crashed):
+  // a request then must not go anywhere, least of all to the default port 80.
+  _requestTarget() {
+    if (this.socketPath) return { socketPath: this.socketPath };
+    return this.port ? { hostname: "127.0.0.1", port: this.port } : null;
+  }
+
+  _closeSocket() {
+    removeEngineSocket(this.socketDir);
+    this.socketDir = null;
+    this.socketPath = null;
+  }
+
   checkHealth() {
+    const target = this._requestTarget();
+    if (!target) return Promise.resolve(false);
     return new Promise((resolve) => {
       const req = http.request(
         {
-          hostname: "127.0.0.1",
-          port: this.port,
+          ...target,
           path: "/health",
           method: "GET",
           timeout: HEALTH_CHECK_TIMEOUT_MS,
@@ -653,12 +691,13 @@ class LlamaServerManager {
    */
   _requestJson(path, body = null, timeoutMs = PREFLIGHT_TIMEOUT_MS, execution) {
     execution?.assertLive();
+    const target = this._requestTarget();
+    if (!target) return Promise.resolve(null);
     return new Promise((resolve) => {
       const payload = body === null ? null : JSON.stringify(body);
       const req = http.request(
         {
-          hostname: "127.0.0.1",
-          port: this.port,
+          ...target,
           path,
           method: payload === null ? "GET" : "POST",
           headers: payload
@@ -743,7 +782,8 @@ class LlamaServerManager {
 
   async inference(messages, options = {}) {
     options.signal?.throwIfAborted();
-    if (!this.ready || !this.process) {
+    const target = this._requestTarget();
+    if (!this.ready || !this.process || !target) {
       throw new Error("llama-server is not running");
     }
 
@@ -770,8 +810,7 @@ class LlamaServerManager {
 
       const req = http.request(
         {
-          hostname: "127.0.0.1",
-          port: this.port,
+          ...target,
           path: "/v1/chat/completions",
           method: "POST",
           headers: {
@@ -851,6 +890,7 @@ class LlamaServerManager {
     if (!this.process) {
       this.ready = false;
       this.contextSize = null;
+      this._closeSocket();
       return;
     }
 
@@ -884,6 +924,7 @@ class LlamaServerManager {
     this.process = null;
     this.ready = false;
     this.port = null;
+    this._closeSocket();
     this.modelPath = null;
     this.draftModelPath = null;
     this.activeDraftModelPath = null;
@@ -897,6 +938,7 @@ class LlamaServerManager {
       available: this.isAvailable(),
       running: this.ready && this.process !== null,
       port: this.port,
+      transport: this.socketPath ? "unix" : "tcp",
       modelPath: this.modelPath,
       modelName: this.modelPath ? path.basename(this.modelPath, ".gguf") : null,
       backend: this.activeBackend,

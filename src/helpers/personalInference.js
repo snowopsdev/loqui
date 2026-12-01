@@ -8,6 +8,7 @@ const DISCLOSURE_TASKS = new Set([
 const { randomUUID } = require("node:crypto");
 const { createAbortError } = require("./abortError");
 const { CodexAppServer } = require("./codexAppServer");
+const { createSocketFetch } = require("./engineSocket");
 const { isSecureHttpEndpoint } = require("../utils/urlUtils.ts");
 
 const {
@@ -291,13 +292,17 @@ async function createModel(
           return (guardedFetch || fetch)(url, init);
         }
       : undefined;
+  // The built-in local server may listen on a Unix socket; execute() then
+  // supplies a fetch that dials it.
+  const localFetch = provider === "local" ? fetchImpl : undefined;
+  const sdkFetch = customFetch || guardedFetch || localFetch;
   return createOpenAI({
     apiKey: apiKey || "no-key",
     baseURL: ALIASES[provider] || baseURL,
     headers: execution
       ? enterprise.openCodeHeaders
       : require("./openCodeSession").openCodeSessionHeaders(ALIASES[provider] || baseURL),
-    ...(customFetch || guardedFetch ? { fetch: customFetch || guardedFetch } : {}),
+    ...(sdkFetch ? { fetch: sdkFetch } : {}),
   }).chat(model);
 }
 
@@ -314,6 +319,8 @@ function registerPersonalInferenceIPC({
   getEnterpriseConfig = () => ({}),
   waitForAdmission = async () => {},
   fetchImpl,
+  // Where the built-in llama-server listens when it uses a Unix socket.
+  localSocketPath = () => null,
   textOperationSnapshot = () => ({}),
   authorizeTextOperation = () => true,
   onTextOperationIssued = () => {},
@@ -652,7 +659,11 @@ function registerPersonalInferenceIPC({
         request.disableThinking,
         captured ? captured.enterprise : enterprise?.executor,
         material,
-        fetchImpl,
+        // A portless local URL means the server used a socket; if it has since
+        // stopped, the socket fetch fails rather than falling through to port 80.
+        request.provider === "local" && (localSocketPath() || !new URL(request.baseUrl).port)
+          ? createSocketFetch(localSocketPath)
+          : fetchImpl,
         execution
       );
       execution?.assertLive();

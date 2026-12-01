@@ -200,9 +200,13 @@ class ReasoningService extends BaseReasoningService {
       else provider = resolveInferenceProvider(provider, model);
       if (provider === "local") {
         const server = await window.electronAPI.llamaServerStart(model);
-        if (!server.success || !server.port)
+        if (!server.success)
           throw new Error(server.error || "Could not start the local text model.");
-        config = { ...config, baseUrl: `http://127.0.0.1:${server.port}/v1` };
+        // Without a port the server listens on a Unix socket, which main dials itself.
+        config = {
+          ...config,
+          baseUrl: server.port ? `http://127.0.0.1:${server.port}/v1` : "http://127.0.0.1/v1",
+        };
       }
       if (controller.signal.aborted) return;
       request = {

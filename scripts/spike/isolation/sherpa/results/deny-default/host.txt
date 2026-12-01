@@ -1,0 +1,8 @@
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+arm64
+Tue Dec  1 20:31:42 UTC 2026
+expected: The quick brown fox jumps over the lazy dog. Every word stays on this computer.
+profile=deny-default
+audio_seconds=4.702500

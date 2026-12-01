@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+arm64
+Tue Dec  1 20:32:00 UTC 2026
+qdrant 1.19.1
+profile=deny-default

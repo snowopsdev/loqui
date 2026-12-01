@@ -92,6 +92,8 @@ temp/
 # Logs
 logs
 *.log
+# Spike evidence: measured logs are the record (Plan 07, Task 0).
+!scripts/spike/isolation/**/results/**/*.log
 
 # Runtime data
 pids
@@ -346,3 +348,7 @@ credentials.json
 release/
 core
 core.*
+
+# Python bytecode
+__pycache__/
+*.pyc

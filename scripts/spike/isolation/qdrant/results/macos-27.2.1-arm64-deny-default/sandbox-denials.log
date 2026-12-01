@@ -1,0 +1,30 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 15:32:00.123 E  kernel[0:d6b26b] (Sandbox) Sandbox: qdrant(43845) deny(1) file-read-data /dev/dtracehelper
+2026-12-01 15:32:00.124 E  kernel[0:d6a9c0] (Sandbox) Sandbox: qdrant(43845) deny(1) mach-lookup com.apple.system.notification_center
+2026-12-01 15:32:00.124 E  kernel[0:d6a9c0] (Sandbox) Sandbox: qdrant(43845) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:00.124 E  kernel[0:d6b26b] (Sandbox) Sandbox: qdrant(43845) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:00.124 E  kernel[0:d6a73f] (Sandbox) Sandbox: qdrant(43845) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:00.124 E  kernel[0:d6b26b] (Sandbox) Sandbox: qdrant(43845) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:01.053 E  kernel[0:d6b411] (Sandbox) Sandbox: qdrant(43845) deny(1) network-outbound
+2026-12-01 15:32:01.053 E  kernel[0:d6b411] (Sandbox) Sandbox: qdrant(43845) deny(1) network-bind
+2026-12-01 15:32:01.053 E  kernel[0:d6b411] (Sandbox) Sandbox: qdrant(43845) deny(1) network-inbound
+2026-12-01 15:32:01.053 E  kernel[0:d6b411] (Sandbox) Sandbox: qdrant(43845) deny(1) mach-lookup
+2026-12-01 15:32:01.053 E  kernel[0:d6b411] (Sandbox) Sandbox: qdrant(43845) deny(1) file-read-data
+2026-12-01 15:32:02.489 E  kernel[0:d6b4b3] (Sandbox) Sandbox: qdrant(44012) deny(1) file-read-data /dev/dtracehelper
+2026-12-01 15:32:02.490 E  kernel[0:d6a9c0] (Sandbox) Sandbox: qdrant(44012) deny(1) mach-lookup com.apple.system.notification_center
+2026-12-01 15:32:02.490 E  kernel[0:d6a9c0] (Sandbox) Sandbox: qdrant(44012) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:02.490 E  kernel[0:d6b4b3] (Sandbox) Sandbox: qdrant(44012) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:02.490 E  kernel[0:d6a73f] (Sandbox) Sandbox: qdrant(44012) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:02.490 E  kernel[0:d6b4b3] (Sandbox) Sandbox: qdrant(44012) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:02.519 E  kernel[0:d6b4da] (Sandbox) Sandbox: qdrant(44012) deny(1) network-bind local:*:19303
+2026-12-01 15:32:10.571 E  kernel[0:d6b76c] (Sandbox) Sandbox: qdrant(44290) deny(1) file-read-data /dev/dtracehelper
+2026-12-01 15:32:10.572 E  kernel[0:d6a73f] (Sandbox) Sandbox: qdrant(44290) deny(1) mach-lookup com.apple.system.notification_center
+2026-12-01 15:32:10.572 E  kernel[0:d6a73f] (Sandbox) Sandbox: qdrant(44290) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:10.572 E  kernel[0:d6b76c] (Sandbox) Sandbox: qdrant(44290) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:10.572 E  kernel[0:d6a73f] (Sandbox) Sandbox: qdrant(44290) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:10.572 E  kernel[0:d6b76c] (Sandbox) Sandbox: qdrant(44290) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:10.602 E  kernel[0:d6b794] (Sandbox) Sandbox: qdrant(44290) deny(1) network-bind local:*:19304
+2026-12-01 15:32:19.405 E  kernel[0:d6b891] (Sandbox) Sandbox: qdrant(44571) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:19.405 E  kernel[0:d6ba6b] (Sandbox) Sandbox: qdrant(44571) deny(1) file-read-data /private/etc/passwd
+2026-12-01 15:32:19.406 E  kernel[0:d6b891] (Sandbox) Sandbox: qdrant(44571) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+2026-12-01 15:32:19.406 E  kernel[0:d6ba6b] (Sandbox) Sandbox: qdrant(44571) deny(1) file-read-data /private/etc/passwd

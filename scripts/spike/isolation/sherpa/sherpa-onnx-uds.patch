@@ -1,0 +1,246 @@
+diff --git a/sherpa-onnx/csrc/offline-websocket-server-impl.cc b/sherpa-onnx/csrc/offline-websocket-server-impl.cc
+index b7ae912..7d3842c 100644
+--- a/sherpa-onnx/csrc/offline-websocket-server-impl.cc
++++ b/sherpa-onnx/csrc/offline-websocket-server-impl.cc
+@@ -3,6 +3,7 @@
+ // Copyright (c)  2022-2023  Xiaomi Corporation
+ 
+ #include "sherpa-onnx/csrc/offline-websocket-server-impl.h"
++#include "sherpa-onnx/csrc/websocket-unix-socket.h"
+ 
+ #include <algorithm>
+ #include <iostream>
+@@ -283,12 +284,17 @@ void OfflineWebsocketServer::Close(connection_hdl hdl,
+   server_.get_alog().write(websocketpp::log::alevel::app, os.str());
+ }
+ 
+-void OfflineWebsocketServer::Run(uint16_t port) {
+-  server_.set_reuse_addr(true);
+-  // Loqui: accept connections on the loopback interface only. Upstream
+-  // listens on every IPv4 interface and has no host option.
+-  server_.listen(asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), port));
+-  server_.start_accept();
++void OfflineWebsocketServer::Run(uint16_t port, const std::string &unix_socket) {
++  if (!unix_socket.empty()) {
++    ListenOnUnixSocket(&server_, unix_socket);
++  } else {
++    server_.set_reuse_addr(true);
++    // Loqui: accept connections on the loopback interface only. Upstream
++    // listens on every IPv4 interface and has no host option.
++    server_.listen(
++        asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), port));
++    server_.start_accept();
++  }
+ }
+ 
+ }  // namespace sherpa_onnx
+diff --git a/sherpa-onnx/csrc/offline-websocket-server-impl.h b/sherpa-onnx/csrc/offline-websocket-server-impl.h
+index 9ea88d5..54c57c9 100644
+--- a/sherpa-onnx/csrc/offline-websocket-server-impl.h
++++ b/sherpa-onnx/csrc/offline-websocket-server-impl.h
+@@ -132,7 +132,8 @@ class OfflineWebsocketServer {
+   asio::io_context &GetConnectionContext() { return io_conn_; }
+   server &GetServer() { return server_; }
+ 
+-  void Run(uint16_t port);
++  // Loqui: listens on unix_socket instead of TCP when it is not empty.
++  void Run(uint16_t port, const std::string &unix_socket = "");
+ 
+   const OfflineWebsocketServerConfig &GetConfig() const { return config_; }
+ 
+diff --git a/sherpa-onnx/csrc/offline-websocket-server.cc b/sherpa-onnx/csrc/offline-websocket-server.cc
+index 19a39fd..faa4151 100644
+--- a/sherpa-onnx/csrc/offline-websocket-server.cc
++++ b/sherpa-onnx/csrc/offline-websocket-server.cc
+@@ -66,6 +66,12 @@ int32_t main(int32_t argc, char *argv[]) {
+ 
+   po.Register("port", &port, "The port on which the server will listen.");
+ 
++  // Loqui: listen on this Unix socket path instead of TCP.
++  std::string unix_socket;
++  po.Register("unix-socket", &unix_socket,
++              "If set, listen on this Unix socket path, which must not "
++              "exist, instead of TCP. --port is then ignored.");
++
+   config.Register(&po);
+   po.DisableOption("sample-rate");
+ 
+@@ -88,10 +94,14 @@ int32_t main(int32_t argc, char *argv[]) {
+   asio::io_context io_work;  // for neural network and decoding
+ 
+   sherpa_onnx::OfflineWebsocketServer server(io_conn, io_work, config);
+-  server.Run(port);
++  server.Run(port, unix_socket);
+ 
+   SHERPA_ONNX_LOGE("Started!");
+-  SHERPA_ONNX_LOGE("Listening on: 127.0.0.1:%d", port);
++  if (unix_socket.empty()) {
++    SHERPA_ONNX_LOGE("Listening on: 127.0.0.1:%d", port);
++  } else {
++    SHERPA_ONNX_LOGE("Listening on: unix:%s", unix_socket.c_str());
++  }
+   SHERPA_ONNX_LOGE("Number of work threads: %d", num_work_threads);
+ 
+   // give some work to do for the io_work pool
+diff --git a/sherpa-onnx/csrc/online-websocket-server-impl.cc b/sherpa-onnx/csrc/online-websocket-server-impl.cc
+index 971b677..1a6126a 100644
+--- a/sherpa-onnx/csrc/online-websocket-server-impl.cc
++++ b/sherpa-onnx/csrc/online-websocket-server-impl.cc
+@@ -3,6 +3,7 @@
+ // Copyright (c)  2022-2023  Xiaomi Corporation
+ 
+ #include "sherpa-onnx/csrc/online-websocket-server-impl.h"
++#include "sherpa-onnx/csrc/websocket-unix-socket.h"
+ #include "sherpa-onnx/csrc/macros.h"
+ 
+ #include <iostream>
+@@ -249,12 +250,17 @@ OnlineWebsocketServer::OnlineWebsocketServer(
+       });
+ }
+ 
+-void OnlineWebsocketServer::Run(uint16_t port) {
+-  server_.set_reuse_addr(true);
+-  // Loqui: accept connections on the loopback interface only. Upstream
+-  // listens on every IPv4 interface and has no host option.
+-  server_.listen(asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), port));
+-  server_.start_accept();
++void OnlineWebsocketServer::Run(uint16_t port, const std::string &unix_socket) {
++  if (!unix_socket.empty()) {
++    ListenOnUnixSocket(&server_, unix_socket);
++  } else {
++    server_.set_reuse_addr(true);
++    // Loqui: accept connections on the loopback interface only. Upstream
++    // listens on every IPv4 interface and has no host option.
++    server_.listen(
++        asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), port));
++    server_.start_accept();
++  }
+   auto recognizer_config = config_.decoder_config.recognizer_config;
+   int32_t warm_up = recognizer_config.model_config.warm_up;
+   const std::string &model_type = recognizer_config.model_config.model_type;
+diff --git a/sherpa-onnx/csrc/online-websocket-server-impl.h b/sherpa-onnx/csrc/online-websocket-server-impl.h
+index b7bd189..ba6ba28 100644
+--- a/sherpa-onnx/csrc/online-websocket-server-impl.h
++++ b/sherpa-onnx/csrc/online-websocket-server-impl.h
+@@ -133,7 +133,8 @@ class OnlineWebsocketServer {
+                                  asio::io_context &io_work,  // NOLINT
+                                  const OnlineWebsocketServerConfig &config);
+ 
+-  void Run(uint16_t port);
++  // Loqui: listens on unix_socket instead of TCP when it is not empty.
++  void Run(uint16_t port, const std::string &unix_socket = "");
+ 
+   const OnlineWebsocketServerConfig &GetConfig() const { return config_; }
+   asio::io_context &GetConnectionContext() { return io_conn_; }
+diff --git a/sherpa-onnx/csrc/online-websocket-server.cc b/sherpa-onnx/csrc/online-websocket-server.cc
+index 47832fe..8036779 100644
+--- a/sherpa-onnx/csrc/online-websocket-server.cc
++++ b/sherpa-onnx/csrc/online-websocket-server.cc
+@@ -55,6 +55,12 @@ int32_t main(int32_t argc, char *argv[]) {
+ 
+   po.Register("port", &port, "The port on which the server will listen.");
+ 
++  // Loqui: listen on this Unix socket path instead of TCP.
++  std::string unix_socket;
++  po.Register("unix-socket", &unix_socket,
++              "If set, listen on this Unix socket path, which must not "
++              "exist, instead of TCP. --port is then ignored.");
++
+   config.Register(&po);
+ 
+   if (argc == 1) {
+@@ -76,10 +82,14 @@ int32_t main(int32_t argc, char *argv[]) {
+   asio::io_context io_work;  // for neural network and decoding
+ 
+   sherpa_onnx::OnlineWebsocketServer server(io_conn, io_work, config);
+-  server.Run(port);
++  server.Run(port, unix_socket);
+ 
+   SHERPA_ONNX_LOGE("Started!");
+-  SHERPA_ONNX_LOGE("Listening on: 127.0.0.1:%d", port);
++  if (unix_socket.empty()) {
++    SHERPA_ONNX_LOGE("Listening on: 127.0.0.1:%d", port);
++  } else {
++    SHERPA_ONNX_LOGE("Listening on: unix:%s", unix_socket.c_str());
++  }
+   SHERPA_ONNX_LOGE("Number of work threads: %d", num_work_threads);
+ 
+   // give some work to do for the io_work pool
+diff --git a/sherpa-onnx/csrc/websocket-unix-socket.h b/sherpa-onnx/csrc/websocket-unix-socket.h
+new file mode 100644
+index 0000000..2a5b63f
+--- /dev/null
++++ b/sherpa-onnx/csrc/websocket-unix-socket.h
+@@ -0,0 +1,72 @@
++// sherpa-onnx/csrc/websocket-unix-socket.h
++//
++// Loqui: serve the WebSocket servers on a Unix domain socket instead of TCP,
++// so they can run in a sandbox that denies all IP networking.
++//
++// websocketpp's asio transport only knows TCP sockets. Rather than fork it,
++// accept on a Unix socket here and hand each accepted descriptor to a normal
++// websocketpp connection. Its tcp::socket only reads, writes, shuts down and
++// closes the descriptor, which works on any stream socket; asking it for the
++// peer address (log lines only) prints a meaningless address.
++
++#ifndef SHERPA_ONNX_CSRC_WEBSOCKET_UNIX_SOCKET_H_
++#define SHERPA_ONNX_CSRC_WEBSOCKET_UNIX_SOCKET_H_
++
++#include <unistd.h>
++
++#include <memory>
++#include <string>
++
++#include "asio.hpp"  // NOLINT
++#include "sherpa-onnx/csrc/macros.h"
++#include "websocketpp/config/asio_no_tls.hpp"
++#include "websocketpp/server.hpp"
++
++namespace sherpa_onnx {
++
++using UnixAcceptor = asio::local::stream_protocol::acceptor;
++
++inline void AcceptOnUnixSocket(
++    websocketpp::server<websocketpp::config::asio> *server,
++    std::shared_ptr<UnixAcceptor> acceptor) {
++  acceptor->async_accept([server, acceptor](
++                             const asio::error_code &ec,
++                             asio::local::stream_protocol::socket peer) {
++    if (ec == asio::error::operation_aborted) return;
++    if (!ec) {
++      websocketpp::lib::error_code wec;
++      auto con = server->get_connection(wec);
++      asio::error_code aec;
++      int fd = peer.release(aec);
++      if (con && !aec) con->get_raw_socket().assign(asio::ip::tcp::v4(), fd, aec);
++      if (con && !aec) {
++        con->start();
++      } else if (fd >= 0) {
++        ::close(fd);
++      }
++    }
++    AcceptOnUnixSocket(server, acceptor);
++  });
++}
++
++// Listens on `path`, which must not exist yet. Exits on failure.
++inline void ListenOnUnixSocket(
++    websocketpp::server<websocketpp::config::asio> *server,
++    const std::string &path) {
++  std::shared_ptr<UnixAcceptor> acceptor;
++  try {
++    // bind() creates the socket file; it fails if `path` already exists.
++    acceptor = std::make_shared<UnixAcceptor>(
++        server->get_io_service(), asio::local::stream_protocol::endpoint(path),
++        /*reuse_addr=*/false);
++  } catch (const std::exception &e) {
++    SHERPA_ONNX_LOGE("Failed to listen on unix socket %s: %s", path.c_str(),
++                     e.what());
++    SHERPA_ONNX_EXIT(-1);
++  }
++  AcceptOnUnixSocket(server, acceptor);
++}
++
++}  // namespace sherpa_onnx
++
++#endif  // SHERPA_ONNX_CSRC_WEBSOCKET_UNIX_SOCKET_H_

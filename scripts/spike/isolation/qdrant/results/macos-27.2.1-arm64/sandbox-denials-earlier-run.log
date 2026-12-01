@@ -1,0 +1,3 @@
+# From an earlier run of test-macos.sh on the same machine, 12:00 local.
+# The kernel Sandbox log de-duplicates repeated violations, so later runs' log queries came back empty.
+2026-12-01 12:00:50.579 E  kernel[0:d02d4a] (Sandbox) Sandbox: qdrant(18260) deny(1) network-bind local:*:19303

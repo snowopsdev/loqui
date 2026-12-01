@@ -1,0 +1,26 @@
+COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+qdrant  38055 USER    6u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER    7u  unix 0xd96cacae60c2a0c5      0t0      ->0xfaeef67f2faf104a
+qdrant  38055 USER    8u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   12u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   16u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   20u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   21u  unix 0x8424595302a97865      0t0      RUNDIR/sandboxed-uds.sock
+qdrant  38055 USER   25u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   31u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   35u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   39u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   43u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   47u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   51u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   55u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   59u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   63u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   67u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   71u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   75u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   79u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   83u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   87u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   91u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5
+qdrant  38055 USER   95u  unix 0xfaeef67f2faf104a      0t0      ->0xd96cacae60c2a0c5

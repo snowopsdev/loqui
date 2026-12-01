@@ -1,0 +1,31 @@
+profile=deny-ip-uds
+codesign: CodeDirectory v=20500 size=453 flags=0x10000(runtime) hashes=3+7 location=embedded
+codesign: Signature size=8974
+codesign: Authority=Developer ID Application: REDACTED
+codesign: Authority=Developer ID Certification Authority
+codesign: Authority=Apple Root CA
+codesign: TeamIdentifier=REDACTED
+gatekeeper: /Applications/Loqui.app: accepted
+gatekeeper: source=Notarized Developer ID
+startup_to_health_s sandboxed=.2
+health={"status":"ok"}
+completion=' the city of Paris. It is the most populous city'
+predicted_per_second=291.9
+log: 0.00.025.430 I   - MTL0    : Apple M5 Pro (38338 MiB, 38338 MiB free)
+log: 0.00.140.329 I srv  llama_server: server is listening on unix:///private/tmp/d16.SuVsvZ/llama.sock
+verify: sandboxed=yes
+verify: network-outbound(no filter)=denied
+verify: network-bind(no filter)=denied
+verify: network-inbound(no filter)=denied
+verify: mach-lookup(no filter)=allowed
+verify: file-read-data(no filter)=allowed
+latency_median_s sandboxed_unix_socket=0.121598
+startup_to_health_s unsandboxed=.3
+verify-control: sandboxed=no
+verify-control: network-outbound(no filter)=allowed
+verify-control: network-bind(no filter)=allowed
+verify-control: network-inbound(no filter)=allowed
+verify-control: mach-lookup(no filter)=allowed
+verify-control: file-read-data(no filter)=allowed
+latency_median_s unsandboxed_tcp_loopback=0.122832
+tcp-bind: 0.00.028.312 E srv         start: couldn't bind HTTP server socket, hostname: 0.0.0.0, port: 18555

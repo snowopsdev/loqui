@@ -1,0 +1,7 @@
+(version 1)
+; The profile Plan 07 measured and rejected (Task 0). Kept as a control.
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+(allow network-bind (local ip "localhost:*"))

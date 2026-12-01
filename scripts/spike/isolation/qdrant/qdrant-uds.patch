@@ -1,0 +1,56 @@
+--- a/src/actix/mod.rs
++++ b/src/actix/mod.rs
+@@ -197,6 +197,36 @@
+             settings.service.http_client_disconnect_timeout_sec,
+         );
+ 
++        // A Unix socket replaces the TCP listener entirely (no TCP port is opened).
++        #[cfg(unix)]
++        if let Some(socket_path) = settings.service.unix_socket_path.as_deref() {
++            if settings.service.enable_tls {
++                return Err(io::Error::other(
++                    "service.unix_socket_path does not support enable_tls",
++                ));
++            }
++            // Never unlink an existing path: it could be a live service's socket.
++            // Callers pass a fresh per-launch path in a private directory.
++            if fs_err::symlink_metadata(socket_path).is_ok() {
++                return Err(io::Error::new(
++                    io::ErrorKind::AlreadyExists,
++                    format!(
++                        "service.unix_socket_path {socket_path} already exists; refusing to replace it"
++                    ),
++                ));
++            }
++            log::info!("TLS disabled for REST API (Unix socket)");
++            let server = server.bind_uds(socket_path)?;
++            log::info!("Qdrant HTTP listening on unix:{socket_path}");
++            return server.run().await;
++        }
++        #[cfg(not(unix))]
++        if settings.service.unix_socket_path.is_some() {
++            return Err(io::Error::other(
++                "service.unix_socket_path is only supported on Unix",
++            ));
++        }
++
+         let port = settings.service.http_port;
+         let bind_addr = format!("{}:{}", settings.service.host, port);
+ 
+--- a/src/settings.rs
++++ b/src/settings.rs
+@@ -34,6 +34,14 @@
+     #[serde(default)]
+     pub metrics_port: Option<u16>,
+ 
++    /// If specified (Unix only), the REST API listens on this Unix domain socket path
++    /// instead of `host:http_port`. TLS is not supported on the socket. Startup fails if
++    /// the path already exists; use a fresh path in a directory private to the caller.
++    /// The path must be in a directory only the caller controls, because the existence
++    /// check and the bind are not atomic.
++    #[serde(default)]
++    pub unix_socket_path: Option<String>,
++
+     pub max_request_size_mb: usize,
+     pub max_workers: Option<usize>,
+     /// Keep-alive timeout for incoming HTTP connections in seconds.

@@ -1,0 +1,6 @@
+sandboxed=yes
+network-outbound(no filter)=denied
+network-bind(no filter)=denied
+network-inbound(no filter)=denied
+mach-lookup(no filter)=allowed
+file-read-data(no filter)=allowed

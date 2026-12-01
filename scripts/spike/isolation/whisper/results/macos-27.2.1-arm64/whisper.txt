@@ -1,0 +1,42 @@
+model=ggml-base.en.bin sha256=a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002
+binary_sha256=ad3e8cb6da70ef9722c27cc1874ad18efd7cc40720999221288b73913d48649a
+spoken=The quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
+audio=5.700938s 16 kHz mono PCM16
+sandboxed: listener=unix held by server pid (lsof, before any request)
+sandboxed: node_socketPath_health=200 {"status":"ok"}
+sandboxed: first_request curl_exit=0 http=200 s=0.057299
+sandboxed: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
+sandboxed: matches_spoken=yes
+sandboxed: warm_ok=5/5 curl_exit/http=0/200 0/200 0/200 0/200 0/200 warm_times_s=0.054366 0.045237 0.045059 0.044036 0.044013 median_s=0.045059
+sandboxed: verify: sandboxed=yes
+sandboxed: verify: network-outbound(no filter)=denied
+sandboxed: verify: network-bind(no filter)=denied
+sandboxed: verify: network-inbound(no filter)=denied
+sandboxed: verify: mach-lookup(no filter)=allowed
+sandboxed: verify: file-read-data(no filter)=allowed
+sandboxed: log: whisper_init_with_params_no_state: use gpu    = 1
+sandboxed: log: ggml_metal_device_init: GPU name:   MTL0 (Apple M5 Pro)
+sandboxed: log: whisper_backend_init_gpu: using MTL0 backend
+sandboxed: log: ggml_metal_init: found device: Apple M5 Pro
+sandboxed: log: whisper server listening at unix:<RUN>/whisper.sock
+bind-sandboxed-tcp-any: args=--host 0.0.0.0 --port 19101 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=0.0.0.0 port=19101
+bind-sandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=127.0.0.1 port=19102
+bind-sandboxed-other-sock: args=--host <RUN>/other.sock outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=<RUN>/other.sock port=8080
+bind-unsandboxed-unassigned-ip: args=--host 192.0.2.1 --port 19101 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=192.0.2.1 port=19101
+bind-unsandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=bound exit=0 lsof_listener=yes error=none listening=whisper server listening at http://127.0.0.1:19102
+control: listener=tcp held by server pid (lsof, before any request)
+control: first_request curl_exit=0 http=200 s=0.057904
+control: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
+control: matches_spoken=yes
+control: warm_ok=5/5 curl_exit/http=0/200 0/200 0/200 0/200 0/200 warm_times_s=0.055451 0.046509 0.045775 0.044448 0.044377 median_s=0.045775
+control: verify: sandboxed=no
+control: verify: network-outbound(no filter)=allowed
+control: verify: network-bind(no filter)=allowed
+control: verify: network-inbound(no filter)=allowed
+control: verify: mach-lookup(no filter)=allowed
+control: verify: file-read-data(no filter)=allowed
+control: log: whisper_init_with_params_no_state: use gpu    = 1
+control: log: ggml_metal_device_init: GPU name:   MTL0 (Apple M5 Pro)
+control: log: whisper_backend_init_gpu: using MTL0 backend
+control: log: ggml_metal_init: found device: Apple M5 Pro
+control: log: whisper server listening at http://127.0.0.1:19100

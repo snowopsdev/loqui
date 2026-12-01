@@ -1,0 +1,50 @@
+<jemalloc>: option background_thread currently supports pthread only
+           _                 _    
+  __ _  __| |_ __ __ _ _ __ | |_  
+ / _` |/ _` | '__/ _` | '_ \| __| 
+| (_| | (_| | | | (_| | | | | |_  
+ \__, |\__,_|_|  \__,_|_| |_|\__| 
+    |_|                           
+
+Version: 1.19.1
+Access web UI at http://localhost:19301/dashboard
+Agentic Skills: https://skills.qdrant.tech/
+
+2026-12-01T17:26:23.666901Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-01T17:26:23.666912Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-01T17:26:23.666983Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/sandboxed-grpc/storage/raft_state.json
+2026-12-01T17:26:23.688645Z  INFO qdrant: Distributed mode disabled
+2026-12-01T17:26:23.688660Z  INFO qdrant: Telemetry reporting disabled
+2026-12-01T17:26:23.688930Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-01T17:26:23.688948Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-01T17:26:23.688961Z  INFO qdrant::actix: TLS disabled for REST API (Unix socket)
+2026-12-01T17:26:23.689028Z  INFO qdrant::actix: Qdrant HTTP listening on unix:RUNDIR/sandboxed-grpc.sock
+2026-12-01T17:26:23.689037Z  INFO actix_server::builder: starting 17 workers
+2026-12-01T17:26:23.689045Z  INFO actix_server::server: Actix runtime found; starting in Actix runtime
+2026-12-01T17:26:23.689051Z  INFO actix_server::server: starting service: "actix-web-service-"RUNDIR/sandboxed-grpc.sock"", workers: 17, listening on: "RUNDIR/sandboxed-grpc.sock" (pathname)
+2026-12-01T17:26:23.692908Z  INFO qdrant::tonic: Qdrant gRPC listening on 19304
+2026-12-01T17:26:23.692921Z  INFO qdrant::tonic: TLS disabled for gRPC API
+2026-12-01T17:26:23.693706Z ERROR qdrant: Error while starting gRPC server: transport error
+2026-12-01T17:26:31.726781Z  INFO actix_server::server: SIGTERM received; starting graceful shutdown
+2026-12-01T17:26:31.726819Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726840Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726867Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726878Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726829Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726833Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726839Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726834Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726821Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726844Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726831Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726851Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726857Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726860Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726819Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726857Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726880Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:26:31.726819Z  INFO actix_server::accept: accept thread stopped
+Error: transport error
+
+Caused by:
+    Operation not permitted (os error 1)

@@ -1,0 +1,14 @@
+LISTEN IP_3:47811
+LISTEN IP_2:47811
+LISTEN IP_1:47811
+LISTEN /private/tmp/d16.BlIzkt/host.sock
+ACCEPT IP_3 from self
+ACCEPT IP_2 from self
+ACCEPT unix from unix
+ACCEPT IP_3 from self
+ACCEPT IP_2 from self
+ACCEPT unix from unix
+ACCEPT IP_3 from self
+ACCEPT IP_2 from self
+ACCEPT IP_3 from self
+ACCEPT IP_2 from self

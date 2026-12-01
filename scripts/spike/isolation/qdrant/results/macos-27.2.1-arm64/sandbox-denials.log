@@ -1,6 +1,6 @@
 Timestamp               Ty Process[PID:TID]
-2026-12-01 12:20:28.644 E  kernel[0:d0f075] (Sandbox) Sandbox: qdrant(32952) deny(1) network-outbound
-2026-12-01 12:20:28.644 E  kernel[0:d0f075] (Sandbox) Sandbox: qdrant(32952) deny(1) network-bind
-2026-12-01 12:20:28.644 E  kernel[0:d0f075] (Sandbox) Sandbox: qdrant(32952) deny(1) network-inbound
-2026-12-01 12:20:29.732 E  kernel[0:d0f161] (Sandbox) Sandbox: qdrant(33092) deny(1) network-bind local:*:19303
-2026-12-01 12:20:37.806 E  kernel[0:d0f25a] (Sandbox) Sandbox: qdrant(33156) deny(1) network-bind local:*:19304
+2026-12-01 12:23:46.250 E  kernel[0:d1144b] (Sandbox) Sandbox: qdrant(35721) deny(1) network-outbound
+2026-12-01 12:23:46.250 E  kernel[0:d1144b] (Sandbox) Sandbox: qdrant(35721) deny(1) network-bind
+2026-12-01 12:23:46.250 E  kernel[0:d1144b] (Sandbox) Sandbox: qdrant(35721) deny(1) network-inbound
+2026-12-01 12:23:47.503 E  kernel[0:d11528] (Sandbox) Sandbox: qdrant(35854) deny(1) network-bind local:*:19303
+2026-12-01 12:23:55.580 E  kernel[0:d11695] (Sandbox) Sandbox: qdrant(35975) deny(1) network-bind local:*:19304

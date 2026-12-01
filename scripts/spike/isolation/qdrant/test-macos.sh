@@ -55,6 +55,16 @@ start() {
 # stop PID: signal and reap one of our own children.
 stop() { kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; }
 q() { curl -s --max-time 10 ${CURL[@]+"${CURL[@]}"} "$@"; }
+is2xx() { [[ "$1" =~ ^2[0-9][0-9]$ ]]; }
+# rq ARGS...: one request; prints the body, plus a NOT_2XX line when the status
+# is outside 200-299 (then returns 1).
+rq() {
+  local out code
+  out=$(q -w '\n%{http_code}' "$@") || { echo "CURL_FAILED"; return 1; }
+  code=${out##*$'\n'}; out=${out%$'\n'*}
+  printf '%s\n' "$out"
+  is2xx "$code" || { echo "NOT_2XX http=$code"; return 1; }
+}
 port_free() { ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 # ready NAME PID ENDPOINT: true only if our PID is alive, answers /readyz with 2xx on the
 # expected endpoint, and that endpoint (socket path or TCP port) is held by our PID.
@@ -63,7 +73,7 @@ ready() {
   local name="$1" pid="$2" ep="$3" ok=0
   for _ in $(seq 1 100); do
     kill -0 "$pid" 2>/dev/null || break
-    if q --fail -o /dev/null "$BASE/readyz"; then ok=1; break; fi  # 2xx only
+    if is2xx "$(q -o /dev/null -w '%{http_code}' "$BASE/readyz")"; then ok=1; break; fi
     sleep 0.2
   done
   if [ "$ok" = 1 ] && kill -0 "$pid" 2>/dev/null; then
@@ -96,29 +106,45 @@ json.dump({"query": noisy, "limit": 3, "filter": {"must": [{"key": "even", "matc
 EOF
 
 # exercise LABEL: create collection, upsert, query, search, filtered query, 5 timed queries.
+# Every request must return HTTP 200-299; a non-2xx response is recorded as a failure,
+# and its body is not counted as a result (and its time not counted as a latency sample).
 exercise() {
-  local label="$1"
-  say "[$label] create collection: $(q -X PUT "$BASE/collections/notes" -H content-type:application/json \
-      -d '{"vectors":{"size":384,"distance":"Cosine"}}')"
-  say "[$label] upsert 200 points: $(q -X PUT "$BASE/collections/notes/points?wait=true" \
-      -H content-type:application/json --data-binary @"$RUN/points.json")"
-  say "[$label] count: $(q -X POST "$BASE/collections/notes/points/count" -H content-type:application/json -d '{"exact":true}')"
-  local top
-  top=$(q -X POST "$BASE/collections/notes/points/query" -H content-type:application/json --data-binary @"$RUN/query.json")
-  say "[$label] query (near id 42): $(echo "$top" | python3 -c 'import sys,json; r=json.load(sys.stdin)["result"]["points"]; print([(p["id"], round(p["score"],4), p["payload"]["title"]) for p in r])')"
-  say "[$label] query top-1 is 42: $(echo "$top" | python3 -c 'import sys,json; print(json.load(sys.stdin)["result"]["points"][0]["id"] == 42)')"
-  say "[$label] search (legacy endpoint): $(q -X POST "$BASE/collections/notes/points/search" -H content-type:application/json --data-binary @"$RUN/search.json" \
-      | python3 -c 'import sys,json; print([(p["id"], round(p["score"],4)) for p in json.load(sys.stdin)["result"]])')"
-  say "[$label] query filtered to odd ids: $(q -X POST "$BASE/collections/notes/points/query" -H content-type:application/json --data-binary @"$RUN/query-filter.json" \
-      | python3 -c 'import sys,json; print([(p["id"], round(p["score"],4)) for p in json.load(sys.stdin)["result"]["points"]])')"
-  q -o /dev/null -X POST "$BASE/collections/notes/points/query" -H content-type:application/json --data-binary @"$RUN/query.json"  # warm-up
-  local times=()
+  local label="$1" bad=0 out
+  # chk NAME OUT RC: record a request; on non-2xx mark the case failed.
+  chk() { if [ "$3" = 0 ]; then say "[$label] $1: $2"; else bad=$((bad + 1)); say "[$label] $1: FAILED ($2)"; fi; }
+  local J=(-H content-type:application/json)
+  out=$(rq -X PUT "$BASE/collections/notes" "${J[@]}" -d '{"vectors":{"size":384,"distance":"Cosine"}}'); chk "create collection" "$out" $?
+  out=$(rq -X PUT "$BASE/collections/notes/points?wait=true" "${J[@]}" --data-binary @"$RUN/points.json"); chk "upsert 200 points" "$out" $?
+  out=$(rq -X POST "$BASE/collections/notes/points/count" "${J[@]}" -d '{"exact":true}'); chk "count" "$out" $?
+  local top rc
+  top=$(rq -X POST "$BASE/collections/notes/points/query" "${J[@]}" --data-binary @"$RUN/query.json"); rc=$?
+  if [ "$rc" = 0 ]; then
+    chk "query (near id 42)" "$(echo "$top" | python3 -c 'import sys,json; r=json.load(sys.stdin)["result"]["points"]; print([(p["id"], round(p["score"],4), p["payload"]["title"]) for p in r])')" 0
+    chk "query top-1 is 42" "$(echo "$top" | python3 -c 'import sys,json; print(json.load(sys.stdin)["result"]["points"][0]["id"] == 42)')" 0
+  else
+    chk "query (near id 42)" "$top" 1
+  fi
+  out=$(rq -X POST "$BASE/collections/notes/points/search" "${J[@]}" --data-binary @"$RUN/search.json"); rc=$?
+  [ "$rc" = 0 ] && out=$(echo "$out" | python3 -c 'import sys,json; print([(p["id"], round(p["score"],4)) for p in json.load(sys.stdin)["result"]])')
+  chk "search (legacy endpoint)" "$out" $rc
+  out=$(rq -X POST "$BASE/collections/notes/points/query" "${J[@]}" --data-binary @"$RUN/query-filter.json"); rc=$?
+  [ "$rc" = 0 ] && out=$(echo "$out" | python3 -c 'import sys,json; print([(p["id"], round(p["score"],4)) for p in json.load(sys.stdin)["result"]["points"]])')
+  chk "query filtered to odd ids" "$out" $rc
+  out=$(q -o /dev/null -w '%{http_code}' -X POST "$BASE/collections/notes/points/query" "${J[@]}" --data-binary @"$RUN/query.json")  # warm-up
+  is2xx "$out" || chk "warm-up query" "http=$out" 1
+  local times=() r
   for _ in 1 2 3 4 5; do
-    times+=("$(q -o /dev/null -w '%{time_total}' -X POST "$BASE/collections/notes/points/query" \
-      -H content-type:application/json --data-binary @"$RUN/query.json")")
+    r=$(q -o /dev/null -w '%{http_code} %{time_total}' -X POST "$BASE/collections/notes/points/query" \
+      "${J[@]}" --data-binary @"$RUN/query.json")
+    if is2xx "${r%% *}"; then times+=("${r#* }"); else chk "timed query" "http=${r%% *}" 1; fi
   done
-  say "[$label] query latency s (5 runs): ${times[*]}"
-  say "[$label] query latency median s: $(printf '%s\n' "${times[@]}" | sort -n | sed -n 3p)"
+  say "[$label] query latency s (2xx runs: ${#times[@]}/5): ${times[*]-}"
+  if [ "${#times[@]}" = 5 ]; then
+    say "[$label] query latency median s: $(printf '%s\n' "${times[@]}" | sort -n | sed -n 3p)"
+  else
+    say "[$label] query latency median s: n/a (not all 5 requests returned 2xx)"
+  fi
+  say "[$label] all data requests returned 2xx: $([ "$bad" = 0 ] && echo yes || echo "no ($bad failed)")"
 }
 
 T0="$(date '+%Y-%m-%d %H:%M:%S')"

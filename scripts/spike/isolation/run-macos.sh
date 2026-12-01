@@ -44,10 +44,12 @@ if [ -n "$MODEL" ]; then
   # Median of 5 timed requests after one warm-up; every request must return HTTP 200,
   # or the result is FAILED rather than a number.
   median() {
-    local t ok=1 times=()
+    local r ok=1 times=()
     for _ in 1 2 3 4 5 6; do
-      t=$(curl -s --fail -o /dev/null -w "%{time_total}" "$@" -H content-type:application/json -d "$REQ") || ok=0
-      times+=("$t")
+      # curl --fail would let 3xx through, so check the status code itself.
+      r=$(curl -s -o /dev/null -w "%{http_code} %{time_total}" "$@" -H content-type:application/json -d "$REQ") || ok=0
+      [ "${r%% *}" = 200 ] || ok=0
+      times+=("${r#* }")
     done
     [ "$ok" = 1 ] && printf '%s\n' "${times[@]:1}" | sort -n | sed -n 3p || echo FAILED
   }

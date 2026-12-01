@@ -10,40 +10,40 @@ Version: 1.19.1
 Access web UI at http://localhost:19301/dashboard
 Agentic Skills: https://skills.qdrant.tech/
 
-2026-12-01T17:20:37.779917Z  WARN qdrant::settings: Config file not found: config/config
-2026-12-01T17:20:37.779928Z  WARN qdrant::settings: Config file not found: config/development
-2026-12-01T17:20:37.779998Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/sandboxed-grpc/storage/raft_state.json
-2026-12-01T17:20:37.803423Z  INFO qdrant: Distributed mode disabled
-2026-12-01T17:20:37.803441Z  INFO qdrant: Telemetry reporting disabled
-2026-12-01T17:20:37.803709Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
-2026-12-01T17:20:37.803725Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
-2026-12-01T17:20:37.803738Z  INFO qdrant::actix: TLS disabled for REST API (Unix socket)
-2026-12-01T17:20:37.803803Z  INFO qdrant::actix: Qdrant HTTP listening on unix:RUNDIR/sandboxed-grpc.sock
-2026-12-01T17:20:37.803813Z  INFO actix_server::builder: starting 17 workers
-2026-12-01T17:20:37.803822Z  INFO actix_server::server: Actix runtime found; starting in Actix runtime
-2026-12-01T17:20:37.803828Z  INFO actix_server::server: starting service: "actix-web-service-"RUNDIR/sandboxed-grpc.sock"", workers: 17, listening on: "RUNDIR/sandboxed-grpc.sock" (pathname)
-2026-12-01T17:20:37.807696Z  INFO qdrant::tonic: Qdrant gRPC listening on 19304
-2026-12-01T17:20:37.807712Z  INFO qdrant::tonic: TLS disabled for gRPC API
-2026-12-01T17:20:37.808531Z ERROR qdrant: Error while starting gRPC server: transport error
-2026-12-01T17:20:45.839558Z  INFO actix_server::server: SIGTERM received; starting graceful shutdown
-2026-12-01T17:20:45.839591Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839615Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839629Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839597Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839599Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839601Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839590Z  INFO actix_server::accept: accept thread stopped
-2026-12-01T17:20:45.839604Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839608Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839597Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839611Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839612Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839619Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839590Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839625Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839634Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839626Z  INFO actix_server::worker: shutting down idle worker
-2026-12-01T17:20:45.839593Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:23:55.556426Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-01T17:23:55.556437Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-01T17:23:55.556509Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/sandboxed-grpc/storage/raft_state.json
+2026-12-01T17:23:55.577557Z  INFO qdrant: Distributed mode disabled
+2026-12-01T17:23:55.577573Z  INFO qdrant: Telemetry reporting disabled
+2026-12-01T17:23:55.577863Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-01T17:23:55.577881Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-01T17:23:55.577893Z  INFO qdrant::actix: TLS disabled for REST API (Unix socket)
+2026-12-01T17:23:55.577953Z  INFO qdrant::actix: Qdrant HTTP listening on unix:RUNDIR/sandboxed-grpc.sock
+2026-12-01T17:23:55.577963Z  INFO actix_server::builder: starting 17 workers
+2026-12-01T17:23:55.577972Z  INFO actix_server::server: Actix runtime found; starting in Actix runtime
+2026-12-01T17:23:55.577976Z  INFO actix_server::server: starting service: "actix-web-service-"RUNDIR/sandboxed-grpc.sock"", workers: 17, listening on: "RUNDIR/sandboxed-grpc.sock" (pathname)
+2026-12-01T17:23:55.581726Z  INFO qdrant::tonic: Qdrant gRPC listening on 19304
+2026-12-01T17:23:55.581739Z  INFO qdrant::tonic: TLS disabled for gRPC API
+2026-12-01T17:23:55.582518Z ERROR qdrant: Error while starting gRPC server: transport error
+2026-12-01T17:24:03.612261Z  INFO actix_server::server: SIGTERM received; starting graceful shutdown
+2026-12-01T17:24:03.612294Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612313Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612299Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612293Z  INFO actix_server::accept: accept thread stopped
+2026-12-01T17:24:03.612317Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612318Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612307Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612323Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612298Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612310Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612293Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612331Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612306Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612337Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612340Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612343Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612346Z  INFO actix_server::worker: shutting down idle worker
+2026-12-01T17:24:03.612348Z  INFO actix_server::worker: shutting down idle worker
 Error: transport error
 
 Caused by:

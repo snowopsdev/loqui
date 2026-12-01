@@ -348,3 +348,7 @@ credentials.json
 release/
 core
 core.*
+
+# Python bytecode
+__pycache__/
+*.pyc

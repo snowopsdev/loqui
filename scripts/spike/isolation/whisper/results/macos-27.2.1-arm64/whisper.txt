@@ -2,11 +2,12 @@ model=ggml-base.en.bin sha256=a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb
 binary_sha256=ad3e8cb6da70ef9722c27cc1874ad18efd7cc40720999221288b73913d48649a
 spoken=The quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 audio=5.700938s 16 kHz mono PCM16
+sandboxed: listener=unix held by server pid (lsof, before any request)
 sandboxed: node_socketPath_health=200 {"status":"ok"}
+sandboxed: first_request http=200 s=0.056925
 sandboxed: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 sandboxed: matches_spoken=yes
-sandboxed: first_request_s=0.064422 warm_times_s=0.055697 0.046804 0.046315 0.046662 0.045010 median_s=0.046662
-sandboxed: listener=unix held by server pid (lsof)
+sandboxed: warm_ok=5/5 http_codes=200 200 200 200 200 warm_times_s=0.054243 0.044898 0.044656 0.044190 0.044110 median_s=0.044656
 sandboxed: verify: sandboxed=yes
 sandboxed: verify: network-outbound(no filter)=denied
 sandboxed: verify: network-bind(no filter)=denied
@@ -23,10 +24,11 @@ bind-sandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=refused 
 bind-sandboxed-other-sock: args=--host <RUN>/other.sock outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=<RUN>/other.sock port=8080
 bind-unsandboxed-unassigned-ip: args=--host 192.0.2.1 --port 19101 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=192.0.2.1 port=19101
 bind-unsandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=bound exit=0 lsof_listener=yes error=none listening=whisper server listening at http://127.0.0.1:19102
+control: listener=tcp held by server pid (lsof, before any request)
+control: first_request http=200 s=0.063871
 control: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 control: matches_spoken=yes
-control: first_request_s=0.068223 warm_times_s=0.055478 0.045611 0.046039 0.045278 0.045619 median_s=0.045619
-control: listener=tcp held by server pid (lsof)
+control: warm_ok=5/5 http_codes=200 200 200 200 200 warm_times_s=0.044899 0.044962 0.044935 0.044264 0.044078 median_s=0.044899
 control: verify: sandboxed=no
 control: verify: network-outbound(no filter)=allowed
 control: verify: network-bind(no filter)=allowed

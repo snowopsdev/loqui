@@ -8,21 +8,21 @@ gatekeeper: /Applications/Loqui.app: accepted
 gatekeeper: source=Notarized Developer ID
 health={"status":"ok"}
 completion=' the city of Paris. It is the most populous city'
-predicted_per_second=292.6
-log: 0.00.036.963 I   - MTL0    : Apple M5 Pro (38338 MiB, 38338 MiB free)
-log: 0.00.321.801 I srv  llama_server: server is listening on unix:///private/tmp/d16.aHmNZr/llama.sock
+predicted_per_second=303.2
+log: 0.00.041.728 I   - MTL0    : Apple M5 Pro (38338 MiB, 38338 MiB free)
+log: 0.00.156.249 I srv  llama_server: server is listening on unix:///private/tmp/d16.BlIzkt/llama.sock
 verify: sandboxed=yes
 verify: network-outbound(no filter)=denied
 verify: network-bind(no filter)=denied
 verify: network-inbound(no filter)=denied
 verify: mach-lookup(no filter)=allowed
 verify: file-read-data(no filter)=allowed
-latency_median_s sandboxed_unix_socket=0.121722
+latency_median_s sandboxed_unix_socket=0.120181
 verify-control: sandboxed=no
 verify-control: network-outbound(no filter)=allowed
 verify-control: network-bind(no filter)=allowed
 verify-control: network-inbound(no filter)=allowed
 verify-control: mach-lookup(no filter)=allowed
 verify-control: file-read-data(no filter)=allowed
-latency_median_s unsandboxed_tcp_loopback=0.120979
-tcp-bind: 0.00.025.435 E srv         start: couldn't bind HTTP server socket, hostname: 0.0.0.0, port: 18555
+latency_median_s unsandboxed_tcp_loopback=0.119636
+tcp-bind: 0.00.025.891 E srv         start: couldn't bind HTTP server socket, hostname: 0.0.0.0, port: 18555

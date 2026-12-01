@@ -1,0 +1,15 @@
+spawned.pid=10952
+ready.ms=46.5
+verify.ms=23.2
+verify.sandboxed=yes
+verify.network-outbound=denied
+verify.network-bind=denied
+verify.network-inbound=denied
+verify.mach-lookup=denied
+verify.file-read-data=denied
+decision=go
+exec=ok
+exec.ms=71.0
+engine.controlChannel=released (EOF while the engine runs)
+engine.exit=0
+main.exit=0

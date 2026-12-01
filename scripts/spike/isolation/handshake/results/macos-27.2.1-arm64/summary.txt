@@ -1,0 +1,27 @@
+PASS probe-deny-default: main verified, sent the go-ahead, and the probe ran
+PASS probe-deny-default: exec reported by EOF on fd 3
+PASS probe-deny-default: probe output identical to the sandbox-exec run
+PASS probe-deny-default: main exit 0
+PASS llama-deny-default: health and completion over the socket, engine verified
+PASS llama-deny-default: completion returned HTTP 200
+PASS llama-deny-default: after exec: same PID, still sandboxed with every checked operation denied
+PASS llama-deny-default: after exec: the engine holds no copy of the control channel
+PASS llama-deny-default: after exec: the PID runs llama-server
+PASS llama-deny-default: engine wrote its log through Node's stdio pipes
+PASS probe-deny-ip-uds: network-only requirement: go
+PASS probe-deny-ip-uds-strict: full requirement: refused (mach-lookup, file-read-data allowed)
+PASS probe-deny-ip-uds-strict: engine never ran
+PASS allow-all: refused although sandboxed=yes
+PASS allow-all: engine never ran
+PASS allow-all: main exit 3
+PASS fake-launcher: refused: sandboxed=no
+PASS fake-launcher: engine never ran
+PASS missing-param: launcher exit 70 before ready
+PASS missing-param: engine never ran
+PASS no-ack: launcher exit 71
+PASS no-ack: engine never ran
+PASS bad-ack: launcher exit 71
+PASS bad-ack: engine never ran
+PASS exec-outside: exec failed with EPERM
+PASS exec-outside: launcher exit 72
+failed=0

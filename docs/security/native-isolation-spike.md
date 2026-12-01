@@ -4,7 +4,7 @@ Status: **macOS D16 candidates measured. All four engines work, with patches, in
 
 This report records measurements. It does not claim isolation for any shipped build. Plan 07's merge gate is unchanged: native models must work inside independently verified strict-loopback isolation on macOS arm64 (D16), and Linux must pass the D15 boundary proofs. An independent review of this evidence is still required.
 
-Probe sources, profiles and the runner are in [`scripts/spike/isolation/`](../../scripts/spike/isolation/). Raw results are in [`results/macos-27.2.1-arm64/`](../../scripts/spike/isolation/results/macos-27.2.1-arm64/) (deny-IP profile) and [`results/macos-27.2.1-arm64-deny-default/`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/) (deny-by-default profile). The runner redacts its own output: the host's addresses become `IP_1`… (here `IP_1` is the Tailscale IPv6 address, `IP_2` Tailscale IPv4 and `IP_3` the LAN address), and the user, host name and signing identity are replaced.
+Probe sources, profiles and the runner are in [`scripts/spike/isolation/`](../../scripts/spike/isolation/). Raw results are in [`results/macos-27.2.1-arm64/`](../../scripts/spike/isolation/results/macos-27.2.1-arm64/) (deny-IP profile), [`results/macos-27.2.1-arm64-deny-default/`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/) (deny-by-default profile) and [`handshake/results/`](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/) (pre-exec handshake). The runner redacts its own output: the host's addresses become `IP_1`… (here `IP_1` is the Tailscale IPv6 address, `IP_2` Tailscale IPv4 and `IP_3` the LAN address), and the user, host name and signing identity are replaced.
 
 ## macOS (D16)
 
@@ -99,7 +99,7 @@ A child's own report is not evidence. From outside the child, main can ask the k
 - **It does show** that the process is sandboxed, and that the profile's default for network operations is deny.
 - **It does not show** the decision for each address or path. For example, the one allowed Unix socket is not visible this way. The per-endpoint results come from the probe.
 
-A launcher stub could apply the profile itself, then block before `exec` until main has checked its PID this way and acknowledged. The sandbox carries across `exec` and into descendants. Neither that stub nor the handshake was built in this run.
+The [pre-exec handshake](#the-pre-exec-handshake) runs this check before the engine starts, on the PID that becomes the engine.
 
 ### The stricter candidate: deny by default
 
@@ -140,6 +140,46 @@ Two things main must do for this profile:
 
 The engines ask for more than the profile gives, and they work without it. Qdrant's committed denial log shows `/etc/passwd`, `opendirectoryd.libinfo`, `notification_center` and `/dev/dtracehelper` denied, besides its TCP binds ([`sandbox-denials.log`](../../scripts/spike/isolation/qdrant/results/macos-27.2.1-arm64-deny-default/sandbox-denials.log)). In manual runs of `llama-server` and `whisper-server` while drafting the profile (denial logs not committed), they were also denied `bsd.dirhelper` (the per-user cache directory), `opendirectoryd.membership`, `logd`, `tccd.system`, `windowserver.active`, `DiskArbitration`, `coreservicesd`, `analyticsd` and the global preferences file.
 
+### The pre-exec handshake
+
+With `sandbox-exec`, main checks the engine only after it is already running. The handshake moves the check before the engine's first instruction ([`handshake/`](../../scripts/spike/isolation/handshake/)). Main spawns a small launcher ([`launcher.c`](../../scripts/spike/isolation/handshake/launcher.c)) instead of the engine, with a private control channel on fd 3:
+1. The launcher reads the profile, changes to `WORK` and applies the profile to itself with `sandbox_init_with_parameters`. If the profile doesn't load, it exits 70.
+2. It writes `sandboxed PID` on fd 3 and blocks.
+3. Main ([`main.js`](../../scripts/spike/isolation/handshake/main.js), in Node as Loqui's main would run it) checks that the PID is the one it spawned, then asks the kernel about it with `sandbox_check` (`verify`). It sends `exec` only if the process is sandboxed and every operation it requires is denied. Otherwise it kills the launcher.
+4. On exactly `exec`, the launcher marks fd 3 close-on-exec and execs the engine. On end-of-file or any other bytes, it exits 71 without exec.
+
+The PID main checked is the engine:
+- `exec` keeps the PID.
+- The sandbox carries across `exec` and cannot be removed.
+- Main is the parent, so the PID cannot be reused before main reaps it.
+
+After the go-ahead, the launcher reports every failure on fd 3 before it exits (`exec-failed REASON`, exit 72). So end-of-file with no such line tells main the exec happened. End-of-file on the socket pair also means no process holds the launcher's end any more, so a running engine kept no copy of the channel. Main requires the three network operations to be denied by default; for deny-default it was also given `mach-lookup` and `file-read-data`.
+
+**Results** (one run of [`test-macos.sh`](../../scripts/spike/isolation/handshake/test-macos.sh), 26 of 26 checks passed, [summary](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/summary.txt)):
+
+| Case | What main saw | Engine |
+|---|---|---|
+| Probe under deny-default | Sandboxed, all five operations denied; go-ahead sent; exec reported by end-of-file | Ran. Output identical, line for line, to the same probe under `sandbox-exec` |
+| `llama-server` under deny-default | As above. After exec: same PID, image `llama-server`, still sandboxed with all five denied, control channel released | Healthy on its socket; completion `" the city of Paris. It is the most populous city"` through Node's `socketPath`. Its log reached main through Node's stdio pipes |
+| Probe under deny-IP, network-only requirement | Go-ahead | Ran |
+| Probe under deny-IP, all five required | Refused: `mach-lookup` and `file-read-data` allowed | Never ran |
+| Profile that sandboxes but allows everything ([`allow-all.sb`](../../scripts/spike/isolation/handshake/allow-all.sb)) | Refused, although `sandboxed=yes` | Never ran |
+| Launcher that claims to be sandboxed but isn't ([`fake-launcher.sh`](../../scripts/spike/isolation/handshake/fake-launcher.sh)) | Refused: `sandboxed=no` | Never ran |
+| `SOCK` parameter missing | No ready line; launcher exit 70 (`invalid data type of path filter`) | Never ran |
+| Main closes the channel without the go-ahead | Launcher exit 71 | Never ran |
+| Main sends `nope` | `no-exec` reply, launcher exit 71 | Never ran |
+| Engine outside `ENGINE` (`/usr/bin/true`) | `exec-failed Operation not permitted`, launcher exit 72 | Denied by the sandbox |
+
+"Never ran" means none of the probe's output appeared in the engine log.
+
+**Cost.** In this run, main had the ready line about 8 ms after spawn and `verify` took about 1.5 ms, so the engine started about 11 ms after spawn. The first case of the run, which started cold, took 71 ms. `llama-server` then took 6.9 s to a healthy socket, the Metal start cost of deny-default described under Cost.
+
+**What this does not cover:**
+- **The check is per operation, not per profile.** Main learns that the process is sandboxed and that each named operation is denied by default. It does not see which profile was applied, or the one allowed socket.
+- **The engine binary is opened by path at exec.** A file swapped into `ENGINE` between the check and the exec would run, inside the same sandbox. Signed engine builds and an `ENGINE` directory only main can write are the answer; neither is part of this run.
+- **`verify` is a separate helper.** Main ran it as a subprocess. A shipped main would call `sandbox_check` through a small native module or ship the helper signed.
+- **Engines tested:** `llama-server` and the probe. whisper, sherpa and Qdrant were not run through the launcher; they ran under the same profile with `sandbox-exec` only.
+
 ### Cost
 
 These samples show no material request latency difference for any engine, under either profile (5 timed requests per case, so this is a description, not a statistical result).
@@ -153,7 +193,7 @@ The likely cause, from manual runs whose denial logs are not committed, is Metal
 
 ### Residual risks and open items
 
-- **Deprecated and private interfaces.** `sandbox-exec` is marked deprecated in its man page, though it works on 27.2.1. `sandbox_check` is private, and so is `sandbox_init_with_parameters`, which a launcher stub would call. A macOS update could change or remove any of them. Each release needs a re-check on the new macOS.
+- **Deprecated and private interfaces.** `sandbox-exec` is marked deprecated in its man page, though it works on 27.2.1. `sandbox_check` is private, and so is `sandbox_init_with_parameters`, which the handshake's launcher calls. A macOS update could change or remove any of them. Each release needs a re-check on the new macOS.
 - **`(allow default)` in the deny-IP profile.** It leaves IPC, files and process creation open, as the deny-default table shows. Deny-default closes them for every engine, so it is the candidate to review.
 - **What deny-default still allows.** `MTLCompilerService` is an Apple XPC service the engine sends shader source to. File metadata is visible system-wide, so an engine can test whether a path exists, and read its size and times. Reading the system's libraries and frameworks is allowed, and `sysctl` reads are allowed. These were not tested for misuse.
 - **Engines.** All four engines now work inside the boundary, but three of them need patches we would carry:
@@ -163,7 +203,7 @@ The likely cause, from manual runs whose denial logs are not committed, is Metal
 
   The sherpa patch passes a Unix socket to websocketpp as its TCP socket type. That only works because the pinned websocketpp never sets TCP options on the socket.
 - **Socket permissions.** Each socket file gets the process umask, so its directory being private is what restricts access.
-- **Not covered by these measurements:** under deny-default, services and IOKit classes beyond those the probe named were not enumerated; they are denied by the profile's default, but only the listed ones were observed. Also not covered: the pre-exec handshake, and TCC and microphone behaviour for helpers. The notarized build was tested only with the stock `llama-server`. The patched engines were local builds.
+- **Not covered by these measurements:** under deny-default, services and IOKit classes beyond those the probe named were not enumerated; they are denied by the profile's default, but only the listed ones were observed. Also not covered: TCC and microphone behaviour for helpers. The notarized build was tested only with the stock `llama-server`. The patched engines were local builds.
 
 ### Verdict
 
@@ -175,8 +215,8 @@ The likely cause, from manual runs whose denial logs are not committed, is Metal
 - **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost is a slower start for the Metal engines (about 7 s).
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
+- **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 11 ms per launch.
 - **D16 is still not met.** These outstanding items keep it open:
-  - the pre-exec launcher handshake;
   - a decision on the Metal startup cost under deny-default;
   - shipping signed builds of the patched engines;
   - the main-side transport changes;

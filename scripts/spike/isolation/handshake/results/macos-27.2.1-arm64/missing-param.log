@@ -1,0 +1,2 @@
+sandbox initialization failed: invalid data type of path filter; expected pattern, got boolean
+launcher: sandbox_init_with_parameters failed: invalid data type of path filter; expected pattern, got boolean

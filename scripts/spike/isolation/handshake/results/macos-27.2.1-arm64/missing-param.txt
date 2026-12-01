@@ -1,0 +1,4 @@
+spawned.pid=11184
+ready=EOF before ready
+launcher.exit=70
+main.exit=4

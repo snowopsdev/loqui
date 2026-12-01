@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+arm64
+Tue Dec  1 22:28:48 UTC 2026
+node v24.14.0

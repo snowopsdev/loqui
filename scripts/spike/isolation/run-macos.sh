@@ -70,8 +70,9 @@ if [ -n "$MODEL" ]; then
   "${SBX[@]}" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host "$SOCK" -ngl 99 -c 2048 > "$OUT/llama-server.log" 2>&1 &
   P=$!
-  for _ in $(seq 1 450); do curl -s --unix-socket "$SOCK" http://x/health | grep -q ok && break; sleep 0.2; done
-  echo "startup_to_health_s sandboxed=$(echo "$(now) - $T0" | bc)" >> "$L"
+  UP=FAILED
+  for _ in $(seq 1 450); do curl -s --unix-socket "$SOCK" http://x/health | grep -q ok && { UP=$(echo "$(now) - $T0" | bc); break; }; sleep 0.2; done
+  echo "startup_to_health_s sandboxed=$UP" >> "$L"
   echo "health=$(curl -s --unix-socket "$SOCK" http://x/health)" >> "$L"
   curl -s --unix-socket "$SOCK" http://x/completion -H content-type:application/json \
     -d '{"prompt":"The capital of France is","n_predict":12,"temperature":0}' \
@@ -85,10 +86,11 @@ if [ -n "$MODEL" ]; then
   else
     "$BIN/llama-server-darwin-arm64" -m "$MODEL" --host 127.0.0.1 --port 18556 -ngl 99 -c 2048 > "$OUT/llama-server-control.log" 2>&1 &
     P=$!; T0=$(now)
-    for _ in $(seq 1 450); do curl -s http://127.0.0.1:18556/health | grep -q ok && break; sleep 0.2; done
-    echo "startup_to_health_s unsandboxed=$(echo "$(now) - $T0" | bc)" >> "$L"
+    UP=FAILED
+    for _ in $(seq 1 450); do curl -s http://127.0.0.1:18556/health | grep -q ok && { UP=$(echo "$(now) - $T0" | bc); break; }; sleep 0.2; done
     # Only measure the control if the listener on 18556 is the server this script started.
     if lsof -nP -a -p "$P" -iTCP:18556 -sTCP:LISTEN > /dev/null 2>&1; then
+      echo "startup_to_health_s unsandboxed=$UP" >> "$L"
       "$RUN/verify" "$P" | sed 's/^/verify-control: /' >> "$L"
       echo "latency_median_s unsandboxed_tcp_loopback=$(median http://127.0.0.1:18556/completion)" >> "$L"
     else
@@ -99,7 +101,7 @@ if [ -n "$MODEL" ]; then
   # The same binary, asked to listen on TCP inside the sandbox, must fail to bind.
   "${SBX[@]}" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host 0.0.0.0 --port 18555 -c 512 > "$OUT/llama-server-tcp.log" 2>&1 &
-  # It binds only after loading the model (several seconds), so wait for it to exit.
+  # Under deny-default, Metal initialization takes several seconds before the bind, so wait for it to exit.
   P=$!; for _ in $(seq 1 60); do kill -0 "$P" 2>/dev/null || break; sleep 1; done
   if kill -0 "$P" 2>/dev/null; then echo "tcp-bind: STILL RUNNING after 60 s" >> "$L"; kill "$P"; fi
   wait "$P" 2>/dev/null

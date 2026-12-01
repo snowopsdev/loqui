@@ -104,12 +104,12 @@ A launcher stub could apply the profile itself, then block before `exec` until m
 ### The stricter candidate: deny by default
 
 [`deny-default.sb`](../../scripts/spike/isolation/deny-default.sb) starts from `(deny default)` and allows only what the four engines needed. Main passes four real paths per launch: `ENGINE` (the engine's directory), `DATA` (the model), `WORK` (the per-launch directory) and `SOCK` (the socket inside `WORK`). A missing parameter makes the profile fail to load, so it fails closed. The profile allows:
-- **Programs:** running only from `ENGINE`. No `fork` or `posix_spawn`.
-- **Files:** reading system libraries and frameworks (`/System`, `/usr/lib`, `/usr/share`, `/Library/Apple`), the time zone data, `/dev/random` and `/dev/urandom`, `ENGINE` and `DATA`; reading and writing `WORK`. File metadata (`stat`) is readable everywhere, so `realpath` works; directory listings and contents are not.
+- **Programs:** running only from `ENGINE`. No `fork` or `posix_spawn`. Process information and signals for itself only, `sysctl` reads, and disk-space queries.
+- **Files:** reading system libraries and frameworks (`/System`, `/usr/lib`, `/usr/share`, `/Library/Apple`), the time zone data, `/dev/random` and `/dev/urandom`, `ENGINE` and `DATA`; reading and writing `WORK`, `/dev/null`, `/dev/zero` and the process's own descriptors under `/dev/fd`. File metadata (`stat`) is readable everywhere, so `realpath` works; directory listings and contents are not.
 - **GPU:** the `AGXDeviceUserClient` and `IOSurfaceRootUserClient` IOKit clients, and one XPC service, Apple's `MTLCompilerService`, which compiles Metal shaders. The engine can hand that service read access to `ENGINE` only.
 - **Network:** the one Unix socket, as in the deny-IP profile.
 
-No other Mach or XPC service is reachable, and no other IOKit client, shared memory or file path. The engines' scripts take `PROFILE=deny-default`, and every engine run in this section used the same profile file.
+Everything else, including every other Mach or XPC service, IOKit client, shared memory and file path, falls to the profile's default deny. The probe observed that only for the services and paths it names below. The engines' scripts take `PROFILE=deny-default`, and every engine run in this section used the same profile file.
 
 **Boundary results.** The probe runs in all four profiles in one run. Every network row in the table above came out the same under deny-default as under the deny-IP candidate, for the root process (deny-default has no grandchild; see below): `EPERM` for every IP connect, send and bind, only the allowed socket worked, and the host fixture logged no accepts from either. The difference is the rest of the system:
 
@@ -119,13 +119,13 @@ No other Mach or XPC service is reachable, and no other IOKit client, shared mem
 | `posix_spawn("/usr/bin/true")` | ran | **ran** | `EPERM` |
 | `fork` | ok | ok | `EPERM` |
 | Mach lookup of `cfnetwork.cfnetworkagent`, `SystemConfiguration.configd`, `pasteboard.1`, `coreservices.appleevents`, `tccd`, `windowserver.active` | found | **found** | `kr=1100` |
-| Mach lookup of the seven services the deny-IP profile lists | found | `kr=1100` | `kr=1100` |
+| Mach lookup of the seven services the deny-IP profile lists | found, except `networkd` `kr=1102` (it doesn't exist here) | `kr=1100` | `kr=1100` |
 
 Because `fork` is denied, the deny-default probe has no grandchild run, and it exits 1 for that reason ([`deny-default.txt`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/deny-default.txt)). Under the deny-IP profile the grandchild ran and matched the root, as before ([`deny-ip-uds.txt`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/deny-ip-uds.txt)).
 
 `verify` also asked about `mach-lookup` and `file-read-data`. For every sandboxed engine both were denied as a whole, next to the three network operations. Every unsandboxed control allowed all five.
 
-**Engines.** Every engine passed the same tests as under the deny-IP profile, using the same patched binaries: it did its real work, refused TCP and any other socket path, and `verify` reported it sandboxed. No engine needed a per-engine rule.
+**Engines.** Every engine passed the same tests as under the deny-IP profile, using the same patched binaries: it did its real work, refused to listen on TCP, and `verify` reported it sandboxed. whisper and both sherpa servers were also refused a second socket path inside `WORK`; llama and Qdrant were not tested for that. No engine needed a per-engine rule.
 
 | Engine | Inside deny-default | Median of 5, sandboxed (socket) vs unsandboxed (TCP) |
 |---|---|---|
@@ -138,15 +138,15 @@ Two things main must do for this profile:
 - **Set the working directory to `WORK`.** `getcwd()` is denied anywhere else, and `whisper-server` aborts when it fails.
 - **Expect a slower start for Metal engines.** See Cost.
 
-The engines ask for more than the profile gives, and they work without it. Denied on every run: `bsd.dirhelper` (the per-user cache directory), `opendirectoryd` and `/etc/passwd` (user lookups), `logd` and `syslog`, `notification_center`, `tccd.system`, `windowserver.active`, `DiskArbitration`, `coreservicesd`, `analyticsd`, `/dev/dtracehelper` and the global preferences file.
+The engines ask for more than the profile gives, and they work without it. Qdrant's committed denial log shows `/etc/passwd`, `opendirectoryd.libinfo`, `notification_center` and `/dev/dtracehelper` denied, besides its TCP binds ([`sandbox-denials.log`](../../scripts/spike/isolation/qdrant/results/macos-27.2.1-arm64-deny-default/sandbox-denials.log)). In manual runs of `llama-server` and `whisper-server` while drafting the profile (denial logs not committed), they were also denied `bsd.dirhelper` (the per-user cache directory), `opendirectoryd.membership`, `logd`, `tccd.system`, `windowserver.active`, `DiskArbitration`, `coreservicesd`, `analyticsd` and the global preferences file.
 
 ### Cost
 
 These samples show no material request latency difference for any engine, under either profile (5 timed requests per case, so this is a description, not a statistical result).
 
-**Startup is slower for the Metal engines under deny-default.** In the same session, `llama-server` took 7.1 s from launch to a healthy socket under deny-default, against 0.2 s under the deny-IP profile ([results](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/llama-deny-ip-uds-same-session.txt)) and 0.2 s unsandboxed. `whisper-server` took about 7–8 s against about 1 s (two runs each, polled once a second), and its first transcription took 0.41 s against 0.07 s for the control. `sherpa` and Qdrant use no GPU and showed no difference.
+**Startup is slower for the Metal engines under deny-default.** In the same session, `llama-server` took 7.1 s from launch to a healthy socket under deny-default, against 0.2 s under the deny-IP profile ([results](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/llama-deny-ip-uds-same-session.txt)) and 0.2 s unsandboxed. `whisper-server`'s first transcription took 0.41 s against 0.07 s for the control ([results](../../scripts/spike/isolation/whisper/results/macos-27.2.1-arm64-deny-default/whisper.txt)). In a manual run (not committed), whisper took 7–8 s to a healthy socket against about 1 s under the deny-IP profile, two launches each, polled once a second. Startup was not measured for sherpa and Qdrant, which use no GPU.
 
-The cause is Metal's shader cache. It lives in shared per-user directories (`com.apple.metal`, `com.apple.metalfe`, `com.apple.gpuarchiver` under the user cache directory) that every app on the account uses. Without them, Metal recompiles its shaders on every launch. Allowing `bsd.dirhelper` only moved the denials to those directories. Write access to them would let a compromised engine plant shader cache entries that other apps load, so the profile does not grant it. Options, none measured:
+The likely cause, from manual runs whose denial logs are not committed, is Metal's shader cache. It lives in shared per-user directories (`com.apple.metal`, `com.apple.metalfe`, `com.apple.gpuarchiver` under the user cache directory) that every app on the account uses. Without them, Metal recompiles its shaders on every launch. In a run that also allowed `bsd.dirhelper`, startup stayed slow and the denials moved to those directories. Write access to them would let a compromised engine plant shader cache entries that other apps load, so the profile does not grant it. Options, none measured:
 - accept the cost, since Loqui starts each server once and keeps it running;
 - ship engines with precompiled Metal libraries, which we would build anyway for the patched engines;
 - find a supported way to give each engine a private cache directory.
@@ -172,7 +172,7 @@ The cause is Metal's shader cache. It lives in shared per-user directories (`com
   - loopback, the host's own LAN and Tailscale addresses, and wildcard binds.
 
   A second machine could not reach the sandboxed server. Of the Unix sockets tried, only the allowed one worked.
-- **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork` and `posix_spawn`, and every Mach service the probe tried were denied, while the deny-IP profile allowed them all. The engines work unchanged inside it. The cost is a slower start for the Metal engines (about 7 s).
+- **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost is a slower start for the Metal engines (about 7 s).
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
 - **D16 is still not met.** These outstanding items keep it open:

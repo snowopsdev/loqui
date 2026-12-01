@@ -5,7 +5,8 @@ audio=5.700938s 16 kHz mono PCM16
 sandboxed: node_socketPath_health=200 {"status":"ok"}
 sandboxed: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 sandboxed: matches_spoken=yes
-sandboxed: first_request_s=0.064971 warm_times_s=0.054054 0.045057 0.045224 0.044325 0.043973 median_s=0.045057
+sandboxed: first_request_s=0.064422 warm_times_s=0.055697 0.046804 0.046315 0.046662 0.045010 median_s=0.046662
+sandboxed: listener=unix held by server pid (lsof)
 sandboxed: verify: sandboxed=yes
 sandboxed: verify: network-outbound(no filter)=denied
 sandboxed: verify: network-bind(no filter)=denied
@@ -17,13 +18,15 @@ sandboxed: log: ggml_metal_device_init: GPU name:   MTL0 (Apple M5 Pro)
 sandboxed: log: whisper_backend_init_gpu: using MTL0 backend
 sandboxed: log: ggml_metal_init: found device: Apple M5 Pro
 sandboxed: log: whisper server listening at unix:<RUN>/whisper.sock
-bind-sandboxed-tcp-any: args=--host 0.0.0.0 --port 19101 bound=no exit=134 error=couldn't bind to server socket: hostname=0.0.0.0 port=19101
-bind-sandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 bound=no exit=134 error=couldn't bind to server socket: hostname=127.0.0.1 port=19102
-bind-sandboxed-other-sock: args=--host <RUN>/other.sock bound=no exit=134 error=couldn't bind to server socket: hostname=<RUN>/other.sock port=8080
-bind-unsandboxed-unassigned-ip: args=--host 192.0.2.1 --port 19101 bound=no exit=134 error=couldn't bind to server socket: hostname=192.0.2.1 port=19101
+bind-sandboxed-tcp-any: args=--host 0.0.0.0 --port 19101 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=0.0.0.0 port=19101
+bind-sandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=127.0.0.1 port=19102
+bind-sandboxed-other-sock: args=--host <RUN>/other.sock outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=<RUN>/other.sock port=8080
+bind-unsandboxed-unassigned-ip: args=--host 192.0.2.1 --port 19101 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=192.0.2.1 port=19101
+bind-unsandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=bound exit=0 lsof_listener=yes error=none listening=whisper server listening at http://127.0.0.1:19102
 control: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 control: matches_spoken=yes
-control: first_request_s=0.075581 warm_times_s=0.054421 0.045300 0.044770 0.044607 0.044298 median_s=0.044770
+control: first_request_s=0.068223 warm_times_s=0.055478 0.045611 0.046039 0.045278 0.045619 median_s=0.045619
+control: listener=tcp held by server pid (lsof)
 control: verify: sandboxed=no
 control: verify: network-outbound(no filter)=allowed
 control: verify: network-bind(no filter)=allowed

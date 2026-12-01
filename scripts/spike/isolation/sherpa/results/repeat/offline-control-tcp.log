@@ -3,33 +3,33 @@ sherpa-onnx/sherpa-onnx/csrc/parse-options.cc:Read:374 <HOME>/Projects/d16-spike
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server.cc:main:99 Started!
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server.cc:main:101 Listening on: 127.0.0.1:19202
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server.cc:main:105 Number of work threads: 3
-[2026-12-01 12:09:41] [connect] WebSocket Connection 127.0.0.1:58193 v13 "" / 101
+[2026-12-01 12:20:15] [connect] WebSocket Connection 127.0.0.1:59299 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:41] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:41] [connect] WebSocket Connection 127.0.0.1:58194 v13 "" / 101
+[2026-12-01 12:20:15] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:15] [connect] WebSocket Connection 127.0.0.1:59300 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:41] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:41] [connect] WebSocket Connection 127.0.0.1:58195 v13 "" / 101
+[2026-12-01 12:20:15] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:15] [connect] WebSocket Connection 127.0.0.1:59301 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:41] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:41] [connect] WebSocket Connection 127.0.0.1:58196 v13 "" / 101
+[2026-12-01 12:20:15] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:15] [connect] WebSocket Connection 127.0.0.1:59302 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:41] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:41] [connect] WebSocket Connection 127.0.0.1:58197 v13 "" / 101
+[2026-12-01 12:20:15] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:15] [connect] WebSocket Connection 127.0.0.1:59303 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:41] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:41] [connect] WebSocket Connection 127.0.0.1:58198 v13 "" / 101
+[2026-12-01 12:20:15] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:15] [connect] WebSocket Connection 127.0.0.1:59304 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:41] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:15] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]

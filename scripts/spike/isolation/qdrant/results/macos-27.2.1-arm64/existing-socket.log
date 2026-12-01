@@ -10,13 +10,13 @@ Version: 1.19.1
 Access web UI at http://localhost:19301/dashboard
 Agentic Skills: https://skills.qdrant.tech/
 
-2026-12-01T17:16:29.537706Z  WARN qdrant::settings: Config file not found: config/config
-2026-12-01T17:16:29.537717Z  WARN qdrant::settings: Config file not found: config/development
-2026-12-01T17:16:29.537793Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/existing-socket/storage/raft_state.json
-2026-12-01T17:16:29.558815Z  INFO qdrant: Distributed mode disabled
-2026-12-01T17:16:29.558830Z  INFO qdrant: Telemetry reporting disabled
-2026-12-01T17:16:29.558906Z  INFO qdrant: gRPC endpoint disabled
-2026-12-01T17:16:29.559100Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
-2026-12-01T17:16:29.559119Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
-2026-12-01T17:16:29.559151Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/live.sock already exists; refusing to replace it
+2026-12-01T17:20:46.336600Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-01T17:20:46.336612Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-01T17:20:46.336688Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/existing-socket/storage/raft_state.json
+2026-12-01T17:20:46.360257Z  INFO qdrant: Distributed mode disabled
+2026-12-01T17:20:46.360273Z  INFO qdrant: Telemetry reporting disabled
+2026-12-01T17:20:46.360353Z  INFO qdrant: gRPC endpoint disabled
+2026-12-01T17:20:46.360555Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-01T17:20:46.360575Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-01T17:20:46.360609Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/live.sock already exists; refusing to replace it
 Error: service.unix_socket_path RUNDIR/live.sock already exists; refusing to replace it

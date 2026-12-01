@@ -38,21 +38,30 @@ if [ ! -x tools/protoc/bin/protoc ]; then
   (cd tools/protoc && unzip -oq protoc.zip)
 fi
 
-# src/.d16-patched marks a tree this script created and holds the patch applied
-# to it (empty = extracted, not yet patched). The script never deletes src.
+# src/.d16-patched marks a tree this script created. It holds either the line
+# "extracted-unpatched" or the exact patch applied to the tree. The script never
+# deletes src.
 MARK=src/.d16-patched
+UNPATCHED=extracted-unpatched
 if [ -e src ] && [ ! -f "$MARK" ]; then
   echo "refusing: $WORK/src exists but was not created by this script (no $MARK)." >&2
   echo "Move it away or pass another WORK_DIR." >&2
   exit 1
 fi
+if [ -f "$MARK" ] && [ ! -s "$MARK" ]; then
+  # An older version of this script left an empty marker after patching, so the
+  # tree's state is unknown. Don't guess.
+  echo "refusing: $MARK is empty (left by an older build-macos.sh); the patch state is unknown." >&2
+  echo "Use a fresh WORK_DIR." >&2
+  exit 1
+fi
 if [ ! -e src ]; then
-  mkdir src && : > "$MARK"
+  mkdir src && echo "$UNPATCHED" > "$MARK"
   tar -xzf "qdrant-$QDRANT_TAG.tar.gz" -C src --strip-components 1
 fi
 # Swap in a changed patch in place (reverse the old one) so target/ stays incremental.
 if ! cmp -s "$MARK" "$HERE/qdrant-uds.patch"; then
-  if [ -s "$MARK" ]; then (cd src && patch -R -p1 < .d16-patched); fi
+  if [ "$(cat "$MARK")" != "$UNPATCHED" ]; then (cd src && patch -R -p1 < .d16-patched); fi
   (cd src && patch -p1 < "$HERE/qdrant-uds.patch")
   cp "$HERE/qdrant-uds.patch" "$MARK"
 fi

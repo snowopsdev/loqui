@@ -81,6 +81,7 @@ start() {
     kill -0 "$PID" 2>/dev/null || { wait "$PID"; echo "exit_status=$?" >> "$log"; return 1; }
     sleep 0.5
   done
+  kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
   echo "timed out waiting for the listener" >> "$log"; return 1
 }
 
@@ -90,15 +91,21 @@ transcribe() {  # CASE KIND URL
   node "$HERE/client.js" "$2" "$3" "$RUN/speech.wav" "$RUNS" > "$OUT/$1.jsonl" 2>&1 && DONE+=("$1")
 }
 
-# Records a case that must fail inside the sandbox: its error line and exit status.
+# Classifies a case that must fail inside the sandbox. "refused" needs the
+# sandbox's own denial: the TCP listen or Unix socket bind failing with EPERM.
 expect_refused() {  # CASE
-  local log="$OUT/$1.log" err status
-  err="$(grep -m1 -E "listen error|Failed to listen" "$log")"
+  local log="$OUT/$1.log" err status last
+  err="$(grep -m1 -E "asio listen error: .*Operation not permitted|Failed to listen on unix socket .*: bind: Operation not permitted" "$log")"
   status="$(grep -m1 '^exit_status=' "$log")"
+  last="$(grep -vE '^(exit_status=|timed out waiting)' "$log" | grep -v '^[[:space:]]*$' | tail -1)"
   if grep -q "Listening on:" "$log"; then
     echo "$1: BOUNDARY FAILED, the server listened" >> "$OUT/negative.txt"
+  elif grep -q "^timed out waiting" "$log"; then
+    echo "$1: timeout last=\"$last\"" >> "$OUT/negative.txt"
+  elif [ -n "$err" ] && [ -n "$status" ]; then
+    echo "$1: refused $status error=\"${err#*] }\"" >> "$OUT/negative.txt"
   else
-    echo "$1: refused ${status:-exit_status=unknown} error=\"${err#*] }\"" >> "$OUT/negative.txt"
+    echo "$1: exited(${status#exit_status=}) last=\"$last\"" >> "$OUT/negative.txt"
   fi
 }
 

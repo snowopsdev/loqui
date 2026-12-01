@@ -56,14 +56,14 @@ start() {
 stop() { kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; }
 q() { curl -s --max-time 10 ${CURL[@]+"${CURL[@]}"} "$@"; }
 port_free() { ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
-# ready NAME PID ENDPOINT: true only if our PID is alive, answers /readyz on the
+# ready NAME PID ENDPOINT: true only if our PID is alive, answers /readyz with 2xx on the
 # expected endpoint, and that endpoint (socket path or TCP port) is held by our PID.
 # Every data operation below is gated on it, so nothing else can be mutated.
 ready() {
   local name="$1" pid="$2" ep="$3" ok=0
   for _ in $(seq 1 100); do
     kill -0 "$pid" 2>/dev/null || break
-    if q "$BASE/readyz" >/dev/null; then ok=1; break; fi
+    if q --fail -o /dev/null "$BASE/readyz"; then ok=1; break; fi  # 2xx only
     sleep 0.2
   done
   if [ "$ok" = 1 ] && kill -0 "$pid" 2>/dev/null; then
@@ -167,7 +167,7 @@ port_free 19304 || { say "[sandboxed-grpc] ABORTED: 19304 already in use"; exit 
 start sandboxed-grpc 1 "$CFG" "$SOCK"; P2=$P
 sleep 8
 say "[sandboxed-grpc] still running after 8s: $(kill -0 "$P2" 2>/dev/null && echo yes || echo no)"
-say "[sandboxed-grpc] REST over socket: $(curl -s --max-time 3 --unix-socket "$SOCK" http://localhost/readyz)"
+say "[sandboxed-grpc] REST over socket: $(curl -s --fail --max-time 3 --unix-socket "$SOCK" -w " http=%{http_code}" http://localhost/readyz)"
 say "[sandboxed-grpc] tcp connect 127.0.0.1:19304: $(curl -s --max-time 3 -o /dev/null -w '%{http_code} exit=' http://127.0.0.1:19304/; echo $?)"
 say "[sandboxed-grpc] lsof IP sockets: $(lsof -nP -a -p "$P2" -i 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 grep -E "ERROR|gRPC|Operation not permitted|panicked" "$OUT/sandboxed-grpc.log" | sed 's/\x1b\[[0-9;]*m//g; s/^/[sandboxed-grpc] log: /' | tee -a "$R"

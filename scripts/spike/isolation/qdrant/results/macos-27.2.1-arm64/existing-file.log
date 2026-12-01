@@ -10,13 +10,13 @@ Version: 1.19.1
 Access web UI at http://localhost:19301/dashboard
 Agentic Skills: https://skills.qdrant.tech/
 
-2026-12-01T17:16:29.825827Z  WARN qdrant::settings: Config file not found: config/config
-2026-12-01T17:16:29.825838Z  WARN qdrant::settings: Config file not found: config/development
-2026-12-01T17:16:29.825906Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/existing-file/storage/raft_state.json
-2026-12-01T17:16:29.846881Z  INFO qdrant: Distributed mode disabled
-2026-12-01T17:16:29.846901Z  INFO qdrant: Telemetry reporting disabled
-2026-12-01T17:16:29.846973Z  INFO qdrant: gRPC endpoint disabled
-2026-12-01T17:16:29.847155Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
-2026-12-01T17:16:29.847172Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
-2026-12-01T17:16:29.847204Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it
+2026-12-01T17:20:46.627319Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-01T17:20:46.627330Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-01T17:20:46.627399Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/existing-file/storage/raft_state.json
+2026-12-01T17:20:46.649822Z  INFO qdrant: Distributed mode disabled
+2026-12-01T17:20:46.649837Z  INFO qdrant: Telemetry reporting disabled
+2026-12-01T17:20:46.649905Z  INFO qdrant: gRPC endpoint disabled
+2026-12-01T17:20:46.652737Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-01T17:20:46.652753Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-01T17:20:46.652921Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it
 Error: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it

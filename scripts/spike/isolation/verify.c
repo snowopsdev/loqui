@@ -5,6 +5,7 @@
 // sandbox_check is a private libsystem_sandbox API: 0 = allowed, 1 = denied,
 // anything else is an error and is printed as such.
 #include <errno.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,8 +24,9 @@ static const char *decide(int rc, const char *yes, const char *no) {
 
 int main(int argc, char **argv) {
   char *end = NULL;
+  errno = 0;
   long pid = argc == 2 ? strtol(argv[1], &end, 10) : 0;
-  if (argc != 2 || *end || pid <= 0) { fprintf(stderr, "usage: verify PID\n"); return 2; }
+  if (argc != 2 || end == argv[1] || *end || errno || pid <= 0 || pid > INT_MAX) { fprintf(stderr, "usage: verify PID\n"); return 2; }
   if (kill((pid_t)pid, 0) < 0 && errno == ESRCH) { fprintf(stderr, "no such process: %ld\n", pid); return 2; }
   errno = 0;
   printf("sandboxed=%s\n", decide(sandbox_check((pid_t)pid, NULL, SANDBOX_FILTER_NONE), "yes", "no"));

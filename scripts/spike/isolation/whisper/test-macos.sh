@@ -48,8 +48,17 @@ wait_health() { # $@ = curl target
   for _ in $(seq 1 60); do curl -s --noproxy "*" "$@" | grep -q '"ok"' && return 0; sleep 0.5; done; return 1
 }
 median() { sort -n | awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}'; }
-exercise() { # $1 = label, $2 = server pid, $3 = log, rest = curl target prefix (URL is appended)
-  local label="$1" pid="$2" log="$3"; shift 3
+# Is PID holding the expected listener? $2 = unix:<path> or tcp:<port>. Uses lsof from
+# outside the process, so it does not rely on the server's own (buffered) log.
+listener_held() {
+  case "$2" in
+    unix:*) lsof -a -p "$1" -U -Fn 2>/dev/null | grep -qxF "n${2#unix:}" ;;
+    tcp:*) lsof -a -p "$1" -nP -iTCP:"${2#tcp:}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "$1" ;;
+    *) return 1 ;;
+  esac
+}
+exercise() { # $1 = label, $2 = server pid, $3 = log, $4 = listener spec, rest = curl target prefix (URL is appended)
+  local label="$1" pid="$2" log="$3" spec="$4"; shift 4
   local n=$# url="${!#}"; local base=("${@:1:n-1}")
   if wait_health ${base[@]+"${base[@]}"} "$url/health"; then
     # The first request is cold (Metal pipelines compile); it is reported, not counted.
@@ -59,6 +68,8 @@ exercise() { # $1 = label, $2 = server pid, $3 = log, rest = curl target prefix 
     say_ "$label: matches_spoken=$(python3 -c 'import sys,re; n=lambda s: re.sub(r"[^a-z ]","",s.lower()).split(); print("yes" if n(sys.argv[1])==n(sys.argv[2]) else "no")' "$text" "$TEXT")"
     local t; t=$(for _ in $(seq 1 $N); do curl -s --noproxy "*" -o /dev/null -w '%{time_total}\n' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}"; done)
     say_ "$label: first_request_s=$first warm_times_s=$(echo $t) median_s=$(echo "$t" | median)"
+    listener_held "$pid" "$spec" && say_ "$label: listener=${spec%%:*} held by server pid (lsof)" \
+      || say_ "$label: listener=NOT SEEN by lsof"
     "$RUN/verify" "$pid" | sed "s/^/$label: verify: /" >> "$R"
   else
     say_ "$label: server did not become healthy"
@@ -78,31 +89,51 @@ if [ -x "$NODE" ] && wait_health --unix-socket "$SOCK" http://x/health; then
       let b = ""; r.on("data", (c) => (b += c)); r.on("end", () => console.log(r.statusCode, b));
     }).on("error", (e) => console.log("error", e.code));' "$SOCK")"
 fi
-exercise sandboxed "$P" "$OUT/server-sandboxed.log" --unix-socket "$SOCK" http://x
+exercise sandboxed "$P" "$OUT/server-sandboxed.log" "unix:$SOCK" --unix-socket "$SOCK" http://x
 
 # 2. The same binary in the same profile, asked to listen anywhere else, must fail to bind.
-try_bind() { # $1 = label, $2 = sandbox|none, rest = --host/--port args
-  local label="$1" mode="$2"; shift 2
+# outcome: refused = exited and logged the bind-failure line; bound = lsof saw the expected
+# listener held by the pid AND the log has the listening line (flushed at shutdown);
+# exited = exited without the bind-failure line; timeout = alive after 30 s with no listener
+# seen; listener-unconfirmed = lsof saw the listener but the log has no listening line.
+try_bind() { # $1 = label, $2 = sandbox|none, $3 = listener spec, rest = --host/--port args
+  local label="$1" mode="$2" spec="$3"; shift 3
+  local log="$OUT/bind-$label.log"
   local pre=(); [ "$mode" = sandbox ] && pre=(sandbox-exec -D SOCK="$SOCK" -f "$SB")
-  ${pre[@]+"${pre[@]}"} "$BIN" -m "$MODEL" "$@" > "$OUT/bind-$label.log" 2>&1 &
-  local p=$!
-  for _ in $(seq 1 60); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
-  local bound=no; if kill -0 "$p" 2>/dev/null; then bound=yes; kill "$p"; fi
+  ${pre[@]+"${pre[@]}"} "$BIN" -m "$MODEL" "$@" > "$log" 2>&1 &
+  local p=$! alive=yes held=no
+  for _ in $(seq 1 60); do
+    kill -0 "$p" 2>/dev/null || { alive=no; break; }
+    listener_held "$p" "$spec" && { held=yes; break; }
+    sleep 0.5
+  done
+  [ "$alive" = yes ] && kill "$p" 2>/dev/null
   wait "$p" 2>/dev/null; local rc=$?
-  local err; err=$(grep -E "couldn't bind" "$OUT/bind-$label.log" | tr -d '\n')
-  say_ "bind-$label: args=$* bound=$bound exit=$rc error=${err:-none}"
+  local err listen outcome
+  err=$(grep -E "couldn't bind" "$log" | tr -d '\n')
+  listen=$(grep -E "listening at" "$log" | tr -d '\n')
+  if [ "$held" = yes ]; then
+    [ -n "$listen" ] && outcome=bound || outcome=listener-unconfirmed
+  elif [ "$alive" = no ]; then
+    [ -n "$err" ] && outcome=refused || outcome=exited
+  else
+    outcome=timeout
+  fi
+  say_ "bind-$label: args=$* outcome=$outcome exit=$rc lsof_listener=$held error=${err:-none}${listen:+ listening=$listen}"
 }
-try_bind sandboxed-tcp-any sandbox --host 0.0.0.0 --port $((P0 + 1))
-try_bind sandboxed-tcp-loopback sandbox --host 127.0.0.1 --port $((P0 + 2))
-try_bind sandboxed-other-sock sandbox --host "$RUN/other.sock"
+try_bind sandboxed-tcp-any sandbox "tcp:$((P0 + 1))" --host 0.0.0.0 --port $((P0 + 1))
+try_bind sandboxed-tcp-loopback sandbox "tcp:$((P0 + 2))" --host 127.0.0.1 --port $((P0 + 2))
+try_bind sandboxed-other-sock sandbox "unix:$RUN/other.sock" --host "$RUN/other.sock"
 # Control for the exit code: an unsandboxed bind failure (TEST-NET address, not on this host).
 # whisper-server returns from main without whisper_free, and ggml-metal asserts at exit (134).
-try_bind unsandboxed-unassigned-ip none --host 192.0.2.1 --port $((P0 + 1))
+try_bind unsandboxed-unassigned-ip none "tcp:$((P0 + 1))" --host 192.0.2.1 --port $((P0 + 1))
+# Control for the classifier: the same binary unsandboxed on loopback must come out "bound".
+try_bind unsandboxed-tcp-loopback none "tcp:$((P0 + 2))" --host 127.0.0.1 --port $((P0 + 2))
 
 # 3. Unsandboxed control: the same patched binary over TCP loopback.
 "$BIN" -m "$MODEL" --host 127.0.0.1 --port "$P0" > "$OUT/server-control.log" 2>&1 &
 P=$!
-exercise control "$P" "$OUT/server-control.log" "http://127.0.0.1:$P0"
+exercise control "$P" "$OUT/server-control.log" "tcp:$P0" "http://127.0.0.1:$P0"
 
 # Placeholders for anything that names this machine or user.
 U="$(id -un)"; H="$(hostname -s)"; HF="$(hostname)"

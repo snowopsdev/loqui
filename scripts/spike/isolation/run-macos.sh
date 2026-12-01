@@ -41,8 +41,16 @@ if [ -n "$MODEL" ]; then
     | sed -E 's/^(Authority=Developer ID Application:).*/\1 REDACTED/; s/^TeamIdentifier=.*/TeamIdentifier=REDACTED/; s/^/codesign: /' >> "$L"
   spctl -a -vv -t exec "$(cd "$BIN/../../.." && pwd)" 2>&1 | grep -E "accepted|rejected|source=" | sed 's/^/gatekeeper: /' >> "$L"
   REQ='{"prompt":"Count from one to five:","n_predict":32,"temperature":0,"cache_prompt":false}'
-  # Median of 5 timed requests, after one warm-up.
-  median() { for _ in 1 2 3 4 5 6; do curl -s -o /dev/null -w "%{time_total}\n" "$@" -H content-type:application/json -d "$REQ"; done | tail -5 | sort -n | sed -n 3p; }
+  # Median of 5 timed requests after one warm-up; every request must return HTTP 200,
+  # or the result is FAILED rather than a number.
+  median() {
+    local t ok=1 times=()
+    for _ in 1 2 3 4 5 6; do
+      t=$(curl -s --fail -o /dev/null -w "%{time_total}" "$@" -H content-type:application/json -d "$REQ") || ok=0
+      times+=("$t")
+    done
+    [ "$ok" = 1 ] && printf '%s\n' "${times[@]:1}" | sort -n | sed -n 3p || echo FAILED
+  }
   sandbox-exec -D SOCK="$SOCK" -f "$HERE/deny-ip-uds.sb" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host "$SOCK" -ngl 99 -c 2048 > "$OUT/llama-server.log" 2>&1 &
   P=$!
@@ -55,12 +63,21 @@ if [ -n "$MODEL" ]; then
   "$RUN/verify" "$P" | sed 's/^/verify: /' >> "$L"
   echo "latency_median_s sandboxed_unix_socket=$(median --unix-socket "$SOCK" http://x/completion)" >> "$L"
   kill "$P"; wait "$P" 2>/dev/null
-  "$BIN/llama-server-darwin-arm64" -m "$MODEL" --host 127.0.0.1 --port 18556 -ngl 99 -c 2048 > "$OUT/llama-server-control.log" 2>&1 &
-  P=$!
-  for _ in $(seq 1 90); do curl -s http://127.0.0.1:18556/health | grep -q ok && break; sleep 1; done
-  "$RUN/verify" "$P" | sed 's/^/verify-control: /' >> "$L"
-  echo "latency_median_s unsandboxed_tcp_loopback=$(median http://127.0.0.1:18556/completion)" >> "$L"
-  kill "$P"; wait "$P" 2>/dev/null
+  if lsof -nP -iTCP:18556 -sTCP:LISTEN > /dev/null 2>&1; then
+    echo "latency_median_s unsandboxed_tcp_loopback=SKIPPED (port 18556 already in use)" >> "$L"
+  else
+    "$BIN/llama-server-darwin-arm64" -m "$MODEL" --host 127.0.0.1 --port 18556 -ngl 99 -c 2048 > "$OUT/llama-server-control.log" 2>&1 &
+    P=$!
+    for _ in $(seq 1 90); do curl -s http://127.0.0.1:18556/health | grep -q ok && break; sleep 1; done
+    # Only measure the control if the listener on 18556 is the server this script started.
+    if lsof -nP -a -p "$P" -iTCP:18556 -sTCP:LISTEN > /dev/null 2>&1; then
+      "$RUN/verify" "$P" | sed 's/^/verify-control: /' >> "$L"
+      echo "latency_median_s unsandboxed_tcp_loopback=$(median http://127.0.0.1:18556/completion)" >> "$L"
+    else
+      echo "latency_median_s unsandboxed_tcp_loopback=SKIPPED (control did not own port 18556)" >> "$L"
+    fi
+    kill "$P"; wait "$P" 2>/dev/null
+  fi
   # The same binary, asked to listen on TCP inside the sandbox, must fail to bind.
   sandbox-exec -D SOCK="$SOCK" -f "$HERE/deny-ip-uds.sb" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host 0.0.0.0 --port 18555 -c 512 > "$OUT/llama-server-tcp.log" 2>&1 &

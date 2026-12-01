@@ -1,13 +1,13 @@
-[sandboxed-uds] ready: pid 29071 alive, /readyz ok, RUNDIR/sandboxed-uds.sock held by pid
-[sandboxed-uds] create collection: {"result":true,"status":"ok","time":0.349669}
-[sandboxed-uds] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.005238084}
-[sandboxed-uds] count: {"result":{"count":200},"status":"ok","time":0.000393583}
+[sandboxed-uds] ready: pid 32952 alive, /readyz ok, RUNDIR/sandboxed-uds.sock held by pid
+[sandboxed-uds] create collection: {"result":true,"status":"ok","time":0.368420459}
+[sandboxed-uds] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004459417}
+[sandboxed-uds] count: {"result":{"count":200},"status":"ok","time":0.000137125}
 [sandboxed-uds] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
 [sandboxed-uds] query top-1 is 42: True
 [sandboxed-uds] search (legacy endpoint): [(42, 0.9816), (40, 0.1264), (25, 0.114)]
 [sandboxed-uds] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
-[sandboxed-uds] query latency s (5 runs): 0.000459 0.000433 0.000461 0.000428 0.000460
-[sandboxed-uds] query latency median s: 0.000459
+[sandboxed-uds] query latency s (5 runs): 0.000937 0.000654 0.000766 0.000683 0.000724
+[sandboxed-uds] query latency median s: 0.000724
 [sandboxed-uds] verify: sandboxed=yes
 [sandboxed-uds] verify: network-outbound(no filter)=denied
 [sandboxed-uds] verify: network-bind(no filter)=denied
@@ -19,39 +19,39 @@
 [sandboxed-uds] js-client: getCollection: status=green points=200
 [sandboxed-uds] js-client: query: [[42,0.9816],[40,0.1264],[25,0.114]]
 [sandboxed-uds] js-client: upsert+query: top=999 title=via client
-[sandboxed-uds] js-client: query latency median s: 0.000764 (5 runs)
+[sandboxed-uds] js-client: query latency median s: 0.000802 (5 runs)
 [sandboxed-uds] js-client: node v24.14.0
 [sandboxed-tcp] still running after 8s: no
 [sandboxed-tcp] curl 127.0.0.1:19303: 000 exit=7
 [sandboxed-tcp] lsof IP sockets: 0
-[sandboxed-tcp] log: 2026-12-01T17:16:12.927160Z ERROR qdrant: Error while starting REST server: Operation not permitted (os error 1)
+[sandboxed-tcp] log: 2026-12-01T17:20:29.734161Z ERROR qdrant: Error while starting REST server: Operation not permitted (os error 1)
 [sandboxed-tcp] log: Error: Operation not permitted (os error 1)
 [sandboxed-grpc] still running after 8s: yes
-[sandboxed-grpc] REST over socket: all shards are ready
+[sandboxed-grpc] REST over socket: all shards are ready http=200
 [sandboxed-grpc] tcp connect 127.0.0.1:19304: 000 exit=7
 [sandboxed-grpc] lsof IP sockets: 0
-[sandboxed-grpc] log: 2026-12-01T17:16:21.004905Z  INFO qdrant::tonic: Qdrant gRPC listening on 19304
-[sandboxed-grpc] log: 2026-12-01T17:16:21.004919Z  INFO qdrant::tonic: TLS disabled for gRPC API
-[sandboxed-grpc] log: 2026-12-01T17:16:21.005775Z ERROR qdrant: Error while starting gRPC server: transport error
-[existing-socket] before: type=Socket inode=119831749 probe=other-listener-alive
+[sandboxed-grpc] log: 2026-12-01T17:20:37.807696Z  INFO qdrant::tonic: Qdrant gRPC listening on 19304
+[sandboxed-grpc] log: 2026-12-01T17:20:37.807712Z  INFO qdrant::tonic: TLS disabled for gRPC API
+[sandboxed-grpc] log: 2026-12-01T17:20:37.808531Z ERROR qdrant: Error while starting gRPC server: transport error
+[existing-socket] before: type=Socket inode=119840474 probe=other-listener-alive
 [existing-socket] qdrant still running after up to 10s: no
-[existing-socket] after: type=Socket inode=119831749 same-inode=yes probe=other-listener-alive
-[existing-socket] log: 2026-12-01T17:16:29.559151Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/live.sock already exists; refusing to replace it
+[existing-socket] after: type=Socket inode=119840474 same-inode=yes probe=other-listener-alive
+[existing-socket] log: 2026-12-01T17:20:46.360609Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/live.sock already exists; refusing to replace it
 [existing-socket] log: Error: service.unix_socket_path RUNDIR/live.sock already exists; refusing to replace it
 [existing-file] qdrant still running after up to 10s: no
 [existing-file] after: type=Regular File content=precious
-[existing-file] log: 2026-12-01T17:16:29.847204Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it
+[existing-file] log: 2026-12-01T17:20:46.652921Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it
 [existing-file] log: Error: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it
-[control-tcp] ready: pid 29378 alive, /readyz ok, 19305 held by pid
-[control-tcp] create collection: {"result":true,"status":"ok","time":0.337604542}
-[control-tcp] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004012083}
-[control-tcp] count: {"result":{"count":200},"status":"ok","time":0.000116459}
+[control-tcp] ready: pid 33411 alive, /readyz ok, 19305 held by pid
+[control-tcp] create collection: {"result":true,"status":"ok","time":0.390681375}
+[control-tcp] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004456125}
+[control-tcp] count: {"result":{"count":200},"status":"ok","time":0.000157}
 [control-tcp] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
 [control-tcp] query top-1 is 42: True
 [control-tcp] search (legacy endpoint): [(42, 0.9816), (40, 0.1264), (25, 0.114)]
 [control-tcp] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
-[control-tcp] query latency s (5 runs): 0.000672 0.000630 0.000619 0.000575 0.000598
-[control-tcp] query latency median s: 0.000619
+[control-tcp] query latency s (5 runs): 0.000622 0.000602 0.000632 0.000595 0.000606
+[control-tcp] query latency median s: 0.000606
 [control-tcp] verify: sandboxed=no
 [control-tcp] verify: network-outbound(no filter)=allowed
 [control-tcp] verify: network-bind(no filter)=allowed
@@ -60,17 +60,19 @@
 [control-tcp] verify: file-read-data(no filter)=allowed
 [control-tcp] lsof ip: IPv4 TCP 127.0.0.1:19305 (LISTEN)
 [control-tcp] lsof unix sockets: 24 total; named: 
-[control-uds] ready: pid 29557 alive, /readyz ok, RUNDIR/control.sock held by pid
-[control-uds] create collection: {"result":true,"status":"ok","time":0.354094583}
-[control-uds] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004451667}
-[control-uds] count: {"result":{"count":200},"status":"ok","time":0.000166667}
+[control-uds] ready: pid 33496 alive, /readyz ok, RUNDIR/control.sock held by pid
+[control-uds] create collection: {"result":true,"status":"ok","time":0.385469459}
+[control-uds] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004389084}
+[control-uds] count: {"result":{"count":200},"status":"ok","time":0.00015975}
 [control-uds] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
 [control-uds] query top-1 is 42: True
 [control-uds] search (legacy endpoint): [(42, 0.9816), (40, 0.1264), (25, 0.114)]
 [control-uds] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
-[control-uds] query latency s (5 runs): 0.000434 0.000433 0.000395 0.000408 0.000408
-[control-uds] query latency median s: 0.000408
-sandbox denial log lines mentioning qdrant: 0
+[control-uds] query latency s (5 runs): 0.000443 0.000426 0.000440 0.000408 0.000419
+[control-uds] query latency median s: 0.000426
+sandbox denial log lines mentioning qdrant: 5
+denied:    1 deny(1) network-bind local:*:19303
+denied:    1 deny(1) network-bind local:*:19304
 control-tcp.log: 3 WARN/ERROR lines
 control-uds.log: 3 WARN/ERROR lines
 existing-file.log: 4 WARN/ERROR lines

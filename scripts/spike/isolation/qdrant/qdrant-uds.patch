@@ -39,13 +39,15 @@
  
 --- a/src/settings.rs
 +++ b/src/settings.rs
-@@ -34,6 +34,12 @@
+@@ -34,6 +34,14 @@
      #[serde(default)]
      pub metrics_port: Option<u16>,
  
 +    /// If specified (Unix only), the REST API listens on this Unix domain socket path
 +    /// instead of `host:http_port`. TLS is not supported on the socket. Startup fails if
 +    /// the path already exists; use a fresh path in a directory private to the caller.
++    /// The path must be in a directory only the caller controls, because the existence
++    /// check and the bind are not atomic.
 +    #[serde(default)]
 +    pub unix_socket_path: Option<String>,
 +

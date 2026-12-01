@@ -10,13 +10,13 @@ Version: 1.19.1
 Access web UI at http://localhost:19303/dashboard
 Agentic Skills: https://skills.qdrant.tech/
 
-2026-12-01T17:16:12.900965Z  WARN qdrant::settings: Config file not found: config/config
-2026-12-01T17:16:12.900977Z  WARN qdrant::settings: Config file not found: config/development
-2026-12-01T17:16:12.901051Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/sandboxed-tcp/storage/raft_state.json
-2026-12-01T17:16:12.926745Z  INFO qdrant: Distributed mode disabled
-2026-12-01T17:16:12.926765Z  INFO qdrant: Telemetry reporting disabled
-2026-12-01T17:16:12.927041Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
-2026-12-01T17:16:12.927058Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
-2026-12-01T17:16:12.927065Z  INFO qdrant::actix: TLS disabled for REST API
-2026-12-01T17:16:12.927160Z ERROR qdrant: Error while starting REST server: Operation not permitted (os error 1)
+2026-12-01T17:20:29.701766Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-01T17:20:29.701778Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-01T17:20:29.701860Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/sandboxed-tcp/storage/raft_state.json
+2026-12-01T17:20:29.733769Z  INFO qdrant: Distributed mode disabled
+2026-12-01T17:20:29.733786Z  INFO qdrant: Telemetry reporting disabled
+2026-12-01T17:20:29.734070Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-01T17:20:29.734088Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-01T17:20:29.734095Z  INFO qdrant::actix: TLS disabled for REST API
+2026-12-01T17:20:29.734161Z ERROR qdrant: Error while starting REST server: Operation not permitted (os error 1)
 Error: Operation not permitted (os error 1)

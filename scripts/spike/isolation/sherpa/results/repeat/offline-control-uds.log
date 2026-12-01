@@ -3,33 +3,33 @@ sherpa-onnx/sherpa-onnx/csrc/parse-options.cc:Read:374 <HOME>/Projects/d16-spike
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server.cc:main:99 Started!
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server.cc:main:103 Listening on: unix:<RUN>/offline.sock
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server.cc:main:105 Number of work threads: 3
-[2026-12-01 12:09:43] [connect] WebSocket Connection [::]:0 v13 "" / 101
+[2026-12-01 12:20:16] [connect] WebSocket Connection [::]:0 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:43] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:43] [connect] WebSocket Connection [::]:0 v13 "" / 101
+[2026-12-01 12:20:16] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:16] [connect] WebSocket Connection [::]:0 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:43] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:43] [connect] WebSocket Connection [::]:0 v13 "" / 101
+[2026-12-01 12:20:16] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:16] [connect] WebSocket Connection [::]:0 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:43] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:43] [connect] WebSocket Connection [::]:0 v13 "" / 101
+[2026-12-01 12:20:16] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:16] [connect] WebSocket Connection [::]:0 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:43] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:43] [connect] WebSocket Connection [::]:0 v13 "" / 101
+[2026-12-01 12:20:16] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:16] [connect] WebSocket Connection [::]:0 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:43] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
-[2026-12-01 12:09:43] [connect] WebSocket Connection [::]:0 v13 "" / 101
+[2026-12-01 12:20:17] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:17] [connect] WebSocket Connection [::]:0 v13 "" / 101
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnOpen:173 Number of active connections: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:Decode:69 size: 1
 sherpa-onnx/sherpa-onnx/csrc/offline-websocket-server-impl.cc:OnClose:181 Number of active connections: 0
-[2026-12-01 12:09:43] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]
+[2026-12-01 12:20:17] [disconnect] Disconnect close local:[1000,Done] remote:[1000,Done]

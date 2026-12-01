@@ -163,9 +163,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--gc")) prefix = "gc.";
   }
   if (*prefix) {  // grandchild: leaves the process group and session, then runs everything
-    out("setsid", setsid() < 0 ? ename(errno) : "ok");
+    int failed = setsid() < 0;
+    out("setsid", failed ? ename(errno) : "ok");
     allchecks();
-    return 0;
+    return failed;  // a grandchild that stayed in the session must not pass as one that left
   }
   allchecks();
   if (depth >= 2) {

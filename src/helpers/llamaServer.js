@@ -592,10 +592,11 @@ class LlamaServerManager {
     this.ready = false;
   }
 
+  // Null when the server has neither a socket nor a port (stopped or crashed):
+  // a request then must not go anywhere, least of all to the default port 80.
   _requestTarget() {
-    return this.socketPath
-      ? { socketPath: this.socketPath }
-      : { hostname: "127.0.0.1", port: this.port };
+    if (this.socketPath) return { socketPath: this.socketPath };
+    return this.port ? { hostname: "127.0.0.1", port: this.port } : null;
   }
 
   _closeSocket() {
@@ -605,10 +606,12 @@ class LlamaServerManager {
   }
 
   checkHealth() {
+    const target = this._requestTarget();
+    if (!target) return Promise.resolve(false);
     return new Promise((resolve) => {
       const req = http.request(
         {
-          ...this._requestTarget(),
+          ...target,
           path: "/health",
           method: "GET",
           timeout: HEALTH_CHECK_TIMEOUT_MS,
@@ -688,11 +691,13 @@ class LlamaServerManager {
    */
   _requestJson(path, body = null, timeoutMs = PREFLIGHT_TIMEOUT_MS, execution) {
     execution?.assertLive();
+    const target = this._requestTarget();
+    if (!target) return Promise.resolve(null);
     return new Promise((resolve) => {
       const payload = body === null ? null : JSON.stringify(body);
       const req = http.request(
         {
-          ...this._requestTarget(),
+          ...target,
           path,
           method: payload === null ? "GET" : "POST",
           headers: payload
@@ -777,7 +782,8 @@ class LlamaServerManager {
 
   async inference(messages, options = {}) {
     options.signal?.throwIfAborted();
-    if (!this.ready || !this.process) {
+    const target = this._requestTarget();
+    if (!this.ready || !this.process || !target) {
       throw new Error("llama-server is not running");
     }
 
@@ -804,7 +810,7 @@ class LlamaServerManager {
 
       const req = http.request(
         {
-          ...this._requestTarget(),
+          ...target,
           path: "/v1/chat/completions",
           method: "POST",
           headers: {

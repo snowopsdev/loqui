@@ -154,3 +154,25 @@ test("a crashed server removes its own socket directory, not a newer launch's", 
     removeEngineSocket(newer.dir);
   }
 });
+
+test("with neither a socket nor a port, no request leaves the process", async () => {
+  const manager = new LlamaServerManager();
+  // A crash cleared the socket while a preflight was between its two calls.
+  manager.ready = true;
+  manager.process = {};
+  const originalRequest = http.request;
+  let attempts = 0;
+  http.request = (...args) => {
+    attempts++;
+    return originalRequest(...args);
+  };
+  try {
+    assert.equal(manager._requestTarget(), null);
+    assert.equal(await manager.checkHealth(), false);
+    assert.equal(await manager._requestJson("/tokenize", { content: "private" }), null);
+    await assert.rejects(manager.inference([{ role: "user", content: "private" }]), /not running/);
+  } finally {
+    http.request = originalRequest;
+  }
+  assert.equal(attempts, 0, "nothing was sent to 127.0.0.1:80");
+});

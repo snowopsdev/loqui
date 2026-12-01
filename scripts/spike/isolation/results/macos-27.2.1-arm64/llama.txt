@@ -1,12 +1,28 @@
+codesign: CodeDirectory v=20500 size=453 flags=0x10000(runtime) hashes=3+7 location=embedded
+codesign: Signature size=8974
+codesign: Authority=Developer ID Application: REDACTED
+codesign: Authority=Developer ID Certification Authority
+codesign: Authority=Apple Root CA
+codesign: TeamIdentifier=REDACTED
+gatekeeper: /Applications/Loqui.app: accepted
+gatekeeper: source=Notarized Developer ID
 health={"status":"ok"}
 completion=' the city of Paris. It is the most populous city'
-predicted_per_second=305.6
-log: 0.00.049.302 I   - MTL0    : Apple M5 Pro (38338 MiB, 38338 MiB free)
-log: 0.00.170.612 I srv  llama_server: server is listening on unix:///private/tmp/d16.3LIyVz/llama.sock
+predicted_per_second=302.9
+log: 0.00.042.866 I   - MTL0    : Apple M5 Pro (38338 MiB, 38338 MiB free)
+log: 0.00.165.861 I srv  llama_server: server is listening on unix:///private/tmp/d16.vCl16n/llama.sock
 verify: sandboxed=yes
 verify: network-outbound(no filter)=denied
 verify: network-bind(no filter)=denied
 verify: network-inbound(no filter)=denied
 verify: mach-lookup(no filter)=allowed
 verify: file-read-data(no filter)=allowed
-tcp-bind: 0.00.027.134 E srv         start: couldn't bind HTTP server socket, hostname: 0.0.0.0, port: 18555
+latency_median_s sandboxed_unix_socket=0.118867
+verify-control: sandboxed=no
+verify-control: network-outbound(no filter)=allowed
+verify-control: network-bind(no filter)=allowed
+verify-control: network-inbound(no filter)=allowed
+verify-control: mach-lookup(no filter)=allowed
+verify-control: file-read-data(no filter)=allowed
+latency_median_s unsandboxed_tcp_loopback=0.117820
+tcp-bind: 0.00.029.735 E srv         start: couldn't bind HTTP server socket, hostname: 0.0.0.0, port: 18555

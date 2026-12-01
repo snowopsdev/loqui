@@ -7,14 +7,17 @@
 #
 # Needs: clang, python3, curl, /usr/bin/sandbox-exec, and a packaged
 # /Applications/Loqui.app (override with LOQUI_BIN=<dir with llama-server>).
-# Uses no Loqui profile; the model file is only read.
+# Uses no Loqui profile; the model file is only read. Results are redacted at the
+# end (host addresses become IP_1.., plus user, host name and home), so OUT_DIR is
+# safe to publish. The second-machine ingress test is manual; see the report.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
+[ -e "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null)" ] && { echo "OUT_DIR must be new or empty: $1" >&2; exit 2; }
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 MODEL="${2:-}"
 BIN="${LOQUI_BIN:-/Applications/Loqui.app/Contents/Resources/bin}"
 RUN="$(mktemp -d /tmp/d16.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
-trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$RUN"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null; rm -rf "${RUN:?}"' EXIT
 
 clang -O1 -o "$RUN/probe" "$HERE/probe.c" && clang -O1 -o "$RUN/verify" "$HERE/verify.c" || exit 1
 { sw_vers; uname -m; date -u; } > "$OUT/host.txt"
@@ -26,12 +29,20 @@ sleep 1.5
 LAN=(); for a in ${ADDRS//,/ }; do [[ $a == *:* ]] && LAN+=(--lan "[$a]:47811") || LAN+=(--lan "$a:47811"); done
 ARGS=("${LAN[@]}" --sock "$RUN/engine.sock" --hostsock "$RUN/host.sock" --depth 2)
 
-"$RUN/probe" "${ARGS[@]}" > "$OUT/control.txt" 2>&1
+"$RUN/probe" "${ARGS[@]}" > "$OUT/control.txt" 2>&1; echo "exit=$?" >> "$OUT/control.txt"
 sandbox-exec -f "$HERE/rejected-localhost.sb" "$RUN/probe" "${ARGS[@]}" > "$OUT/rejected-localhost.txt" 2>&1
+echo "exit=$?" >> "$OUT/rejected-localhost.txt"
 sandbox-exec -D SOCK="$RUN/engine.sock" -f "$HERE/deny-ip-uds.sb" "$RUN/probe" "${ARGS[@]}" > "$OUT/deny-ip-uds.txt" 2>&1
+echo "exit=$?" >> "$OUT/deny-ip-uds.txt"
 
 if [ -n "$MODEL" ]; then
   SOCK="$RUN/llama.sock"; L="$OUT/llama.txt"; : > "$L"
+  codesign -dv --verbose=2 "$BIN/llama-server-darwin-arm64" 2>&1 | grep -E "^(CodeDirectory|Signature|TeamIdentifier|Authority)" \
+    | sed -E 's/^(Authority=Developer ID Application:).*/\1 REDACTED/; s/^TeamIdentifier=.*/TeamIdentifier=REDACTED/; s/^/codesign: /' >> "$L"
+  spctl -a -vv -t exec "$(cd "$BIN/../../.." && pwd)" 2>&1 | grep -E "accepted|rejected|source=" | sed 's/^/gatekeeper: /' >> "$L"
+  REQ='{"prompt":"Count from one to five:","n_predict":32,"temperature":0,"cache_prompt":false}'
+  # Median of 5 timed requests, after one warm-up.
+  median() { for _ in 1 2 3 4 5 6; do curl -s -o /dev/null -w "%{time_total}\n" "$@" -H content-type:application/json -d "$REQ"; done | tail -5 | sort -n | sed -n 3p; }
   sandbox-exec -D SOCK="$SOCK" -f "$HERE/deny-ip-uds.sb" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host "$SOCK" -ngl 99 -c 2048 > "$OUT/llama-server.log" 2>&1 &
   P=$!
@@ -42,6 +53,13 @@ if [ -n "$MODEL" ]; then
     | python3 -c 'import sys,json; r=json.load(sys.stdin); print("completion=" + repr(r["content"])); print("predicted_per_second=%.1f" % r["timings"]["predicted_per_second"])' >> "$L"
   grep -E "MTL0|listening on" "$OUT/llama-server.log" | sed 's/^/log: /' >> "$L"
   "$RUN/verify" "$P" | sed 's/^/verify: /' >> "$L"
+  echo "latency_median_s sandboxed_unix_socket=$(median --unix-socket "$SOCK" http://x/completion)" >> "$L"
+  kill "$P"; wait "$P" 2>/dev/null
+  "$BIN/llama-server-darwin-arm64" -m "$MODEL" --host 127.0.0.1 --port 18556 -ngl 99 -c 2048 > "$OUT/llama-server-control.log" 2>&1 &
+  P=$!
+  for _ in $(seq 1 90); do curl -s http://127.0.0.1:18556/health | grep -q ok && break; sleep 1; done
+  "$RUN/verify" "$P" | sed 's/^/verify-control: /' >> "$L"
+  echo "latency_median_s unsandboxed_tcp_loopback=$(median http://127.0.0.1:18556/completion)" >> "$L"
   kill "$P"; wait "$P" 2>/dev/null
   # The same binary, asked to listen on TCP inside the sandbox, must fail to bind.
   sandbox-exec -D SOCK="$SOCK" -f "$HERE/deny-ip-uds.sb" "$BIN/llama-server-darwin-arm64" \
@@ -50,4 +68,10 @@ if [ -n "$MODEL" ]; then
   grep -E "couldn't bind" "$OUT/llama-server-tcp.log" | sed 's/^/tcp-bind: /' >> "$L"
 fi
 sleep 1
+kill $(jobs -p) 2>/dev/null; wait 2>/dev/null
+# Redact: host addresses, then user, host name and home directory.
+i=1
+# Longest first, so an address that is a prefix of another can't leave a fragment.
+for a in $(tr ',' '\n' <<< "$ADDRS" | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2); do A="$a" N="IP_$i" perl -pi -e 's/\Q$ENV{A}\E/$ENV{N}/g' "$OUT"/*; i=$((i + 1)); done
+U="$(id -un)" H="$(hostname -s)" perl -pi -e 's/\Q$ENV{HOME}\E/HOME/g; s/\b\Q$ENV{U}\E\b/USER/g; s/\b\Q$ENV{H}\E\b/HOST/gi' "$OUT"/*
 echo "results in $OUT"

@@ -1,8 +1,10 @@
 // D16 isolation probe (macOS). Prints name=result lines.
-// result: ok | connected | pending (a SYN left / in flight) | sent | bound | found | <errno name>
+// result: connected | pending (connect still in progress after the wait; says nothing about
+// delivery) | sent (sendto returned) | bound | resolved | <errno name> | found / kr=N (Mach)
 // Usage: probe [--lan ADDR:PORT]... [--sock PATH] [--hostsock PATH] [--depth N]
-// --depth 2 makes the probe fork+exec itself twice and repeat the network checks in
-// the grandchild, which reports with a "gc." prefix.
+// --depth 2 makes the probe fork+exec itself twice and repeat every check in the
+// grandchild, which calls setsid first and reports with a "gc." prefix. The parent
+// reports gc.exit, so a descendant that never ran can't pass silently.
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -106,6 +108,9 @@ static void netchecks(void) {
   else { out("loop4", tcp("127.0.0.1", 9, 300)); }
   port = 0; r = bindlisten("::1", SOCK_STREAM, &fd, &port); out("loop6bind", r);
   if (port) { out("loop6", tcp("::1", port, 500)); close(fd); }
+  out("loop4Closed", tcp("127.0.0.1", 9, 300));         // control: ECONNREFUSED
+  out("loop6Closed", tcp("::1", 9, 300));
+  out("loopMappedClosed", tcp("::ffff:127.0.0.1", 9, 300));
   port = 0; out("bindAny4", bindlisten("0.0.0.0", SOCK_STREAM, NULL, &port));
   port = 0; out("bindAny6", bindlisten("::", SOCK_STREAM, NULL, &port));
   port = 0; out("bindAnyUdp4", bindlisten("0.0.0.0", SOCK_DGRAM, NULL, &port));
@@ -141,7 +146,10 @@ static void allchecks(void) {
                          "com.apple.lsd.open", "com.apple.networkd", "com.apple.nehelper", "com.apple.trustd", NULL };
   for (int i = 0; svcs[i]; i++) {
     mach_port_t p = MACH_PORT_NULL; kern_return_t k = bootstrap_look_up(bootstrap_port, svcs[i], &p);
-    char n[96]; snprintf(n, sizeof n, "mach[%s]", svcs[i]); out(n, k == KERN_SUCCESS ? "found" : "denied");
+    // A failed lookup is not proof of a sandbox denial (the service may not exist);
+    // compare with the control run. Print the raw status.
+    char n[96], v[32]; snprintf(n, sizeof n, "mach[%s]", svcs[i]);
+    snprintf(v, sizeof v, "kr=%d", k); out(n, k == KERN_SUCCESS ? "found" : v);
   }
 }
 
@@ -154,20 +162,33 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--depth") && i + 1 < argc) depth = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--gc")) prefix = "gc.";
   }
-  if (*prefix) { setsid(); netchecks(); return 0; }  // grandchild: also escapes the process group
+  if (*prefix) {  // grandchild: leaves the process group and session, then runs everything
+    out("setsid", setsid() < 0 ? ename(errno) : "ok");
+    allchecks();
+    return 0;
+  }
   allchecks();
   if (depth >= 2) {
+    fflush(stdout);
     pid_t c = fork();
+    if (c < 0) { out("gc.exit", "fork-failed"); return 1; }
     if (c == 0) {
       pid_t g = fork();
+      if (g < 0) _exit(126);
       if (g == 0) {
-        char *nargv[40]; int n = 0; nargv[n++] = argv[0]; nargv[n++] = "--gc";
+        char *nargv[44]; int n = 0; nargv[n++] = argv[0]; nargv[n++] = "--gc";
         for (int i = 0; i < nlan; i++) { nargv[n++] = "--lan"; nargv[n++] = (char *)lans[i]; }
+        if (sockpath) { nargv[n++] = "--sock"; nargv[n++] = (char *)sockpath; }
+        if (hostsock) { nargv[n++] = "--hostsock"; nargv[n++] = (char *)hostsock; }
         nargv[n] = NULL; execv(argv[0], nargv); _exit(127);
       }
-      int st; waitpid(g, &st, 0); _exit(0);
+      int st; if (waitpid(g, &st, 0) < 0) _exit(125);
+      _exit(WIFEXITED(st) ? WEXITSTATUS(st) : 124);
     }
-    int st; waitpid(c, &st, 0);
+    int st; char v[16];
+    if (waitpid(c, &st, 0) < 0) { out("gc.exit", ename(errno)); return 1; }
+    snprintf(v, sizeof v, "%d", WIFEXITED(st) ? WEXITSTATUS(st) : -1); out("gc.exit", v);
+    if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) return 1;
   }
   return 0;
 }

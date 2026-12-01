@@ -1,0 +1,484 @@
+-- CMake version: 4.4.2
+-- The C compiler identification is AppleClang 21.0.0.21000401
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- CMAKE_BUILD_TYPE: Release
+-- CMAKE_INSTALL_PREFIX: /usr/local
+-- BUILD_SHARED_LIBS ON
+-- SHERPA_ONNX_ENABLE_PYTHON OFF
+-- SHERPA_ONNX_ENABLE_TESTS OFF
+-- SHERPA_ONNX_ENABLE_CHECK OFF
+-- SHERPA_ONNX_ENABLE_PORTAUDIO OFF
+-- SHERPA_ONNX_ENABLE_JNI OFF
+-- SHERPA_ONNX_ENABLE_C_API OFF
+-- SHERPA_ONNX_ENABLE_WEBSOCKET ON
+-- SHERPA_ONNX_ENABLE_GPU OFF
+-- SHERPA_ONNX_ENABLE_WASM OFF
+-- SHERPA_ONNX_ENABLE_WASM_SPEAKER_DIARIZATION OFF
+-- SHERPA_ONNX_ENABLE_WASM_TTS OFF
+-- SHERPA_ONNX_ENABLE_WASM_ASR OFF
+-- SHERPA_ONNX_ENABLE_WASM_KWS OFF
+-- SHERPA_ONNX_ENABLE_WASM_VAD OFF
+-- SHERPA_ONNX_ENABLE_WASM_VAD_ASR OFF
+-- SHERPA_ONNX_ENABLE_WASM_NODEJS OFF
+-- SHERPA_ONNX_ENABLE_WASM_WEB OFF
+-- SHERPA_ONNX_ENABLE_WASM_SPEECH_ENHANCEMENT OFF
+-- SHERPA_ONNX_ENABLE_BINARY ON
+-- SHERPA_ONNX_ENABLE_TTS OFF
+-- SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION OFF
+-- SHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY ON
+-- SHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE OFF
+-- SHERPA_ONNX_ENABLE_SANITIZER: OFF
+-- SHERPA_ONNX_BUILD_C_API_EXAMPLES: OFF
+-- SHERPA_ONNX_ENABLE_RKNN: OFF
+-- SHERPA_ONNX_ENABLE_AXERA: OFF
+-- SHERPA_ONNX_ENABLE_AXCL: OFF
+-- SHERPA_ONNX_ENABLE_ASCEND_NPU: OFF
+-- SHERPA_ONNX_ENABLE_QNN: OFF
+-- SHERPA_ONNX_ENABLE_SPACEMIT: OFF
+-- SHERPA_ONNX_LINK_D3D: OFF
+-- SHERPA_ONNX_USE_STATIC_CRT: ON
+-- IPO is enabled
+-- TTS is disabled
+-- speaker diarization is disabled
+-- DirectML is disabled
+-- C++ Standard version: 17
+-- Looking for C++ include cxxabi.h
+-- Looking for C++ include cxxabi.h - found
+-- Looking for C++ include execinfo.h
+-- Looking for C++ include execinfo.h - found
+-- CMAKE_SOURCE_DIR: <HOME>/Projects/d16-spike/sherpa/work/src
+-- CMAKE_BINARY_DIR: <HOME>/Projects/d16-spike/sherpa/work/build
+-- PROJECT_SOURCE_DIR: <HOME>/Projects/d16-spike/sherpa/work/src
+-- PROJECT_BINARY_DIR: <HOME>/Projects/d16-spike/sherpa/work/build
+-- CMake version: 4.4.2
+-- CMAKE_SYSTEM: Darwin-27.2.0
+-- CMAKE_SYSTEM_NAME: Darwin
+-- CMAKE_SYSTEM_VERSION: 27.2.0
+-- CMAKE_SYSTEM_PROCESSOR: arm64
+-- sherpa-onnx git sha1: 11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf
+-- sherpa-onnx git date: Thu Sep 10 09:52:45 2026
+-- OS used to build sherpa-onnx: macOS 27.2.1 26B131
+-- C++ compiler: /usr/bin/c++
+-- C++ compiler ID: AppleClang
+-- C++ compiler version: 21.0.0.21000401
+-- C compiler: /usr/bin/cc
+-- C compiler ID: AppleClang
+-- C compiler version: 21.0.0.21000401
+-- Downloading kaldi-native-fbank from https://github.com/csukuangfj/kaldi-native-fbank/archive/refs/tags/v1.22.3.tar.gz
+-- kaldi-native-fbank is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldi_native_fbank-src
+-- kaldi-native-fbank's binary dir is <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldi_native_fbank-build
+CMake Warning (policy) at cmake/kaldi-native-fbank.cmake:52 (set):
+  Policy CMP0218 is not set: The CMAKE_WARN_DEPRECATED and
+  CMAKE_ERROR_DEPRECATED variables are ignored.  Run "cmake --help-policy
+  CMP0218" for policy details.  Use the cmake_policy command to set the
+  policy and suppress this warning.
+Call Stack (most recent call first):
+  cmake/kaldi-native-fbank.cmake:81 (download_kaldi_native_fbank)
+  CMakeLists.txt:544 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-policy to
+suppress it.
+
+CMake Warning (deprecated) at <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldi_native_fbank-src/CMakeLists.txt:28 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- CMAKE_BUILD_TYPE: Release
+-- CMAKE_EXPORT_COMPILE_COMMANDS: 
+-- BUILD_SHARED_LIBS: OFF
+-- KALDI_NATIVE_FBANK_BUILD_TESTS: OFF
+-- KALDI_NATIVE_FBANK_BUILD_PYTHON: OFF
+-- KALDI_NATIVE_FBANK_ENABLE_CHECK: OFF
+-- KALDI_NATIVE_FBANK_ENABLE_CHECK: OFF
+-- CMAKE_CXX_FLAGS: -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/src=sherpa-onnx -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/build=build
+-- CMAKE_INSTALL_PREFIX: /usr/local
+-- Looking for C++ include cxxabi.h
+-- Looking for C++ include cxxabi.h - found
+-- Looking for C++ include execinfo.h
+-- Looking for C++ include execinfo.h - found
+-- Downloading kissfft from https://github.com/mborgerding/kissfft/archive/febd4caeed32e33ad8b2e0bb5ea77542c40f18ec.zip
+-- kissfft is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kissfft-src
+-- kissfft's binary dir is <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kissfft-build
+CMake Warning (deprecated) at <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kissfft-src/CMakeLists.txt:35 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Building KissFFT with datatype: float
+-- Building static library
+-- PKGINCLUDEDIR is /kissfft
+-- Disable building Python
+-- Downloading kaldi-decoder from https://github.com/k2-fsa/kaldi-decoder/archive/refs/tags/v0.3.0.tar.gz
+-- kaldi-decoder is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldi_decoder-src
+-- kaldi-decoder's binary dir is <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldi_decoder-build
+-- CMAKE_BUILD_TYPE: Release
+-- Downloading kaldifst from https://github.com/k2-fsa/kaldifst/archive/refs/tags/v1.8.0.tar.gz
+-- kaldifst is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldifst-src
+-- kaldifst's binary dir is <HOME>/Projects/d16-spike/sherpa/work/build/_deps/kaldifst-build
+-- CMAKE_BUILD_TYPE: Release
+-- CMAKE_BUILD_TYPE: Release
+-- CMAKE_INSTALL_PREFIX: /usr/local
+-- C++ Standard version: 17
+-- CMAKE_CXX_FLAGS: -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/src=sherpa-onnx -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/build=build
+-- Downloading openfst from https://github.com/csukuangfj/openfst/archive/refs/tags/v1.8.5-2026-07-09.tar.gz
+-- openfst is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/openfst-src
+-- BUILD_SHARED_LIBS: OFF
+-- BUILD_TESTING: OFF
+-- HAVE_BIN: OFF
+-- HAVE_SCRIPT: OFF
+-- HAVE_COMPACT: OFF
+-- HAVE_COMPRESS: OFF
+-- HAVE_CONST: OFF
+-- HAVE_FAR: ON
+-- HAVE_FSTS: OFF
+-- HAVE_GRM: OFF
+-- HAVE_LINEAR: OFF
+-- HAVE_LOOKAHEAD: OFF
+-- HAVE_MPDT: OFF
+-- HAVE_NGRAM: OFF
+-- HAVE_PDT: OFF
+-- HAVE_SPECIAL: OFF
+-- OPENFST_USE_ABSL: OFF
+-- PYTHON_SITE_PACKAGE_DIR: 
+-- Downloading eigen from https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+-- eigen is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/eigen-src
+-- eigen's binary dir is <HOME>/Projects/d16-spike/sherpa/work/build/_deps/eigen-build
+CMake Warning (deprecated) at <HOME>/Projects/d16-spike/sherpa/work/build/_deps/eigen-src/CMakeLists.txt:29 (cmake_policy):
+  The OLD behavior for policy CMP0146 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- 
+-- Configured Eigen 5.0.1-dev+11afbd00
+-- 
+-- Downloading pre-compiled onnxruntime
+-- CMAKE_SYSTEM_NAME: Darwin
+-- CMAKE_SYSTEM_PROCESSOR: arm64
+-- CMAKE_SYSTEM_NAME: Darwin
+-- CMAKE_SYSTEM_PROCESSOR: arm64
+-- CMAKE_OSX_ARCHITECTURES: arm64
+-- CMAKE_APPLE_SILICON_PROCESSOR : 
+-- Downloading onnxruntime from https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-osx-arm64-1.28.2.zip
+-- onnxruntime is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/onnxruntime-src
+-- location_onnxruntime: <HOME>/Projects/d16-spike/sherpa/work/build/_deps/onnxruntime-src/lib/libonnxruntime.dylib
+-- onnxruntime lib files: <HOME>/Projects/d16-spike/sherpa/work/build/_deps/onnxruntime-src/lib/libonnxruntime.dylib
+-- Downloading simple-sentencepiece https://github.com/pkufool/simple-sentencepiece/archive/refs/tags/v0.7.tar.gz
+-- simple-sentencepiece is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/simple-sentencepiece-src
+-- Performing Test SBPE_COMPILER_SUPPORTS_CXX14
+-- Performing Test SBPE_COMPILER_SUPPORTS_CXX14 - Success
+-- C++ Standard version: 17
+-- ONNXRUNTIME_DIR: <HOME>/Projects/d16-spike/sherpa/work/build/_deps/onnxruntime-src
+-- Downloading websocketpp from https://github.com/zaphoyd/websocketpp/archive/b9aeec6eaf3d5610503439b4fae3581d9aff08e8.zip
+-- websocketpp is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/websocketpp-src
+-- Downloading asio https://github.com/chriskohlhoff/asio/archive/refs/tags/asio-1-24-0.tar.gz
+-- asio is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/asio-src
+-- Downloading json from https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.tar.gz
+-- json is downloaded to <HOME>/Projects/d16-spike/sherpa/work/build/_deps/json-src
+-- json's binary dir is <HOME>/Projects/d16-spike/sherpa/work/build/_deps/json-build
+-- Using the multi-header code from <HOME>/Projects/d16-spike/sherpa/work/build/_deps/json-src/include/
+-- CMAKE_CXX_FLAGS: -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/src=sherpa-onnx -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/build=build
+-- CMAKE_CXX_FLAGS: -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/src=sherpa-onnx -ffile-prefix-map=<HOME>/Projects/d16-spike/sherpa/work/build=build
+-- Configuring done (10.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: <HOME>/Projects/d16-spike/sherpa/work/build
+[  1%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/compat.cc.o
+[  1%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/encode.cc.o
+[  1%] Building C object _deps/kissfft-build/CMakeFiles/kissfft.dir/kfc.c.o
+[  1%] Building C object _deps/kissfft-build/CMakeFiles/kissfft.dir/kiss_fftnd.c.o
+[  1%] Building C object _deps/kissfft-build/CMakeFiles/kissfft.dir/kiss_fft.c.o
+[  1%] Building CXX object _deps/simple-sentencepiece-build/ssentencepiece/csrc/CMakeFiles/ssentencepiece_core.dir/ssentencepiece.cc.o
+[  2%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/flags.cc.o
+[  2%] Building C object _deps/kissfft-build/CMakeFiles/kissfft.dir/kiss_fftndr.c.o
+[  3%] Building C object _deps/kissfft-build/CMakeFiles/kissfft.dir/kiss_fftr.c.o
+[  3%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/fst.cc.o
+[  3%] Linking C static library ../../lib/libkissfft-float.a
+[  3%] Built target kissfft
+[  3%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/fst-types.cc.o
+[  4%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/mapped-file.cc.o
+[  4%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/properties.cc.o
+[  4%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/symbol-table.cc.o
+[  5%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/symbol-table-ops.cc.o
+[  5%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/util.cc.o
+[  6%] Linking CXX static library ../../../../lib/libssentencepiece_core.a
+[  6%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/feature-fbank.cc.o
+[  6%] Built target ssentencepiece_core
+[  6%] Building CXX object _deps/openfst-build/CMakeFiles/fst.dir/src/lib/weight.cc.o
+[  6%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/feature-functions.cc.o
+[  8%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/feature-mfcc.cc.o
+[  8%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/feature-raw-audio-samples.cc.o
+[  8%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/feature-window.cc.o
+[  9%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/istft.cc.o
+[  9%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/kaldi-math.cc.o
+[  9%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/mel-computations.cc.o
+[ 10%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/online-feature.cc.o
+[ 10%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/rfft.cc.o
+[ 10%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/stft.cc.o
+[ 11%] Building CXX object _deps/kaldi_native_fbank-build/kaldi-native-fbank/csrc/CMakeFiles/kaldi-native-fbank-core.dir/whisper-feature.cc.o
+[ 11%] Linking CXX static library ../../../../lib/libkaldi-native-fbank-core.a
+[ 11%] Built target kaldi-native-fbank-core
+[ 12%] Linking CXX static library ../../lib/libsherpa-onnx-fst.a
+[ 12%] Built target fst
+[ 13%] Building CXX object _deps/openfst-build/CMakeFiles/fstfar.dir/src/extensions/far/far.cc.o
+[ 13%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/kaldi-fst-io.cc.o
+[ 13%] Building CXX object _deps/openfst-build/CMakeFiles/fstfar.dir/src/extensions/far/stlist.cc.o
+[ 15%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/context-fst.cc.o
+[ 15%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/kaldi-holder.cc.o
+[ 15%] Building CXX object _deps/openfst-build/CMakeFiles/fstfar.dir/src/extensions/far/sttable.cc.o
+[ 15%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/kaldi-io.cc.o
+[ 16%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/kaldi-math.cc.o
+[ 16%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/kaldi-semaphore.cc.o
+[ 16%] Linking CXX static library ../../lib/libsherpa-onnx-fstfar.a
+[ 16%] Built target fstfar
+[ 16%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/kaldi-table.cc.o
+[ 17%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/parse-options.cc.o
+[ 17%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/text-normalizer.cc.o
+[ 18%] Building CXX object _deps/kaldifst-build/kaldifst/csrc/CMakeFiles/kaldifst_core.dir/text-utils.cc.o
+[ 18%] Linking CXX static library ../../../../lib/libsherpa-onnx-kaldifst-core.a
+[ 18%] Built target kaldifst_core
+[ 18%] Building CXX object _deps/kaldi_decoder-build/kaldi-decoder/csrc/CMakeFiles/kaldi-decoder-core.dir/faster-decoder.cc.o
+[ 18%] Building CXX object _deps/kaldi_decoder-build/kaldi-decoder/csrc/CMakeFiles/kaldi-decoder-core.dir/simple-decoder.cc.o
+[ 20%] Building CXX object _deps/kaldi_decoder-build/kaldi-decoder/csrc/CMakeFiles/kaldi-decoder-core.dir/decodable-ctc.cc.o
+[ 18%] Building CXX object _deps/kaldi_decoder-build/kaldi-decoder/csrc/CMakeFiles/kaldi-decoder-core.dir/lattice-faster-decoder.cc.o
+[ 20%] Building CXX object _deps/kaldi_decoder-build/kaldi-decoder/csrc/CMakeFiles/kaldi-decoder-core.dir/eigen.cc.o
+[ 20%] Building CXX object _deps/kaldi_decoder-build/kaldi-decoder/csrc/CMakeFiles/kaldi-decoder-core.dir/lattice-simple-decoder.cc.o
+[ 22%] Linking CXX static library ../../../../lib/libkaldi-decoder-core.a
+[ 22%] Built target kaldi-decoder-core
+[ 22%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/base64-decode.cc.o
+[ 23%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/cat.cc.o
+[ 23%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/bbpe.cc.o
+[ 24%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/circular-buffer.cc.o
+[ 24%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/context-graph.cc.o
+[ 24%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/endpoint.cc.o
+[ 24%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/features.cc.o
+[ 24%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/file-utils.cc.o
+[ 25%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/fst-utils.cc.o
+[ 25%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/homophone-replacer.cc.o
+[ 25%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/hypothesis.cc.o
+[ 26%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/keyword-spotter-impl.cc.o
+[ 26%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/keyword-spotter.cc.o
+[ 27%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/lfr.cc.o
+[ 27%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/lodr-fst.cc.o
+[ 27%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/math.cc.o
+[ 29%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/normal-data-generator.cc.o
+[ 29%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-canary-model-config.cc.o
+[ 29%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-canary-model.cc.o
+[ 30%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-cohere-transcribe-greedy-search-decoder.cc.o
+[ 30%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-cohere-transcribe-model-config.cc.o
+[ 30%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-cohere-transcribe-model.cc.o
+[ 31%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-ctc-fst-decoder-config.cc.o
+[ 31%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-ctc-fst-decoder.cc.o
+[ 31%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-ctc-greedy-search-decoder.cc.o
+[ 32%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-ctc-model.cc.o
+[ 32%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-dolphin-model-config.cc.o
+[ 32%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-dolphin-model.cc.o
+[ 33%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-fire-red-asr-ctc-model-config.cc.o
+[ 33%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-fire-red-asr-ctc-model.cc.o
+[ 33%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-fire-red-asr-greedy-search-decoder.cc.o
+[ 34%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-fire-red-asr-model-config.cc.o
+[ 34%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-fire-red-asr-model.cc.o
+[ 36%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-lm-config.cc.o
+[ 36%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-lm.cc.o
+[ 36%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-medasr-ctc-model-config.cc.o
+[ 37%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-medasr-ctc-model.cc.o
+[ 37%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-model-config.cc.o
+[ 37%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-moonshine-greedy-search-decoder.cc.o
+[ 38%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-moonshine-model-config.cc.o
+[ 38%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-moonshine-model-v2.cc.o
+[ 38%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-moonshine-model.cc.o
+[ 39%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-moonshine-v2-greedy-search-decoder.cc.o
+[ 39%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-nemo-enc-dec-ctc-model-config.cc.o
+[ 39%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-nemo-enc-dec-ctc-model.cc.o
+[ 40%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-omnilingual-asr-ctc-model-config.cc.o
+[ 40%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-omnilingual-asr-ctc-model.cc.o
+[ 40%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-paraformer-greedy-search-decoder.cc.o
+[ 41%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-paraformer-model-config.cc.o
+[ 41%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-paraformer-model.cc.o
+[ 41%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-recognizer-impl.cc.o
+[ 43%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-recognizer.cc.o
+[ 43%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-rnn-lm.cc.o
+[ 43%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-sense-voice-model-config.cc.o
+[ 44%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-sense-voice-model.cc.o
+[ 44%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation-impl.cc.o
+[ 45%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation-model-config.cc.o
+[ 45%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation-spleeter-model-config.cc.o
+[ 45%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation-spleeter-model.cc.o
+[ 46%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation-uvr-model-config.cc.o
+[ 46%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation-uvr-model.cc.o
+[ 46%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-source-separation.cc.o
+[ 47%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-stream.cc.o
+[ 47%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-tdnn-ctc-model.cc.o
+[ 47%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-tdnn-model-config.cc.o
+[ 48%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-telespeech-ctc-model.cc.o
+[ 48%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-greedy-search-decoder.cc.o
+[ 48%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-greedy-search-nemo-decoder.cc.o
+[ 50%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-model-config.cc.o
+[ 50%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-model.cc.o
+[ 50%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-modified-beam-search-decoder.cc.o
+[ 51%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-modified-beam-search-nemo-decoder.cc.o
+[ 51%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-transducer-nemo-model.cc.o
+[ 51%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-wenet-ctc-model-config.cc.o
+[ 52%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-wenet-ctc-model.cc.o
+[ 52%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-whisper-dtw.cc.o
+[ 52%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-whisper-greedy-search-decoder.cc.o
+[ 53%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-whisper-model-config.cc.o
+[ 53%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-whisper-model.cc.o
+[ 54%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-whisper-timestamp-rules.cc.o
+[ 54%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-zipformer-ctc-model-config.cc.o
+[ 54%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-zipformer-ctc-model.cc.o
+[ 55%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-conformer-transducer-model.cc.o
+[ 55%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-ctc-fst-decoder-config.cc.o
+[ 55%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-ctc-fst-decoder.cc.o
+[ 56%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-ctc-greedy-search-decoder.cc.o
+[ 56%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-ctc-model.cc.o
+[ 56%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-ebranchformer-transducer-model.cc.o
+[ 58%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-lm-config.cc.o
+[ 58%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-lm.cc.o
+[ 58%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-lstm-transducer-model.cc.o
+[ 59%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-model-config.cc.o
+[ 59%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-nemo-ctc-model-config.cc.o
+[ 59%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-nemo-ctc-model.cc.o
+[ 60%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-paraformer-model-config.cc.o
+[ 60%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-paraformer-model.cc.o
+[ 60%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-recognizer-impl.cc.o
+[ 61%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-recognizer.cc.o
+[ 61%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-rnn-lm.cc.o
+[ 62%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-stream.cc.o
+[ 62%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-t-one-ctc-model-config.cc.o
+[ 62%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-t-one-ctc-model.cc.o
+[ 63%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-decoder.cc.o
+[ 63%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-greedy-search-decoder.cc.o
+[ 63%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-greedy-search-nemo-parakeet-unified-decoder.cc.o
+[ 65%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-greedy-search-nemo-decoder.cc.o
+[ 65%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-model-config.cc.o
+[ 65%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-model.cc.o
+[ 66%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-modified-beam-search-decoder.cc.o
+[ 66%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-nemo-parakeet-unified-model.cc.o
+[ 66%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-transducer-nemo-model.cc.o
+[ 67%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-wenet-ctc-model-config.cc.o
+[ 67%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-wenet-ctc-model.cc.o
+[ 67%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-zipformer-transducer-model.cc.o
+[ 68%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-zipformer2-ctc-model-config.cc.o
+[ 68%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-zipformer2-ctc-model.cc.o
+[ 68%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-zipformer2-transducer-model.cc.o
+[ 69%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/onnx-utils.cc.o
+[ 69%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/packed-sequence.cc.o
+[ 69%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/pad-sequence.cc.o
+[ 70%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/parse-options.cc.o
+[ 70%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/phrase-matcher.cc.o
+[ 72%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/provider-config.cc.o
+[ 72%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/provider.cc.o
+[ 72%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/resample.cc.o
+[ 73%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/session.cc.o
+[ 73%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/silero-vad-model-config.cc.o
+[ 73%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/silero-vad-model.cc.o
+[ 73%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/spoken-language-identification-impl.cc.o
+[ 74%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/slice.cc.o
+[ 74%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/spoken-language-identification.cc.o
+[ 75%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/stack.cc.o
+[ 75%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/symbol-table.cc.o
+[ 75%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/ten-vad-model-config.cc.o
+[ 76%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/ten-vad-model.cc.o
+[ 76%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/text-utils.cc.o
+[ 76%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/timer.cc.o
+[ 77%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/transducer-keyword-decoder.cc.o
+[ 77%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/transpose.cc.o
+[ 77%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/unbind.cc.o
+[ 79%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/utils.cc.o
+[ 79%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/vad-model-config.cc.o
+[ 79%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/vad-model.cc.o
+[ 80%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/version.cc.o
+[ 80%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/voice-activity-detector.cc.o
+[ 81%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/wave-reader.cc.o
+[ 81%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/wave-writer.cc.o
+[ 81%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/speaker-embedding-extractor-impl.cc.o
+[ 82%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/speaker-embedding-extractor-model.cc.o
+[ 82%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/speaker-embedding-extractor-nemo-model.cc.o
+[ 82%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/speaker-embedding-extractor.cc.o
+[ 83%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/speaker-embedding-manager.cc.o
+[ 83%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/audio-tagging-impl.cc.o
+[ 83%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/audio-tagging-label-file.cc.o
+[ 84%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/audio-tagging-model-config.cc.o
+[ 84%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/audio-tagging.cc.o
+[ 84%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-ced-model.cc.o
+[ 86%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-zipformer-audio-tagging-model-config.cc.o
+[ 86%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-zipformer-audio-tagging-model.cc.o
+[ 86%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/qnn-config.cc.o
+[ 87%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-ct-transformer-model.cc.o
+[ 87%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-punctuation-impl.cc.o
+[ 87%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-punctuation-model-config.cc.o
+[ 88%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-punctuation.cc.o
+[ 88%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-cnn-bilstm-model.cc.o
+[ 89%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-punctuation-impl.cc.o
+[ 89%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-punctuation-model-config.cc.o
+[ 89%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-punctuation.cc.o
+[ 90%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/tashkeel-tokenizer.cc.o
+[ 90%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-catt-model.cc.o
+[ 90%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-diacritization-model-config.cc.o
+[ 91%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-diacritization.cc.o
+[ 91%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-diacritization-impl.cc.o
+[ 91%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-funasr-nano-model-config.cc.o
+[ 93%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-funasr-nano-model.cc.o
+[ 93%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-recognizer-funasr-nano-impl.cc.o
+[ 93%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/funasr-nano-tokenizer.cc.o
+[ 94%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-qwen3-asr-model-config.cc.o
+[ 94%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-qwen3-asr-model.cc.o
+[ 94%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-recognizer-qwen3-asr-impl.cc.o
+[ 95%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/qwen-asr-tokenizer.cc.o
+[ 95%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser-dpdfnet-model-config.cc.o
+[ 95%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser-dpdfnet-model.cc.o
+[ 96%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser-gtcrn-model-config.cc.o
+[ 96%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser-gtcrn-model.cc.o
+[ 96%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser-impl.cc.o
+[ 97%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser-model-config.cc.o
+[ 97%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/offline-speech-denoiser.cc.o
+[ 98%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-speech-denoiser-impl.cc.o
+[ 98%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-core.dir/online-speech-denoiser.cc.o
+[ 98%] Linking CXX static library ../../lib/libsherpa-onnx-core.a
+[ 98%] Built target sherpa-onnx-core
+[ 98%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-online-websocket-server.dir/online-websocket-server.cc.o
+[ 98%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-online-websocket-server.dir/online-websocket-server-impl.cc.o
+[100%] Linking CXX executable ../../bin/sherpa-onnx-online-websocket-server
+ld: warning: ignoring duplicate libraries: '-lm'
+[100%] Built target sherpa-onnx-online-websocket-server
+[  2%] Built target kissfft
+[  3%] Built target ssentencepiece_core
+[  8%] Built target fst
+[ 12%] Built target kaldi-native-fbank-core
+[ 13%] Built target fstfar
+[ 18%] Built target kaldifst_core
+[ 21%] Built target kaldi-decoder-core
+[ 97%] Built target sherpa-onnx-core
+[ 98%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-offline-websocket-server.dir/offline-websocket-server.cc.o
+[ 98%] Building CXX object sherpa-onnx/csrc/CMakeFiles/sherpa-onnx-offline-websocket-server.dir/offline-websocket-server-impl.cc.o
+[100%] Linking CXX executable ../../bin/sherpa-onnx-offline-websocket-server
+ld: warning: ignoring duplicate libraries: '-lm'
+[100%] Built target sherpa-onnx-offline-websocket-server
+<HOME>/Projects/d16-spike/sherpa/work/bin/sherpa-onnx-online-websocket-server: replacing existing signature
+<HOME>/Projects/d16-spike/sherpa/work/bin/sherpa-onnx-offline-websocket-server: replacing existing signature
+built: <HOME>/Projects/d16-spike/sherpa/work/bin

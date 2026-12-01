@@ -8,7 +8,7 @@
 # Needs: clang, python3, curl, lsof, /usr/bin/sandbox-exec. Optional: node + npm
 # (CLIENT=1, default) to run @qdrant/js-client-rest over the socket.
 # Uses no Loqui profile or Loqui qdrant data: all storage is in a fresh temp dir.
-# Fixed TCP ports for the TCP cases: 19303-19305.
+# Fixed TCP ports for the TCP cases: 19303-19305 (a case aborts if one is taken).
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ISO="$(cd "$HERE/.." && pwd)"
@@ -16,8 +16,8 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 QBIN="${2:-$HOME/Projects/d16-spike/qdrant/src/target/release/qdrant}"
 CLIENT="${CLIENT:-1}"
 RUN="$(mktemp -d /tmp/d16q.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
-PIDS=()
-trap 'for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done; rm -rf "$RUN"' EXIT
+# Only still-running background jobs of this shell are signalled (reaped ones drop out).
+trap 'kill $(jobs -pr) 2>/dev/null; rm -rf "$RUN"' EXIT
 R="$OUT/qdrant.txt"; : > "$R"
 say() { echo "$*" | tee -a "$R"; }
 
@@ -40,20 +40,44 @@ config() {
   } > "$RUN/$name/config.yaml"
   echo "$RUN/$name/config.yaml"
 }
-# start NAME SANDBOX(0/1) CONFIG: runs qdrant with Loqui's flags, cwd = its dir.
+# start NAME SANDBOX(0/1) CONFIG SOCK: runs qdrant with Loqui's flags, cwd = its dir.
+# SOCK is the one Unix socket path the profile allows (each case uses a fresh one).
 start() {
-  local name="$1" sb="$2" cfg="$3"
+  local name="$1" sb="$2" cfg="$3" sock="$4"
   if [ "$sb" = 1 ]; then
-    (cd "$RUN/$name" && exec sandbox-exec -D SOCK="$RUN/qdrant.sock" -f "$ISO/deny-ip-uds.sb" \
+    (cd "$RUN/$name" && exec sandbox-exec -D SOCK="$sock" -f "$ISO/deny-ip-uds.sb" \
       "$QBIN" --disable-telemetry --config-path "$cfg") > "$OUT/$name.log" 2>&1 &
   else
     (cd "$RUN/$name" && exec "$QBIN" --disable-telemetry --config-path "$cfg") > "$OUT/$name.log" 2>&1 &
   fi
-  P=$!; PIDS+=("$P")
+  P=$!
 }
-# Curl wrappers: C_UDS / C_TCP set by the caller.
+# stop PID: signal and reap one of our own children.
+stop() { kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; }
 q() { curl -s --max-time 10 ${CURL[@]+"${CURL[@]}"} "$@"; }
-wait_ready() { for _ in $(seq 1 100); do q "$BASE/readyz" >/dev/null && return 0; sleep 0.2; done; return 1; }
+port_free() { ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+# ready NAME PID ENDPOINT: true only if our PID is alive, answers /readyz on the
+# expected endpoint, and that endpoint (socket path or TCP port) is held by our PID.
+# Every data operation below is gated on it, so nothing else can be mutated.
+ready() {
+  local name="$1" pid="$2" ep="$3" ok=0
+  for _ in $(seq 1 100); do
+    kill -0 "$pid" 2>/dev/null || break
+    if q "$BASE/readyz" >/dev/null; then ok=1; break; fi
+    sleep 0.2
+  done
+  if [ "$ok" = 1 ] && kill -0 "$pid" 2>/dev/null; then
+    case "$ep" in
+      /*) lsof -nP -a -p "$pid" -U 2>/dev/null | grep -qF "$ep" || ok=0 ;;
+      *)  lsof -nP -a -p "$pid" -iTCP:"$ep" -sTCP:LISTEN >/dev/null 2>&1 || ok=0 ;;
+    esac
+  else
+    ok=0
+  fi
+  if [ "$ok" = 1 ]; then say "[$name] ready: pid $pid alive, /readyz ok, $ep held by pid"; return 0; fi
+  say "[$name] ABORTED: our server is not verifiably ready on $ep; no data operations run"
+  return 1
+}
 
 # Deterministic 384-d vectors (the size Loqui's notes collection uses).
 python3 - "$RUN" <<'EOF'
@@ -99,70 +123,107 @@ exercise() {
 
 T0="$(date '+%Y-%m-%d %H:%M:%S')"
 
-# 1. Sandboxed, REST on the one allowed Unix socket.
-SOCK="$RUN/qdrant.sock"
-CFG=$(config sandboxed-uds "http_port: 19301" "grpc_port: null" "unix_socket_path: $SOCK")
-start sandboxed-uds 1 "$CFG"; SB_PID=$P
-CURL=(--unix-socket "$SOCK"); BASE="http://localhost"
-if wait_ready; then say "[sandboxed-uds] ready, pid $SB_PID"; else say "[sandboxed-uds] NOT READY"; fi
-exercise sandboxed-uds
-"$RUN/verify" "$SB_PID" | sed 's/^/[sandboxed-uds] verify: /' | tee -a "$R"
-say "[sandboxed-uds] lsof IP sockets: $(lsof -nP -a -p "$SB_PID" -i 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 unix_summary() {  # Unix sockets: total, and the named (path-bound) ones.
   lsof -nP -a -p "$2" -U 2>/dev/null > "$OUT/$1-lsof-unix.txt"
   say "[$1] lsof unix sockets: $(tail -n +2 "$OUT/$1-lsof-unix.txt" | wc -l | tr -d ' ') total; named: $(awk 'NR>1 && $NF ~ /^\// {print $NF}' "$OUT/$1-lsof-unix.txt" | sort -u | tr '\n' ' ')"
 }
-unix_summary sandboxed-uds "$SB_PID"
 
-# 1b. The real client library over the socket (undici Agent with connect.socketPath).
-if [ "$CLIENT" = 1 ] && command -v node >/dev/null && command -v npm >/dev/null; then
-  mkdir -p "$RUN/node" && cp "$HERE/client-uds.js" "$RUN/node/" && (cd "$RUN/node" && npm init -y >/dev/null && \
-    npm install --silent --no-audit --no-fund @qdrant/js-client-rest@1.20.0 >/dev/null 2>&1)
-  (cd "$RUN/node" && node client-uds.js "$SOCK" "$RUN/query.json") 2>&1 | sed 's/^/[sandboxed-uds] js-client: /' | tee -a "$R"
+# 1. Sandboxed, REST on the one allowed Unix socket.
+SOCK="$RUN/sandboxed-uds.sock"
+CFG=$(config sandboxed-uds "http_port: 19301" "grpc_port: null" "unix_socket_path: $SOCK")
+start sandboxed-uds 1 "$CFG" "$SOCK"; SB_PID=$P
+CURL=(--unix-socket "$SOCK"); BASE="http://localhost"
+if ready sandboxed-uds "$SB_PID" "$SOCK"; then
+  exercise sandboxed-uds
+  "$RUN/verify" "$SB_PID" | sed 's/^/[sandboxed-uds] verify: /' | tee -a "$R"
+  say "[sandboxed-uds] lsof IP sockets: $(lsof -nP -a -p "$SB_PID" -i 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
+  unix_summary sandboxed-uds "$SB_PID"
+
+  # 1b. The real client library over the socket (undici Agent with connect.socketPath).
+  if [ "$CLIENT" = 1 ] && command -v node >/dev/null && command -v npm >/dev/null; then
+    mkdir -p "$RUN/node" && cp "$HERE/client-uds.js" "$RUN/node/" && (cd "$RUN/node" && npm init -y >/dev/null && \
+      npm install --silent --no-audit --no-fund @qdrant/js-client-rest@1.20.0 >/dev/null 2>&1)
+    (cd "$RUN/node" && node client-uds.js "$SOCK" "$RUN/query.json") 2>&1 | sed 's/^/[sandboxed-uds] js-client: /' | tee -a "$R"
+  fi
 fi
-kill "$SB_PID"; wait "$SB_PID" 2>/dev/null
+stop "$SB_PID"
 
 # 2. The same binary inside the same profile, configured for TCP REST + gRPC: must fail to bind.
 CFG=$(config sandboxed-tcp "http_port: 19303" "grpc_port: 19304")
-start sandboxed-tcp 1 "$CFG"; P2=$P
+port_free 19303 && port_free 19304 || { say "[sandboxed-tcp] ABORTED: 19303/19304 already in use"; exit 1; }
+start sandboxed-tcp 1 "$CFG" "$RUN/sandboxed-tcp.sock"; P2=$P
 sleep 8
 say "[sandboxed-tcp] still running after 8s: $(kill -0 "$P2" 2>/dev/null && echo yes || echo no)"
 say "[sandboxed-tcp] curl 127.0.0.1:19303: $(curl -s --max-time 3 -o /dev/null -w '%{http_code} exit=' http://127.0.0.1:19303/readyz; echo $?)"
 say "[sandboxed-tcp] lsof IP sockets: $(lsof -nP -a -p "$P2" -i 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 grep -E "ERROR|Operation not permitted|panicked" "$OUT/sandboxed-tcp.log" | sed 's/\x1b\[[0-9;]*m//g; s/^/[sandboxed-tcp] log: /' | tee -a "$R"
-kill "$P2" 2>/dev/null; wait "$P2" 2>/dev/null
+stop "$P2"
 
 # 2b. REST on the allowed socket but gRPC on TCP: the gRPC bind must fail too.
 #     (In case 2 qdrant exits on the REST failure before it reaches gRPC.)
-CFG=$(config sandboxed-grpc "http_port: 19301" "grpc_port: 19304" "unix_socket_path: $RUN/qdrant.sock")
-start sandboxed-grpc 1 "$CFG"; P2=$P
+SOCK="$RUN/sandboxed-grpc.sock"
+CFG=$(config sandboxed-grpc "http_port: 19301" "grpc_port: 19304" "unix_socket_path: $SOCK")
+port_free 19304 || { say "[sandboxed-grpc] ABORTED: 19304 already in use"; exit 1; }
+start sandboxed-grpc 1 "$CFG" "$SOCK"; P2=$P
 sleep 8
 say "[sandboxed-grpc] still running after 8s: $(kill -0 "$P2" 2>/dev/null && echo yes || echo no)"
-say "[sandboxed-grpc] REST over socket: $(curl -s --max-time 3 --unix-socket "$RUN/qdrant.sock" http://localhost/readyz)"
+say "[sandboxed-grpc] REST over socket: $(curl -s --max-time 3 --unix-socket "$SOCK" http://localhost/readyz)"
 say "[sandboxed-grpc] tcp connect 127.0.0.1:19304: $(curl -s --max-time 3 -o /dev/null -w '%{http_code} exit=' http://127.0.0.1:19304/; echo $?)"
 say "[sandboxed-grpc] lsof IP sockets: $(lsof -nP -a -p "$P2" -i 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 grep -E "ERROR|gRPC|Operation not permitted|panicked" "$OUT/sandboxed-grpc.log" | sed 's/\x1b\[[0-9;]*m//g; s/^/[sandboxed-grpc] log: /' | tee -a "$R"
-kill "$P2" 2>/dev/null; wait "$P2" 2>/dev/null
+stop "$P2"
+
+# 2c. An existing path at unix_socket_path must be refused and left untouched:
+#     a live socket owned by another listener, and a regular file.
+LIVE="$RUN/live.sock"
+python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
+while True:
+    c, _ = s.accept(); c.sendall(b"other-listener-alive"); c.close()' "$LIVE" &
+L_PID=$!
+for _ in $(seq 1 50); do [ -S "$LIVE" ] && break; sleep 0.1; done
+probe_live() { python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect(sys.argv[1]); print(s.recv(64).decode())' "$LIVE" 2>&1 | tail -1; }
+INODE0=$(stat -f %i "$LIVE")
+say "[existing-socket] before: type=$(stat -f %HT "$LIVE") inode=$INODE0 probe=$(probe_live)"
+CFG=$(config existing-socket "http_port: 19301" "grpc_port: null" "unix_socket_path: $LIVE")
+start existing-socket 1 "$CFG" "$LIVE"; P5=$P
+for _ in $(seq 1 50); do kill -0 "$P5" 2>/dev/null || break; sleep 0.2; done
+say "[existing-socket] qdrant still running after up to 10s: $(kill -0 "$P5" 2>/dev/null && echo yes || echo no)"
+stop "$P5"
+say "[existing-socket] after: type=$(stat -f %HT "$LIVE" 2>&1) inode=$(stat -f %i "$LIVE" 2>&1) same-inode=$([ "$(stat -f %i "$LIVE" 2>/dev/null)" = "$INODE0" ] && echo yes || echo no) probe=$(probe_live)"
+grep -E "ERROR|already exists|^Error" "$OUT/existing-socket.log" | sed 's/^/[existing-socket] log: /' | tee -a "$R"
+stop "$L_PID"
+
+FILE="$RUN/existing-file.sock"; echo "precious" > "$FILE"
+CFG=$(config existing-file "http_port: 19301" "grpc_port: null" "unix_socket_path: $FILE")
+start existing-file 1 "$CFG" "$FILE"; P6=$P
+for _ in $(seq 1 50); do kill -0 "$P6" 2>/dev/null || break; sleep 0.2; done
+say "[existing-file] qdrant still running after up to 10s: $(kill -0 "$P6" 2>/dev/null && echo yes || echo no)"
+stop "$P6"
+say "[existing-file] after: type=$(stat -f %HT "$FILE" 2>&1) content=$(cat "$FILE" 2>&1)"
+grep -E "ERROR|already exists|^Error" "$OUT/existing-file.log" | sed 's/^/[existing-file] log: /' | tee -a "$R"
 
 # 3. Unsandboxed control over TCP 127.0.0.1 (Loqui's current transport).
 CFG=$(config control-tcp "http_port: 19305" "grpc_port: null")
-start control-tcp 0 "$CFG"; P3=$P
+port_free 19305 || { say "[control-tcp] ABORTED: 19305 already in use"; exit 1; }
+start control-tcp 0 "$CFG" ""; P3=$P
 CURL=(); BASE="http://127.0.0.1:19305"
-if wait_ready; then say "[control-tcp] ready, pid $P3"; else say "[control-tcp] NOT READY"; fi
-exercise control-tcp
-"$RUN/verify" "$P3" | sed 's/^/[control-tcp] verify: /' | tee -a "$R"
-lsof -nP -a -p "$P3" -i 2>/dev/null | awk 'NR>1{print "[control-tcp] lsof ip: " $5, $8, $9, $10}' | tee -a "$R"
-unix_summary control-tcp "$P3"
-kill "$P3"; wait "$P3" 2>/dev/null
+if ready control-tcp "$P3" 19305; then
+  exercise control-tcp
+  "$RUN/verify" "$P3" | sed 's/^/[control-tcp] verify: /' | tee -a "$R"
+  lsof -nP -a -p "$P3" -i 2>/dev/null | awk 'NR>1{print "[control-tcp] lsof ip: " $5, $8, $9, $10}' | tee -a "$R"
+  unix_summary control-tcp "$P3"
+fi
+stop "$P3"
 
 # 4. Unsandboxed over the Unix socket, to separate transport cost from sandbox cost.
 SOCK="$RUN/control.sock"
 CFG=$(config control-uds "http_port: 19301" "grpc_port: null" "unix_socket_path: $SOCK")
-start control-uds 0 "$CFG"; P4=$P
+start control-uds 0 "$CFG" ""; P4=$P
 CURL=(--unix-socket "$SOCK"); BASE="http://localhost"
-if wait_ready; then say "[control-uds] ready, pid $P4"; else say "[control-uds] NOT READY"; fi
-exercise control-uds
-kill "$P4"; wait "$P4" 2>/dev/null
+if ready control-uds "$P4" "$SOCK"; then exercise control-uds; fi
+stop "$P4"
 
 # Anything the sandbox denied for qdrant during the run (kernel Sandbox log).
 sleep 2

@@ -23,8 +23,8 @@ N=5
 TEXT="The quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox."
 RUN="$(mktemp -d /tmp/d16w.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
 SOCK="$RUN/whisper.sock"
-PIDS=()
-trap 'for p in ${PIDS[@]+"${PIDS[@]}"}; do kill "$p" 2>/dev/null; done; rm -rf "$RUN"' EXIT
+# Only children still running are signalled; reaped PIDs are never reused here.
+trap 'P_LEFT=$(jobs -p); [ -n "$P_LEFT" ] && kill $P_LEFT 2>/dev/null; rm -rf "$RUN"' EXIT
 [ -x "$BIN" ] || { echo "missing $BIN; run build-macos.sh first" >&2; exit 1; }
 R="$OUT/whisper.txt"; : > "$R"
 say_() { echo "$*" >> "$R"; }
@@ -69,7 +69,7 @@ exercise() { # $1 = label, $2 = server pid, $3 = log, rest = curl target prefix 
 
 # 1. Sandboxed, listening on the one allowed Unix socket.
 sandbox-exec -D SOCK="$SOCK" -f "$SB" "$BIN" -m "$MODEL" --host "$SOCK" > "$OUT/server-sandboxed.log" 2>&1 &
-P=$!; PIDS+=("$P")
+P=$!
 # Main's side, as Loqui would do it: Node's http.request with socketPath (no TCP).
 NODE="$(command -v node || echo "$HOME/.local/bin/node")"
 if [ -x "$NODE" ] && wait_health --unix-socket "$SOCK" http://x/health; then
@@ -85,11 +85,12 @@ try_bind() { # $1 = label, $2 = sandbox|none, rest = --host/--port args
   local label="$1" mode="$2"; shift 2
   local pre=(); [ "$mode" = sandbox ] && pre=(sandbox-exec -D SOCK="$SOCK" -f "$SB")
   ${pre[@]+"${pre[@]}"} "$BIN" -m "$MODEL" "$@" > "$OUT/bind-$label.log" 2>&1 &
-  local p=$!; PIDS+=("$p")
+  local p=$!
   for _ in $(seq 1 60); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
-  if kill -0 "$p" 2>/dev/null; then say_ "bind-$label: STILL RUNNING (bound)"; kill "$p"; fi
+  local bound=no; if kill -0 "$p" 2>/dev/null; then bound=yes; kill "$p"; fi
   wait "$p" 2>/dev/null; local rc=$?
-  say_ "bind-$label: exit=$rc $(grep -E "couldn't bind|listening at" "$OUT/bind-$label.log" | tr -d '\n')"
+  local err; err=$(grep -E "couldn't bind" "$OUT/bind-$label.log" | tr -d '\n')
+  say_ "bind-$label: args=$* bound=$bound exit=$rc error=${err:-none}"
 }
 try_bind sandboxed-tcp-any sandbox --host 0.0.0.0 --port $((P0 + 1))
 try_bind sandboxed-tcp-loopback sandbox --host 127.0.0.1 --port $((P0 + 2))
@@ -100,7 +101,7 @@ try_bind unsandboxed-unassigned-ip none --host 192.0.2.1 --port $((P0 + 1))
 
 # 3. Unsandboxed control: the same patched binary over TCP loopback.
 "$BIN" -m "$MODEL" --host 127.0.0.1 --port "$P0" > "$OUT/server-control.log" 2>&1 &
-P=$!; PIDS+=("$P")
+P=$!
 exercise control "$P" "$OUT/server-control.log" "http://127.0.0.1:$P0"
 
 # Placeholders for anything that names this machine or user.

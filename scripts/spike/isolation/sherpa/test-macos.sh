@@ -12,11 +12,13 @@
 #   ONLINE_MODEL   online model dir (default: WORK_DIR/models/<nemotron>,
 #                  downloaded there if missing); set to "skip" to skip
 #   RUNS           timed transcriptions per case (default 5)
-# Uses ports 19201-19212 and no Loqui profile. Output is scrubbed of the home
-# directory, user name and host name.
+# OUT_DIR must be new or empty. Uses ports 19201-19212 and no Loqui profile.
+# Output is scrubbed of the home directory, user name and host name.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ISO="$(cd "$HERE/.." && pwd)"
+# A fresh directory, so nothing from an earlier run reaches the summary.
+if [ -e "$1" ] && [ -n "$(ls -A "$1")" ]; then echo "$1 is not empty; use a new directory" >&2; exit 1; fi
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="${2:-$HOME/Projects/d16-spike/sherpa}"
 BIN="$WORK/bin"
@@ -26,8 +28,9 @@ NEMOTRON=sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25
 ONLINE_MODEL="${ONLINE_MODEL:-$WORK/models/$NEMOTRON}"
 TEXT="The quick brown fox jumps over the lazy dog. Every word stays on this computer."
 RUN="$(mktemp -d /tmp/d16-sherpa.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
-PIDS=()
-trap 'for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done; rm -rf "$RUN"' EXIT
+DONE=()  # transcription cases that completed in this run
+# Only children still running: reaped PIDs are never signalled.
+trap 'kill $(jobs -pr) 2>/dev/null; rm -rf "$RUN"' EXIT
 
 clang -O1 -o "$RUN/verify" "$ISO/verify.c" || exit 1
 if [ ! -d "$WORK/node/node_modules/ws" ]; then
@@ -72,7 +75,7 @@ start() {
   else
     (cd "$RUN/$case" && exec "$bin" "${args[@]}" "$listen") > "$log" 2>&1 &
   fi
-  PID=$!; PIDS+=("$PID")
+  PID=$!
   for _ in $(seq 1 240); do
     grep -q "Listening on:" "$log" && return 0
     kill -0 "$PID" 2>/dev/null || { wait "$PID"; echo "exit_status=$?" >> "$log"; return 1; }
@@ -84,7 +87,19 @@ start() {
 stop() { kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; }
 
 transcribe() {  # CASE KIND URL
-  node "$HERE/client.js" "$2" "$3" "$RUN/speech.wav" "$RUNS" > "$OUT/$1.jsonl" 2>&1
+  node "$HERE/client.js" "$2" "$3" "$RUN/speech.wav" "$RUNS" > "$OUT/$1.jsonl" 2>&1 && DONE+=("$1")
+}
+
+# Records a case that must fail inside the sandbox: its error line and exit status.
+expect_refused() {  # CASE
+  local log="$OUT/$1.log" err status
+  err="$(grep -m1 -E "listen error|Failed to listen" "$log")"
+  status="$(grep -m1 '^exit_status=' "$log")"
+  if grep -q "Listening on:" "$log"; then
+    echo "$1: BOUNDARY FAILED, the server listened" >> "$OUT/negative.txt"
+  else
+    echo "$1: refused ${status:-exit_status=unknown} error=\"${err#*] }\"" >> "$OUT/negative.txt"
+  fi
 }
 
 one_kind() {  # KIND MODEL TCP_PORT_SANDBOXED TCP_PORT_CONTROL
@@ -98,8 +113,10 @@ one_kind() {  # KIND MODEL TCP_PORT_SANDBOXED TCP_PORT_CONTROL
   rm -f "$sock"
   # 2. The same binary inside the candidate, told to listen on TCP loopback.
   start "$kind-sandboxed-tcp" "$kind" "$model" yes "--port=$3" && stop
+  expect_refused "$kind-sandboxed-tcp"
   #    And on a Unix socket path other than the allowed one.
   start "$kind-sandboxed-other-uds" "$kind" "$model" yes "--unix-socket=$RUN/other.sock" && stop
+  expect_refused "$kind-sandboxed-other-uds"
   # 3. Unsandboxed control over TCP 127.0.0.1, as Loqui runs today.
   if start "$kind-control-tcp" "$kind" "$model" no "--port=$4"; then
     "$RUN/verify" "$PID" > "$OUT/$kind-control-tcp.verify.txt"
@@ -117,14 +134,23 @@ one_kind() {  # KIND MODEL TCP_PORT_SANDBOXED TCP_PORT_CONTROL
 one_kind offline "$OFFLINE_MODEL" 19201 19202
 [ "$ONLINE_MODEL" != skip ] && one_kind online "$ONLINE_MODEL" 19211 19212
 
+# Only cases that completed in this run; the rest are listed as missing.
 node -e '
 const fs = require("fs"), path = require("path");
-for (const f of fs.readdirSync(process.argv[1]).filter((f) => f.endsWith(".jsonl")).sort()) {
-  const rows = fs.readFileSync(path.join(process.argv[1], f), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const [dir, ...done] = process.argv.slice(1);
+for (const c of done.sort()) {
+  const rows = fs.readFileSync(path.join(dir, `${c}.jsonl`), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const ms = rows.filter((r) => r.ms != null).map((r) => r.ms).sort((a, b) => a - b);
   const texts = [...new Set(rows.map((r) => r.text ?? r.error))];
-  console.log(`${f.replace(".jsonl", "")}: n=${ms.length} median_ms=${ms[Math.floor(ms.length / 2)] ?? "-"} min=${ms[0] ?? "-"} max=${ms.at(-1) ?? "-"} text=${JSON.stringify(texts)}`);
-}' "$OUT" > "$OUT/summary.txt"
+  console.log(`${c}: n=${ms.length} median_ms=${ms[Math.floor(ms.length / 2)] ?? "-"} min=${ms[0] ?? "-"} max=${ms.at(-1) ?? "-"} text=${JSON.stringify(texts)}`);
+}' "$OUT" ${DONE[@]+"${DONE[@]}"} > "$OUT/summary.txt"
+for k in offline online; do
+  [ "$k" = online ] && [ "$ONLINE_MODEL" = skip ] && continue
+  for c in sandboxed-uds control-tcp control-uds; do
+    [[ " ${DONE[*]-} " == *" $k-$c "* ]] || echo "$k-$c: DID NOT COMPLETE (see $k-$c.log)" >> "$OUT/summary.txt"
+  done
+done
+cat "$OUT/negative.txt" >> "$OUT/summary.txt" && rm "$OUT/negative.txt"
 
 # Scrub before anything leaves this machine.
 export RUN U="$(id -un)" H="$(hostname -s)" LH="$(scutil --get LocalHostName 2>/dev/null || echo __none__)"

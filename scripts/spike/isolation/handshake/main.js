@@ -112,6 +112,10 @@ async function main() {
   if (log) {
     child.stdout.pipe(log, { end: false });
     child.stderr.pipe(log, { end: false });
+  } else {
+    // Drain the pipes, or a chatty engine blocks once they fill.
+    child.stdout.resume();
+    child.stderr.resume();
   }
   const exited = new Promise((r) => child.on("exit", (code, signal) => r({ code, signal })));
   // Every path waits for the child's stdio to close and the log to flush, so an

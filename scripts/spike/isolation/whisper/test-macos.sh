@@ -44,12 +44,14 @@ say_ "spoken=$TEXT"
 say_ "audio=$(afinfo "$RUN/speech.wav" | awk '/estimated duration/{print $3 "s"}') 16 kHz mono PCM16"
 
 FORM=(-F file=@"$RUN/speech.wav" -F response_format=json -F temperature=0)
-is_2xx() { case "$1" in 2[0-9][0-9]) return 0 ;; *) return 1 ;; esac; }
-wait_health() { # $@ = curl target; needs HTTP 2xx and {"status":"ok"}
-  local out
+# A response counts only if curl exited 0 (a truncated body exits nonzero even with a
+# 200 status) AND the HTTP status is 2xx. $1 = curl exit code, $2 = http_code.
+accepted() { [ "$1" -eq 0 ] && case "$2" in 2[0-9][0-9]) return 0 ;; *) return 1 ;; esac; }
+wait_health() { # $@ = curl target; needs an accepted response with {"status":"ok"}
+  local out rc
   for _ in $(seq 1 60); do
-    out=$(curl -s --noproxy "*" -w '\n%{http_code}' "$@")
-    is_2xx "$(echo "$out" | tail -n 1)" && echo "$out" | grep -q '"status":"ok"' && return 0
+    out=$(curl -s --noproxy "*" -w '\n%{http_code}' "$@"); rc=$?
+    accepted "$rc" "$(echo "$out" | tail -n 1)" && echo "$out" | grep -q '"status":"ok"' && return 0
     sleep 0.5
   done; return 1
 }
@@ -91,23 +93,23 @@ exercise() { # $1 = label, $2 = server pid, $3 = log, $4 = listener spec, rest =
         }).on("error", (e) => console.log("error", e.code));' "${spec#unix:}")"
     fi
     # The first request is cold (Metal pipelines compile); it is reported, not counted.
-    local out code first
-    out=$(curl -s --noproxy "*" -o "$RUN/$label.json" -w '%{http_code} %{time_total}' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}")
+    local out rc code first
+    out=$(curl -s --noproxy "*" -o "$RUN/$label.json" -w '%{http_code} %{time_total}' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}"); rc=$?
     code=${out%% *}; first=${out#* }
-    if ! is_2xx "$code"; then
-      say_ "$label: outcome=failed (first /inference returned HTTP $code)"
+    if ! accepted "$rc" "$code"; then
+      say_ "$label: outcome=failed (first /inference: curl_exit=$rc http=$code)"
     else
       local text; text=$(python3 -c 'import sys,json; print(" ".join(json.load(open(sys.argv[1]))["text"].split()))' "$RUN/$label.json")
-      say_ "$label: first_request http=$code s=$first"
+      say_ "$label: first_request curl_exit=$rc http=$code s=$first"
       say_ "$label: transcript=$text"
       say_ "$label: matches_spoken=$(python3 -c 'import sys,re; n=lambda s: re.sub(r"[^a-z ]","",s.lower()).split(); print("yes" if n(sys.argv[1])==n(sys.argv[2]) else "no")' "$text" "$TEXT")"
       local times="" codes="" ok=0
       for _ in $(seq 1 $N); do
-        out=$(curl -s --noproxy "*" -o /dev/null -w '%{http_code} %{time_total}' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}")
-        codes="$codes ${out%% *}"
-        if is_2xx "${out%% *}"; then ok=$((ok + 1)); times="$times ${out#* }"; fi
+        out=$(curl -s --noproxy "*" -o /dev/null -w '%{http_code} %{time_total}' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}"); rc=$?
+        codes="$codes $rc/${out%% *}"
+        if accepted "$rc" "${out%% *}"; then ok=$((ok + 1)); times="$times ${out#* }"; fi
       done
-      say_ "$label: warm_ok=$ok/$N http_codes=$(echo $codes) warm_times_s=$(echo $times) median_s=$(echo $times | tr ' ' '\n' | median)"
+      say_ "$label: warm_ok=$ok/$N curl_exit/http=$(echo $codes) warm_times_s=$(echo $times) median_s=$(echo $times | tr ' ' '\n' | median)"
     fi
     "$RUN/verify" "$pid" | sed "s/^/$label: verify: /" >> "$R"
   fi

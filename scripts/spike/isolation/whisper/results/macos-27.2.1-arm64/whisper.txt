@@ -4,10 +4,10 @@ spoken=The quick brown fox jumps over the lazy dog. Local transcription works in
 audio=5.700938s 16 kHz mono PCM16
 sandboxed: listener=unix held by server pid (lsof, before any request)
 sandboxed: node_socketPath_health=200 {"status":"ok"}
-sandboxed: first_request http=200 s=0.056925
+sandboxed: first_request curl_exit=0 http=200 s=0.057299
 sandboxed: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 sandboxed: matches_spoken=yes
-sandboxed: warm_ok=5/5 http_codes=200 200 200 200 200 warm_times_s=0.054243 0.044898 0.044656 0.044190 0.044110 median_s=0.044656
+sandboxed: warm_ok=5/5 curl_exit/http=0/200 0/200 0/200 0/200 0/200 warm_times_s=0.054366 0.045237 0.045059 0.044036 0.044013 median_s=0.045059
 sandboxed: verify: sandboxed=yes
 sandboxed: verify: network-outbound(no filter)=denied
 sandboxed: verify: network-bind(no filter)=denied
@@ -25,10 +25,10 @@ bind-sandboxed-other-sock: args=--host <RUN>/other.sock outcome=refused exit=134
 bind-unsandboxed-unassigned-ip: args=--host 192.0.2.1 --port 19101 outcome=refused exit=134 lsof_listener=no error=couldn't bind to server socket: hostname=192.0.2.1 port=19101
 bind-unsandboxed-tcp-loopback: args=--host 127.0.0.1 --port 19102 outcome=bound exit=0 lsof_listener=yes error=none listening=whisper server listening at http://127.0.0.1:19102
 control: listener=tcp held by server pid (lsof, before any request)
-control: first_request http=200 s=0.063871
+control: first_request curl_exit=0 http=200 s=0.057904
 control: transcript=the quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox.
 control: matches_spoken=yes
-control: warm_ok=5/5 http_codes=200 200 200 200 200 warm_times_s=0.044899 0.044962 0.044935 0.044264 0.044078 median_s=0.044899
+control: warm_ok=5/5 curl_exit/http=0/200 0/200 0/200 0/200 0/200 warm_times_s=0.055451 0.046509 0.045775 0.044448 0.044377 median_s=0.045775
 control: verify: sandboxed=no
 control: verify: network-outbound(no filter)=allowed
 control: verify: network-bind(no filter)=allowed

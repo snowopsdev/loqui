@@ -80,7 +80,7 @@ The three patched engines were built locally on the same Mac: ad-hoc or linker-s
 
 Each engine directory has the build and test scripts that reproduce its run.
 
-**What main would change** (not implemented):
+**What main would change** (llama-server on macOS now does this: it listens on a socket in a private per-launch directory, and main reaches it with Node's `socketPath`; the rest is not implemented):
 - **whisper-server and Qdrant:** connect with Node's `socketPath`. `@qdrant/js-client-rest` builds its own undici agent, so it needs a small override ([`client-uds.js`](../../scripts/spike/isolation/qdrant/client-uds.js) shows one working) or a thin `http` wrapper for the five calls Loqui makes.
 - **sherpa:** the `ws` package connects with `ws+unix://PATH:/`.
 - **Every engine:** use a fresh per-launch socket path in a `0700` directory, on a real path under macOS's 104-byte socket path limit.
@@ -219,7 +219,7 @@ The likely cause, from manual runs whose denial logs are not committed, is Metal
 - **D16 is still not met.** These outstanding items keep it open:
   - a decision on the Metal startup cost under deny-default;
   - shipping signed builds of the patched engines;
-  - the main-side transport changes;
+  - the main-side transport for whisper-server, sherpa and Qdrant, which waits on their patched builds (llama-server on macOS already uses a socket);
   - an independent review.
 
 ## Linux (D15) and Windows

@@ -41,6 +41,8 @@ function parseArgs(argv) {
     else if (a === "--log") o.log = next();
     else throw new Error(`unknown argument: ${a}`);
   }
+  // The launcher reads one line, so a test go-ahead must end in a newline or it would wait forever.
+  if (o.ack !== null && !o.ack.endsWith("\n")) throw new Error("--ack must end with \\n");
   if (!o.launcher || !o.verify || !o.profile || !o.work || !o.engine?.length) {
     throw new Error("missing --launcher, --verify, --profile, --work or -- ENGINE");
   }

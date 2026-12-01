@@ -172,7 +172,7 @@ After the go-ahead, the launcher reports every failure on fd 3 before it exits (
 
 "Never ran" means none of the probe's output appeared in the engine log, which main closes only after the child's output streams close.
 
-**Cost.** In this run, main had the ready line about 8.5 ms after spawn and `verify` took about 1.5 ms, so the engine started about 11 ms after spawn. The first case of the run, which started cold, took 80 ms. `llama-server` then took 7.1 s to a healthy socket, the Metal start cost of deny-default described under Cost.
+**Cost.** In this run, main had the ready line about 8 ms after spawn and `verify` took about 1.5 ms, so the engine started about 10 ms after spawn. The first case of the run, which started cold, took 76 ms. `llama-server` then took 6.7 s to a healthy socket, the Metal start cost of deny-default described under Cost.
 
 **What this does not cover:**
 - **The check is per operation, not per profile.** Main learns that the process is sandboxed and that each named operation is denied by default. It does not see which profile was applied, or the one allowed socket.
@@ -215,7 +215,7 @@ The likely cause, from manual runs whose denial logs are not committed, is Metal
 - **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost is a slower start for the Metal engines (about 7 s).
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
-- **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 11 ms per launch.
+- **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.
 - **D16 is still not met.** These outstanding items keep it open:
   - a decision on the Metal startup cost under deny-default;
   - shipping signed builds of the patched engines;

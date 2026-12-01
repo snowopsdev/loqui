@@ -45,6 +45,8 @@ check() {  # check NAME DESCRIPTION CONDITION...
   if "$@"; then echo "PASS $name: $desc" >> "$SUMMARY"; else echo "FAIL $name: $desc" >> "$SUMMARY"; FAILS=$((FAILS + 1)); fi
 }
 probe_ran() { grep -q '^udp4=' "$OUT/$1.log"; }
+probe_ok() { probe_ran "$1" && has "$1" "$2"; }  # probe_ok NAME EXIT_LINE
+no_exec() { grep -q no-exec "$OUT/$1.txt" && has "$1" launcher.exit=71; }
 not() { ! "$@"; }
 
 # 1. Probe through the handshake under deny-default, against the same probe under sandbox-exec.
@@ -53,7 +55,7 @@ rm -f "$RUN/engine.sock"
 (cd "$RUN" && sandbox-exec "${PARAMS[@]}" -f "$DD" "${PROBE[@]}") > "$OUT/probe-sandbox-exec.log" 2>&1
 SBX_EXIT=$?
 check probe-deny-default "main verified and sent the go-ahead" has probe-deny-default "decision=go"
-check probe-deny-default "the probe ran and exited 0" eval 'probe_ran probe-deny-default && has probe-deny-default "engine.exit=0"'
+check probe-deny-default "the probe ran and exited 0" probe_ok probe-deny-default "engine.exit=0"
 check probe-deny-default "the sandbox-exec comparison run exited 0" test "$SBX_EXIT" = 0
 check probe-deny-default "exec reported by EOF on fd 3" has probe-deny-default "exec=ok"
 check probe-deny-default "probe output identical to the sandbox-exec run" \
@@ -80,7 +82,7 @@ check llama-deny-default "engine wrote its log through Node's stdio pipes" grep 
 # 3. The weaker deny-IP profile passes the network-only requirement and fails the full one.
 main probe-deny-ip-uds --launcher "$RUN/launcher" --profile "$ISO/deny-ip-uds.sb" -D SOCK="$RUN/engine.sock" -- "${PROBE[@]}"
 check probe-deny-ip-uds "network-only requirement: go" has probe-deny-ip-uds "decision=go"
-check probe-deny-ip-uds "the probe ran and exited 0" eval 'probe_ran probe-deny-ip-uds && has probe-deny-ip-uds "main.exit=0"'
+check probe-deny-ip-uds "the probe ran and exited 0" probe_ok probe-deny-ip-uds "main.exit=0"
 main probe-deny-ip-uds-strict --launcher "$RUN/launcher" --profile "$ISO/deny-ip-uds.sb" --require "$ALL" \
   -D SOCK="$RUN/engine.sock" -- "${PROBE[@]}"
 check probe-deny-ip-uds-strict "full requirement: refused (mach-lookup, file-read-data allowed)" \
@@ -110,7 +112,7 @@ check no-ack "engine never ran" not probe_ran no-ack
 for c in "bad-ack:nope" "short-ack:ex" "long-ack:exec-now"; do
   name=${c%%:*}
   main "$name" --launcher "$RUN/launcher" --profile "$DD" "${PARAMS[@]}" --ack "${c#*:}\\n" -- "${PROBE[@]}"
-  check "$name" "launcher replies no-exec and exits 71" eval "grep -q no-exec '$OUT/$name.txt' && has $name launcher.exit=71"
+  check "$name" "launcher replies no-exec and exits 71" no_exec "$name"
   check "$name" "engine never ran" not probe_ran "$name"
 done
 

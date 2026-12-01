@@ -1,5 +1,5 @@
-spawned.pid=11159
-ready.ms=8.1
+spawned.pid=13514
+ready.ms=8.5
 verify.ms=1.5
 verify.sandboxed=yes
 verify.network-outbound=denied
@@ -9,7 +9,7 @@ verify.mach-lookup=allowed
 verify.file-read-data=allowed
 decision=go
 exec=ok
-exec.ms=10.5
+exec.ms=11.0
 engine.controlChannel=released (EOF while the engine runs)
 engine.exit=0
 main.exit=0

@@ -76,15 +76,16 @@ int main(int argc, char **argv) {
   free(profile);
 
   if (dprintf(CTL, "sandboxed %d\n", (int)getpid()) < 0) return fail(71, "control write failed", strerror(errno));
-  char ack[8];
+  // Read one line, byte by byte so nothing past it is consumed; it must be "exec".
+  char ack[16];
   size_t got = 0;
-  while (got < 5) {
-    ssize_t r = read(CTL, ack + got, 5 - got);
+  for (;;) {
+    ssize_t r = read(CTL, ack + got, 1);
     if (r < 0 && errno == EINTR) continue;
     if (r <= 0) return fail(71, "no go-ahead from main", r == 0 ? "EOF" : strerror(errno));
-    got += (size_t)r;
+    if (ack[got] == '\n' || ++got == sizeof ack) break;
   }
-  if (memcmp(ack, "exec\n", 5)) {
+  if (got != 4 || memcmp(ack, "exec", 4)) {
     dprintf(CTL, "no-exec unexpected go-ahead bytes\n");
     return fail(71, "unexpected go-ahead bytes", NULL);
   }

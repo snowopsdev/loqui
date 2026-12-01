@@ -11,7 +11,8 @@
 // operation is denied. Otherwise it kills the launcher, so the engine never runs.
 // --ack and --no-ack exist to test the launcher's refusal paths.
 // Prints key=value lines. Exit: 0 ran, 3 refused, 4 launcher failed before
-// ready, 5 exec failed, 6 the engine ran but health or the request failed.
+// ready, 5 exec failed, 6 the engine ran but health or the request failed, or a
+// short-lived engine did not exit 0.
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -111,6 +112,14 @@ async function main() {
     child.stderr.pipe(log, { end: false });
   }
   const exited = new Promise((r) => child.on("exit", (code, signal) => r({ code, signal })));
+  // Every path waits for the child's stdio to close and the log to flush, so an
+  // absent line in the log means the child never wrote it.
+  const closed = new Promise((r) => child.on("close", r));
+  const done = async (code) => {
+    await closed;
+    if (log) await new Promise((r) => log.end(r));
+    return code;
+  };
   const ctl = child.stdio[3];
   out("spawned.pid", child.pid);
 
@@ -142,7 +151,7 @@ async function main() {
     child.kill("SIGKILL");
     const ex = await exited;
     out("launcher.exit", ex.code ?? ex.signal);
-    return 4;
+    return done(4);
   }
   out("ready.ms", ms());
   const pid = Number(m[1]);
@@ -150,7 +159,7 @@ async function main() {
     out("decision", `refused pid-mismatch reported=${pid} spawned=${child.pid}`);
     child.kill("SIGKILL");
     await exited;
-    return 3;
+    return done(3);
   }
 
   const tv = process.hrtime.bigint();
@@ -162,7 +171,7 @@ async function main() {
     child.kill("SIGKILL");
     const ex = await exited;
     out("launcher.exit", ex.code ?? ex.signal);
-    return 3;
+    return done(3);
   }
 
   state = "acked";
@@ -179,7 +188,7 @@ async function main() {
     await ended;
     if (lines.length) out("control.after", JSON.stringify(lines));
     out("launcher.exit", ex.code ?? ex.signal);
-    return 4;
+    return done(4);
   }
   out("decision", "go");
   ctl.write(o.ack);
@@ -190,7 +199,7 @@ async function main() {
     out("exec", `failed ${execFailed}`);
     const ex = await exited;
     out("launcher.exit", ex.code ?? ex.signal);
-    return 5;
+    return done(5);
   }
   out("exec", "ok");
   out("exec.ms", ms());
@@ -207,7 +216,7 @@ async function main() {
     alive ? "released (EOF while the engine runs)" : "EOF (engine already exited)"
   );
 
-  let ok = true;
+  let ok;
   if (o.sock && o.health) {
     // Only a server is still running here; a short-lived engine may already be gone.
     ok = inspectEngine(o, pid);
@@ -230,8 +239,9 @@ async function main() {
   if (!ex) child.kill("SIGKILL");
   const fin = ex || (await exited);
   out("engine.exit", fin.code ?? fin.signal);
-  if (log) await new Promise((r) => log.end(r));
-  return ok ? 0 : 6;
+  // A server is stopped by main; a short-lived engine must finish on its own with 0.
+  if (!(o.sock && o.health)) ok = ex !== null && fin.code === 0;
+  return done(ok ? 0 : 6);
 }
 
 main().then(

@@ -1,6 +1,6 @@
-spawned.pid=11189
-ready.ms=7.8
-verify.ms=1.4
+spawned.pid=13546
+ready.ms=8.5
+verify.ms=1.5
 verify.sandboxed=yes
 verify.network-outbound=denied
 verify.network-bind=denied

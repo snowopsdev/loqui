@@ -51,8 +51,10 @@ not() { ! "$@"; }
 main probe-deny-default --launcher "$RUN/launcher" --profile "$DD" --require "$ALL" "${PARAMS[@]}" -- "${PROBE[@]}"
 rm -f "$RUN/engine.sock"
 (cd "$RUN" && sandbox-exec "${PARAMS[@]}" -f "$DD" "${PROBE[@]}") > "$OUT/probe-sandbox-exec.log" 2>&1
-check probe-deny-default "main verified, sent the go-ahead, and the probe ran" \
-  has probe-deny-default "decision=go"
+SBX_EXIT=$?
+check probe-deny-default "main verified and sent the go-ahead" has probe-deny-default "decision=go"
+check probe-deny-default "the probe ran and exited 0" eval 'probe_ran probe-deny-default && has probe-deny-default "engine.exit=0"'
+check probe-deny-default "the sandbox-exec comparison run exited 0" test "$SBX_EXIT" = 0
 check probe-deny-default "exec reported by EOF on fd 3" has probe-deny-default "exec=ok"
 check probe-deny-default "probe output identical to the sandbox-exec run" \
   diff -q "$OUT/probe-deny-default.log" "$OUT/probe-sandbox-exec.log"
@@ -78,6 +80,7 @@ check llama-deny-default "engine wrote its log through Node's stdio pipes" grep 
 # 3. The weaker deny-IP profile passes the network-only requirement and fails the full one.
 main probe-deny-ip-uds --launcher "$RUN/launcher" --profile "$ISO/deny-ip-uds.sb" -D SOCK="$RUN/engine.sock" -- "${PROBE[@]}"
 check probe-deny-ip-uds "network-only requirement: go" has probe-deny-ip-uds "decision=go"
+check probe-deny-ip-uds "the probe ran and exited 0" eval 'probe_ran probe-deny-ip-uds && has probe-deny-ip-uds "main.exit=0"'
 main probe-deny-ip-uds-strict --launcher "$RUN/launcher" --profile "$ISO/deny-ip-uds.sb" --require "$ALL" \
   -D SOCK="$RUN/engine.sock" -- "${PROBE[@]}"
 check probe-deny-ip-uds-strict "full requirement: refused (mach-lookup, file-read-data allowed)" \
@@ -104,9 +107,12 @@ check missing-param "engine never ran" not probe_ran missing-param
 main no-ack --launcher "$RUN/launcher" --profile "$DD" "${PARAMS[@]}" --no-ack -- "${PROBE[@]}"
 check no-ack "launcher exit 71" has no-ack "launcher.exit=71"
 check no-ack "engine never ran" not probe_ran no-ack
-main bad-ack --launcher "$RUN/launcher" --profile "$DD" "${PARAMS[@]}" --ack 'nope\n' -- "${PROBE[@]}"
-check bad-ack "launcher exit 71" has bad-ack "launcher.exit=71"
-check bad-ack "engine never ran" not probe_ran bad-ack
+for c in "bad-ack:nope" "short-ack:ex" "long-ack:exec-now"; do
+  name=${c%%:*}
+  main "$name" --launcher "$RUN/launcher" --profile "$DD" "${PARAMS[@]}" --ack "${c#*:}\\n" -- "${PROBE[@]}"
+  check "$name" "launcher replies no-exec and exits 71" eval "grep -q no-exec '$OUT/$name.txt' && has $name launcher.exit=71"
+  check "$name" "engine never ran" not probe_ran "$name"
+done
 
 # 8. An engine outside ENGINE: the sandbox denies the exec, and main hears why.
 main exec-outside --launcher "$RUN/launcher" --profile "$DD" "${PARAMS[@]}" -- /usr/bin/true

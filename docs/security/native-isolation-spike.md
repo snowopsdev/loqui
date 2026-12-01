@@ -146,33 +146,33 @@ With `sandbox-exec`, main checks the engine only after it is already running. Th
 1. The launcher reads the profile, changes to `WORK` and applies the profile to itself with `sandbox_init_with_parameters`. If the profile doesn't load, it exits 70.
 2. It writes `sandboxed PID` on fd 3 and blocks.
 3. Main ([`main.js`](../../scripts/spike/isolation/handshake/main.js), in Node as Loqui's main would run it) checks that the PID is the one it spawned, then asks the kernel about it with `sandbox_check` (`verify`). It sends `exec` only if the process is sandboxed and every operation it requires is denied. Otherwise it kills the launcher.
-4. On exactly `exec`, the launcher marks fd 3 close-on-exec and execs the engine. On end-of-file or any other bytes, it exits 71 without exec.
+4. If the next line is exactly `exec`, the launcher marks fd 3 close-on-exec and execs the engine. On end-of-file or any other line, it exits 71 without exec.
 
 The PID main checked is the engine:
 - `exec` keeps the PID.
 - The sandbox carries across `exec` and cannot be removed.
 - Main is the parent, so the PID cannot be reused before main reaps it.
 
-After the go-ahead, the launcher reports every failure on fd 3 before it exits (`exec-failed REASON`, exit 72). So end-of-file with no such line tells main the exec happened. End-of-file on the socket pair also means no process holds the launcher's end any more, so a running engine kept no copy of the channel. Main requires the three network operations to be denied by default; for deny-default it was also given `mach-lookup` and `file-read-data`.
+After the go-ahead, the launcher reports every failure on fd 3 before it exits (`exec-failed REASON`, exit 72). So end-of-file with no such line tells main the exec happened, unless the launcher was killed first; main confirmed the exec separately (the server's PID now ran the `llama-server` image; the probe's output appeared and it exited 0). End-of-file on the socket pair also means no process holds the launcher's end any more, so a running engine kept no copy of the channel. Main requires the three network operations to be denied by default; for deny-default it was also given `mach-lookup` and `file-read-data`.
 
-**Results** (one run of [`test-macos.sh`](../../scripts/spike/isolation/handshake/test-macos.sh), 26 of 26 checks passed, [summary](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/summary.txt)):
+**Results** (one run of [`test-macos.sh`](../../scripts/spike/isolation/handshake/test-macos.sh), 33 of 33 checks passed, [summary](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/summary.txt)):
 
 | Case | What main saw | Engine |
 |---|---|---|
-| Probe under deny-default | Sandboxed, all five operations denied; go-ahead sent; exec reported by end-of-file | Ran. Output identical, line for line, to the same probe under `sandbox-exec` |
+| Probe under deny-default | Sandboxed, all five operations denied; go-ahead sent; exec reported by end-of-file | Ran and exited 0. Output identical, line for line, to the same probe under `sandbox-exec` |
 | `llama-server` under deny-default | As above. After exec: same PID, image `llama-server`, still sandboxed with all five denied, control channel released | Healthy on its socket; completion `" the city of Paris. It is the most populous city"` through Node's `socketPath`. Its log reached main through Node's stdio pipes |
-| Probe under deny-IP, network-only requirement | Go-ahead | Ran |
+| Probe under deny-IP, network-only requirement | Go-ahead | Ran and exited 0 |
 | Probe under deny-IP, all five required | Refused: `mach-lookup` and `file-read-data` allowed | Never ran |
 | Profile that sandboxes but allows everything ([`allow-all.sb`](../../scripts/spike/isolation/handshake/allow-all.sb)) | Refused, although `sandboxed=yes` | Never ran |
 | Launcher that claims to be sandboxed but isn't ([`fake-launcher.sh`](../../scripts/spike/isolation/handshake/fake-launcher.sh)) | Refused: `sandboxed=no` | Never ran |
 | `SOCK` parameter missing | No ready line; launcher exit 70 (`invalid data type of path filter`) | Never ran |
 | Main closes the channel without the go-ahead | Launcher exit 71 | Never ran |
-| Main sends `nope` | `no-exec` reply, launcher exit 71 | Never ran |
+| Main sends `nope`, `ex` or `exec-now` instead of `exec` | `no-exec` reply, launcher exit 71 | Never ran |
 | Engine outside `ENGINE` (`/usr/bin/true`) | `exec-failed Operation not permitted`, launcher exit 72 | Denied by the sandbox |
 
-"Never ran" means none of the probe's output appeared in the engine log.
+"Never ran" means none of the probe's output appeared in the engine log, which main closes only after the child's output streams close.
 
-**Cost.** In this run, main had the ready line about 8 ms after spawn and `verify` took about 1.5 ms, so the engine started about 11 ms after spawn. The first case of the run, which started cold, took 71 ms. `llama-server` then took 6.9 s to a healthy socket, the Metal start cost of deny-default described under Cost.
+**Cost.** In this run, main had the ready line about 8.5 ms after spawn and `verify` took about 1.5 ms, so the engine started about 11 ms after spawn. The first case of the run, which started cold, took 80 ms. `llama-server` then took 7.1 s to a healthy socket, the Metal start cost of deny-default described under Cost.
 
 **What this does not cover:**
 - **The check is per operation, not per profile.** Main learns that the process is sandboxed and that each named operation is denied by default. It does not see which profile was applied, or the one allowed socket.

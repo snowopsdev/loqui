@@ -109,7 +109,9 @@ exercise() { # $1 = label, $2 = server pid, $3 = log, $4 = listener spec, rest =
         codes="$codes $rc/${out%% *}"
         if accepted "$rc" "${out%% *}"; then ok=$((ok + 1)); times="$times ${out#* }"; fi
       done
-      say_ "$label: warm_ok=$ok/$N curl_exit/http=$(echo $codes) warm_times_s=$(echo $times) median_s=$(echo $times | tr ' ' '\n' | median)"
+      # A median only means something when every sample was accepted.
+      local med=n/a; [ "$ok" -eq "$N" ] && med=$(echo $times | tr ' ' '\n' | median)
+      say_ "$label: warm_ok=$ok/$N curl_exit/http=$(echo $codes) warm_times_s=$(echo $times) median_s=$med"
     fi
     "$RUN/verify" "$pid" | sed "s/^/$label: verify: /" >> "$R"
   fi

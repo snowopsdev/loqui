@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+arm64
+Apple M5 Pro
+Tue Dec  1 16:51:23 UTC 2026

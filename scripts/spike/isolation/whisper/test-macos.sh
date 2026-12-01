@@ -1,0 +1,113 @@
+#!/bin/bash
+# D16 spike (Plan 07, Task 0, macOS): run the patched whisper-server inside the
+# deny-IP + Unix socket candidate profile and check that it transcribes, that the
+# same binary can't bind TCP or a second socket path, and how it compares in
+# latency with an unsandboxed control over TCP loopback.
+#
+#   scripts/spike/isolation/whisper/test-macos.sh OUT_DIR [WORK_DIR]
+#
+# WORK_DIR is the one build-macos.sh used (default ~/d16-spike-whisper). The test
+# model is downloaded into WORK_DIR/models if missing. Ports: TCP_PORT_BASE
+# (default 19100) to TCP_PORT_BASE+2. Uses no Loqui profile and no installed app.
+# Output paths, the user name and the host name are replaced with placeholders.
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SB="$HERE/../deny-ip-uds.sb"
+OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
+WORK="${2:-$HOME/d16-spike-whisper}"; WORK="$(cd "$WORK" && pwd -P)"
+BIN="$WORK/src/build/bin/whisper-server"
+MODEL_NAME="${WHISPER_TEST_MODEL:-ggml-base.en.bin}"
+MODEL="$WORK/models/$MODEL_NAME"
+P0="${TCP_PORT_BASE:-19100}"
+N=5
+TEXT="The quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox."
+RUN="$(mktemp -d /tmp/d16w.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
+SOCK="$RUN/whisper.sock"
+PIDS=()
+trap 'for p in ${PIDS[@]+"${PIDS[@]}"}; do kill "$p" 2>/dev/null; done; rm -rf "$RUN"' EXIT
+[ -x "$BIN" ] || { echo "missing $BIN; run build-macos.sh first" >&2; exit 1; }
+R="$OUT/whisper.txt"; : > "$R"
+say_() { echo "$*" >> "$R"; }
+
+clang -O1 -o "$RUN/verify" "$HERE/../verify.c" || exit 1
+{ sw_vers; uname -m; sysctl -n machdep.cpu.brand_string; date -u; } > "$OUT/host.txt"
+
+if [ ! -s "$MODEL" ]; then
+  mkdir -p "$WORK/models"
+  curl -fsSL -o "$MODEL.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$MODEL_NAME" && mv "$MODEL.part" "$MODEL" || exit 1
+fi
+say_ "model=$MODEL_NAME sha256=$(shasum -a 256 "$MODEL" | cut -d' ' -f1)"
+say_ "binary_sha256=$(shasum -a 256 "$BIN" | cut -d' ' -f1)"
+
+say -o "$RUN/speech.aiff" "$TEXT" && afconvert -f WAVE -d LEI16@16000 "$RUN/speech.aiff" "$RUN/speech.wav" || exit 1
+say_ "spoken=$TEXT"
+say_ "audio=$(afinfo "$RUN/speech.wav" | awk '/estimated duration/{print $3 "s"}') 16 kHz mono PCM16"
+
+FORM=(-F file=@"$RUN/speech.wav" -F response_format=json -F temperature=0)
+wait_health() { # $@ = curl target
+  for _ in $(seq 1 60); do curl -s --noproxy "*" "$@" | grep -q '"ok"' && return 0; sleep 0.5; done; return 1
+}
+median() { sort -n | awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}'; }
+exercise() { # $1 = label, $2 = server pid, $3 = log, rest = curl target prefix (URL is appended)
+  local label="$1" pid="$2" log="$3"; shift 3
+  local n=$# url="${!#}"; local base=("${@:1:n-1}")
+  if wait_health ${base[@]+"${base[@]}"} "$url/health"; then
+    # The first request is cold (Metal pipelines compile); it is reported, not counted.
+    local first; first=$(curl -s --noproxy "*" -o "$RUN/$label.json" -w '%{time_total}' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}")
+    local text; text=$(python3 -c 'import sys,json; print(" ".join(json.load(open(sys.argv[1]))["text"].split()))' "$RUN/$label.json")
+    say_ "$label: transcript=$text"
+    say_ "$label: matches_spoken=$(python3 -c 'import sys,re; n=lambda s: re.sub(r"[^a-z ]","",s.lower()).split(); print("yes" if n(sys.argv[1])==n(sys.argv[2]) else "no")' "$text" "$TEXT")"
+    local t; t=$(for _ in $(seq 1 $N); do curl -s --noproxy "*" -o /dev/null -w '%{time_total}\n' ${base[@]+"${base[@]}"} "$url/inference" "${FORM[@]}"; done)
+    say_ "$label: first_request_s=$first warm_times_s=$(echo $t) median_s=$(echo "$t" | median)"
+    "$RUN/verify" "$pid" | sed "s/^/$label: verify: /" >> "$R"
+  else
+    say_ "$label: server did not become healthy"
+  fi
+  kill "$pid"; wait "$pid" 2>/dev/null  # SIGTERM shuts down gracefully and flushes the log
+  grep -E "listening at|ggml_metal_init: found device|GPU name|use gpu|using MTL|couldn't bind" "$log" | sed "s/^/$label: log: /" >> "$R"
+}
+
+# 1. Sandboxed, listening on the one allowed Unix socket.
+sandbox-exec -D SOCK="$SOCK" -f "$SB" "$BIN" -m "$MODEL" --host "$SOCK" > "$OUT/server-sandboxed.log" 2>&1 &
+P=$!; PIDS+=("$P")
+# Main's side, as Loqui would do it: Node's http.request with socketPath (no TCP).
+NODE="$(command -v node || echo "$HOME/.local/bin/node")"
+if [ -x "$NODE" ] && wait_health --unix-socket "$SOCK" http://x/health; then
+  say_ "sandboxed: node_socketPath_health=$("$NODE" -e '
+    require("http").get({ socketPath: process.argv[1], path: "/health" }, (r) => {
+      let b = ""; r.on("data", (c) => (b += c)); r.on("end", () => console.log(r.statusCode, b));
+    }).on("error", (e) => console.log("error", e.code));' "$SOCK")"
+fi
+exercise sandboxed "$P" "$OUT/server-sandboxed.log" --unix-socket "$SOCK" http://x
+
+# 2. The same binary in the same profile, asked to listen anywhere else, must fail to bind.
+try_bind() { # $1 = label, $2 = sandbox|none, rest = --host/--port args
+  local label="$1" mode="$2"; shift 2
+  local pre=(); [ "$mode" = sandbox ] && pre=(sandbox-exec -D SOCK="$SOCK" -f "$SB")
+  ${pre[@]+"${pre[@]}"} "$BIN" -m "$MODEL" "$@" > "$OUT/bind-$label.log" 2>&1 &
+  local p=$!; PIDS+=("$p")
+  for _ in $(seq 1 60); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+  if kill -0 "$p" 2>/dev/null; then say_ "bind-$label: STILL RUNNING (bound)"; kill "$p"; fi
+  wait "$p" 2>/dev/null; local rc=$?
+  say_ "bind-$label: exit=$rc $(grep -E "couldn't bind|listening at" "$OUT/bind-$label.log" | tr -d '\n')"
+}
+try_bind sandboxed-tcp-any sandbox --host 0.0.0.0 --port $((P0 + 1))
+try_bind sandboxed-tcp-loopback sandbox --host 127.0.0.1 --port $((P0 + 2))
+try_bind sandboxed-other-sock sandbox --host "$RUN/other.sock"
+# Control for the exit code: an unsandboxed bind failure (TEST-NET address, not on this host).
+# whisper-server returns from main without whisper_free, and ggml-metal asserts at exit (134).
+try_bind unsandboxed-unassigned-ip none --host 192.0.2.1 --port $((P0 + 1))
+
+# 3. Unsandboxed control: the same patched binary over TCP loopback.
+"$BIN" -m "$MODEL" --host 127.0.0.1 --port "$P0" > "$OUT/server-control.log" 2>&1 &
+P=$!; PIDS+=("$P")
+exercise control "$P" "$OUT/server-control.log" "http://127.0.0.1:$P0"
+
+# Placeholders for anything that names this machine or user.
+U="$(id -un)"; H="$(hostname -s)"; HF="$(hostname)"
+for f in "$OUT"/*; do
+  sed -i '' -e "s#$RUN#<RUN>#g" -e "s#$WORK#<WORK>#g" -e "s#$HOME#<HOME>#g" \
+    -e "s#$HF#<host>#g" -e "s#$H#<host>#g" -e "s#[[:<:]]$U[[:>:]]#<user>#g" "$f"
+done
+cat "$R"
+echo "results in $OUT"

@@ -1,0 +1,6 @@
+offline-control-tcp: n=5 median_ms=83 min=80 max=86 text=["The quick brown fox jumps over the lazy dog. Every word stays on this computer."]
+offline-control-uds: n=5 median_ms=83 min=81 max=85 text=["The quick brown fox jumps over the lazy dog. Every word stays on this computer."]
+offline-sandboxed-uds: n=5 median_ms=83 min=80 max=84 text=["The quick brown fox jumps over the lazy dog. Every word stays on this computer."]
+online-control-tcp: n=5 median_ms=313 min=310 max=328 text=["Quick brown fox jumps over the lazy dog every word stays on this computer"]
+online-control-uds: n=5 median_ms=311 min=307 max=313 text=["Quick brown fox jumps over the lazy dog every word stays on this computer"]
+online-sandboxed-uds: n=5 median_ms=315 min=305 max=318 text=["Quick brown fox jumps over the lazy dog every word stays on this computer"]

@@ -1,0 +1,70 @@
+[sandboxed-uds] ready, pid 19015
+[sandboxed-uds] create collection: {"result":true,"status":"ok","time":0.398052875}
+[sandboxed-uds] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004238417}
+[sandboxed-uds] count: {"result":{"count":200},"status":"ok","time":0.00018075}
+[sandboxed-uds] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
+[sandboxed-uds] query top-1 is 42: True
+[sandboxed-uds] search (legacy endpoint): [(42, 0.9816), (40, 0.1264), (25, 0.114)]
+[sandboxed-uds] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
+[sandboxed-uds] query latency s (5 runs): 0.000496 0.000442 0.000477 0.000434 0.000427
+[sandboxed-uds] query latency median s: 0.000442
+[sandboxed-uds] verify: sandboxed=yes
+[sandboxed-uds] verify: network-outbound(no filter)=denied
+[sandboxed-uds] verify: network-bind(no filter)=denied
+[sandboxed-uds] verify: network-inbound(no filter)=denied
+[sandboxed-uds] verify: mach-lookup(no filter)=allowed
+[sandboxed-uds] verify: file-read-data(no filter)=allowed
+[sandboxed-uds] lsof IP sockets: 0
+[sandboxed-uds] lsof unix sockets: 25 total; named: RUNDIR/qdrant.sock 
+[sandboxed-uds] js-client: getCollection: status=green points=200
+[sandboxed-uds] js-client: query: [[42,0.9816],[40,0.1264],[25,0.114]]
+[sandboxed-uds] js-client: upsert+query: top=999 title=via client
+[sandboxed-uds] js-client: query latency median s: 0.000921 (5 runs)
+[sandboxed-uds] js-client: node v24.14.0
+[sandboxed-tcp] still running after 8s: no
+[sandboxed-tcp] curl 127.0.0.1:19303: 000 exit=7
+[sandboxed-tcp] lsof IP sockets: 0
+[sandboxed-tcp] log: 2026-12-01T17:01:26.086869Z ERROR qdrant: Error while starting REST server: Operation not permitted (os error 1)
+[sandboxed-tcp] log: Error: Operation not permitted (os error 1)
+[sandboxed-grpc] still running after 8s: yes
+[sandboxed-grpc] REST over socket: all shards are ready
+[sandboxed-grpc] tcp connect 127.0.0.1:19304: 000 exit=7
+[sandboxed-grpc] lsof IP sockets: 0
+[sandboxed-grpc] log: 2026-12-01T17:01:34.135272Z  INFO qdrant::tonic: Qdrant gRPC listening on 19304
+[sandboxed-grpc] log: 2026-12-01T17:01:34.135297Z  INFO qdrant::tonic: TLS disabled for gRPC API
+[sandboxed-grpc] log: 2026-12-01T17:01:34.136184Z ERROR qdrant: Error while starting gRPC server: transport error
+[control-tcp] ready, pid 19293
+[control-tcp] create collection: {"result":true,"status":"ok","time":0.364292792}
+[control-tcp] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.002716417}
+[control-tcp] count: {"result":{"count":200},"status":"ok","time":0.00011775}
+[control-tcp] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
+[control-tcp] query top-1 is 42: True
+[control-tcp] search (legacy endpoint): [(42, 0.9816), (40, 0.1264), (25, 0.114)]
+[control-tcp] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
+[control-tcp] query latency s (5 runs): 0.000659 0.000627 0.000666 0.000615 0.000556
+[control-tcp] query latency median s: 0.000627
+[control-tcp] verify: sandboxed=no
+[control-tcp] verify: network-outbound(no filter)=allowed
+[control-tcp] verify: network-bind(no filter)=allowed
+[control-tcp] verify: network-inbound(no filter)=allowed
+[control-tcp] verify: mach-lookup(no filter)=allowed
+[control-tcp] verify: file-read-data(no filter)=allowed
+[control-tcp] lsof ip: IPv4 TCP 127.0.0.1:19305 (LISTEN)
+[control-tcp] lsof unix sockets: 24 total; named: 
+[control-uds] ready, pid 19376
+[control-uds] create collection: {"result":true,"status":"ok","time":0.388219625}
+[control-uds] upsert 200 points: {"result":{"operation_id":1,"status":"completed"},"status":"ok","time":0.004616166}
+[control-uds] count: {"result":{"count":200},"status":"ok","time":0.000171375}
+[control-uds] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
+[control-uds] query top-1 is 42: True
+[control-uds] search (legacy endpoint): [(42, 0.9816), (40, 0.1264), (25, 0.114)]
+[control-uds] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
+[control-uds] query latency s (5 runs): 0.001662 0.000432 0.000449 0.000442 0.000443
+[control-uds] query latency median s: 0.000443
+sandbox denial log lines mentioning qdrant: 0
+control-tcp.log: 3 WARN/ERROR lines
+control-uds.log: 3 WARN/ERROR lines
+sandbox-denials.log: 0 WARN/ERROR lines
+sandboxed-grpc.log: 4 WARN/ERROR lines
+sandboxed-tcp.log: 4 WARN/ERROR lines
+sandboxed-uds.log: 3 WARN/ERROR lines

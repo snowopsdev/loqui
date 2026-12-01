@@ -5,7 +5,7 @@ const requestedMainWindowPositions = [];
 const createdBrowserWindows = [];
 const screenListeners = [];
 const builtMenus = [];
-let primaryWorkArea = { x: 0, y: 0, width: 1440, height: 900 };
+let matchingWorkArea = { x: 0, y: 0, width: 1440, height: 900 };
 
 // Same stub set as windowManagerMeetingNotification.test.js: WindowManager
 // pulls in electron + sibling managers at require time.
@@ -15,8 +15,8 @@ Module._load = function loadWindowManagerWithStubs(request, parent, isMain) {
     return {
       app: { on: () => undefined },
       screen: {
-        getPrimaryDisplay: () => ({ workArea: primaryWorkArea }),
-        getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
+        getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
+        getDisplayMatching: () => ({ workArea: matchingWorkArea }),
         getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
         on: (event, listener) => screenListeners.push({ event, listener }),
       },
@@ -1046,19 +1046,23 @@ test("loading or missing control panels do not queue audio-level listeners", () 
 test("leaving onboarding restores the control panel minimum, clamped to the work area", () => {
   const manager = new WindowManager();
   const minimumSizes = [];
+  const order = [];
   const win = {
     isDestroyed: () => false,
     isFullScreen: () => false,
     isMaximized: () => false,
     getBounds: () => ({ x: 0, y: 0, width: 480, height: 624 }),
     getContentBounds: () => ({ x: 0, y: 0, width: 480, height: 624 }),
-    setContentBounds: () => undefined,
+    setContentBounds: (bounds) => order.push(["setContentBounds", bounds.width, bounds.height]),
     setResizable: () => undefined,
     setMinimizable: () => undefined,
     setMaximizable: () => undefined,
     setClosable: () => undefined,
     setFullScreenable: () => undefined,
-    setMinimumSize: (width, height) => minimumSizes.push([width, height]),
+    setMinimumSize: (width, height) => {
+      minimumSizes.push([width, height]);
+      order.push(["setMinimumSize", width, height]);
+    },
     setWindowButtonVisibility: () => undefined,
   };
   manager.controlPanelWindow = win;
@@ -1080,6 +1084,17 @@ test("leaving onboarding restores the control panel minimum, clamped to the work
   manager._onboardingWindowState = { ...saved, minimumSize: [2000, 0] };
   assert.equal(manager.setOnboardingWindowMode("restore"), true);
   assert.deepEqual(minimumSizes.at(-1), [1440, 0]);
+
+  // The floor comes down before the saved bounds go back, so onboarding's
+  // expanded 1000x740 floor can't clamp a smaller saved window up to it.
+  order.length = 0;
+  manager._onboardingRestoreBounds = { x: 0, y: 0, width: 900, height: 700 };
+  manager._onboardingWindowState = { ...saved, minimumSize: [480, 0] };
+  assert.equal(manager.setOnboardingWindowMode("restore"), true);
+  assert.deepEqual(order, [
+    ["setMinimumSize", 480, 0],
+    ["setContentBounds", 900, 700],
+  ]);
 });
 
 test("the meeting side-panel snap honours the window's minimum width", () => {
@@ -1102,14 +1117,14 @@ test("the meeting side-panel snap honours the window's minimum width", () => {
   try {
     // 1366px: a third (455) is under the 480 floor, so the snap takes the floor
     // and keeps its right edge on screen.
-    primaryWorkArea = { x: 0, y: 0, width: 1366, height: 728 };
+    matchingWorkArea = { x: 0, y: 0, width: 1366, height: 728 };
     manager.snapControlPanelToMeetingMode();
     assert.deepEqual(calls, [["setBounds", { x: 886, y: 0, width: 480, height: 728 }]]);
 
     // A work area narrower than the floor lowers the floor before snapping, so
     // the OS can't widen the window past the screen edge.
     calls.length = 0;
-    primaryWorkArea = { x: 0, y: 0, width: 400, height: 600 };
+    matchingWorkArea = { x: 0, y: 0, width: 400, height: 600 };
     manager.snapControlPanelToMeetingMode();
     assert.deepEqual(calls, [
       ["setMinimumSize", 400, 0],
@@ -1117,8 +1132,9 @@ test("the meeting side-panel snap honours the window's minimum width", () => {
     ]);
 
     // Leaving meeting mode brings the 480px floor back, clamped to the display
-    // the window ends up on (getDisplayMatching: 1440px wide here).
+    // the window ends up on (1440px wide here).
     calls.length = 0;
+    matchingWorkArea = { x: 0, y: 0, width: 1440, height: 900 };
     manager.restoreControlPanelFromMeetingMode();
     assert.deepEqual(calls, [
       ["setBounds", { x: 100, y: 100, width: 1200, height: 800 }],
@@ -1126,6 +1142,26 @@ test("the meeting side-panel snap honours the window's minimum width", () => {
     ]);
     assert.deepEqual(minimumSize, [480, 0]);
   } finally {
-    primaryWorkArea = { x: 0, y: 0, width: 1440, height: 900 };
+    matchingWorkArea = { x: 0, y: 0, width: 1440, height: 900 };
+  }
+});
+
+test("the meeting side-panel snap stays on the window's own display", () => {
+  const manager = new WindowManager();
+  const snapped = [];
+  manager.controlPanelWindow = {
+    isDestroyed: () => false,
+    getBounds: () => ({ x: 1600, y: 100, width: 1200, height: 800 }),
+    getMinimumSize: () => [480, 0],
+    setBounds: (bounds) => snapped.push(bounds),
+    focus: () => undefined,
+  };
+  try {
+    // A secondary display right of the 1440px primary.
+    matchingWorkArea = { x: 1440, y: 0, width: 1920, height: 1080 };
+    manager.snapControlPanelToMeetingMode();
+    assert.deepEqual(snapped, [{ x: 2720, y: 0, width: 640, height: 1080 }]);
+  } finally {
+    matchingWorkArea = { x: 0, y: 0, width: 1440, height: 900 };
   }
 });

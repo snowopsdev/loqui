@@ -1,0 +1,12 @@
+spawned.pid=14646
+ready.ms=7.8
+verify.ms=1.4
+verify.sandboxed=yes
+verify.network-outbound=denied
+verify.network-bind=denied
+verify.network-inbound=denied
+verify.mach-lookup=allowed
+verify.file-read-data=allowed
+decision=refused mach-lookup=allowed file-read-data=allowed
+launcher.exit=SIGKILL
+main.exit=3

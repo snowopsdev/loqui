@@ -1,0 +1,5 @@
+(version 1)
+; Test only. This profile sandboxes the process but allows everything, so
+; sandbox_check reports "sandboxed=yes" with every operation allowed. Main must
+; refuse it: being sandboxed is not enough, the network operations must be denied.
+(allow default)

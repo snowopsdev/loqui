@@ -1,0 +1,13 @@
+spawned.pid=14676
+ready.ms=7.9
+verify.ms=1.4
+verify.sandboxed=yes
+verify.network-outbound=denied
+verify.network-bind=denied
+verify.network-inbound=denied
+verify.mach-lookup=denied
+verify.file-read-data=denied
+decision=go (test: sending "nope\n")
+control.after=["no-exec unexpected go-ahead bytes"]
+launcher.exit=71
+main.exit=4

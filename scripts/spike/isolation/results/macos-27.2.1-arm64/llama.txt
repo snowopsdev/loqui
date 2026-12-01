@@ -1,0 +1,12 @@
+health={"status":"ok"}
+completion=' the city of Paris. It is the most populous city'
+predicted_per_second=305.6
+log: 0.00.049.302 I   - MTL0    : Apple M5 Pro (38338 MiB, 38338 MiB free)
+log: 0.00.170.612 I srv  llama_server: server is listening on unix:///private/tmp/d16.3LIyVz/llama.sock
+verify: sandboxed=yes
+verify: network-outbound(no filter)=denied
+verify: network-bind(no filter)=denied
+verify: network-inbound(no filter)=denied
+verify: mach-lookup(no filter)=allowed
+verify: file-read-data(no filter)=allowed
+tcp-bind: 0.00.027.134 E srv         start: couldn't bind HTTP server socket, hostname: 0.0.0.0, port: 18555

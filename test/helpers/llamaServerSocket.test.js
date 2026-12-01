@@ -119,3 +119,38 @@ test("stop() removes the socket directory", async () => {
   assert.equal(manager.socketPath, null);
   assert.equal(manager.getStatus().transport, "tcp");
 });
+
+test("a crashed server removes its own socket directory, not a newer launch's", async () => {
+  const crashed = createEngineSocket("llama");
+  const manager = new LlamaServerManager();
+  manager.socketDir = crashed.dir;
+  manager.socketPath = crashed.socketPath;
+  await assert.rejects(
+    manager._startWithBinary("/bin/sh", ["-c", "exit 3"], process.env, 10000),
+    /died during startup/
+  );
+  assert.ok(!fs.existsSync(crashed.dir), "own directory removed");
+  assert.equal(manager.socketPath, null);
+
+  const older = createEngineSocket("llama");
+  const newer = createEngineSocket("llama");
+  manager.socketDir = older.dir;
+  manager.socketPath = older.socketPath;
+  const exiting = manager._startWithBinary(
+    "/bin/sh",
+    ["-c", "sleep 0.3; exit 3"],
+    process.env,
+    10000
+  );
+  // A newer launch takes over before the old process's close event arrives.
+  manager.socketDir = newer.dir;
+  manager.socketPath = newer.socketPath;
+  await assert.rejects(exiting);
+  try {
+    assert.ok(fs.existsSync(newer.dir), "newer launch's directory kept");
+    assert.equal(manager.socketPath, newer.socketPath);
+  } finally {
+    removeEngineSocket(older.dir);
+    removeEngineSocket(newer.dir);
+  }
+});

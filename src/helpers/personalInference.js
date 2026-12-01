@@ -659,7 +659,9 @@ function registerPersonalInferenceIPC({
         request.disableThinking,
         captured ? captured.enterprise : enterprise?.executor,
         material,
-        request.provider === "local" && localSocketPath()
+        // A portless local URL means the server used a socket; if it has since
+        // stopped, the socket fetch fails rather than falling through to port 80.
+        request.provider === "local" && (localSocketPath() || !new URL(request.baseUrl).port)
           ? createSocketFetch(localSocketPath)
           : fetchImpl,
         execution

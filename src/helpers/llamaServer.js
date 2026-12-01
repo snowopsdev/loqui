@@ -494,6 +494,7 @@ class LlamaServerManager {
         settle(() => reject(new Error(`Failed to spawn llama-server: ${error.message}`)));
       });
 
+      const launchSocketDir = this.socketDir;
       this.process.on("close", (code, signal) => {
         exitCode = code;
         exitSignal = signal;
@@ -502,6 +503,8 @@ class LlamaServerManager {
         this.process = null;
         this.stopHealthCheck();
         sidecarPidFile.clear("llama");
+        // Only this launch's directory, and only while no newer launch replaced it.
+        if (launchSocketDir && this.socketDir === launchSocketDir) this._closeSocket();
       });
 
       const getProcessInfo = () => ({ stderr: stderrOutput.toString(), exitCode, exitSignal });

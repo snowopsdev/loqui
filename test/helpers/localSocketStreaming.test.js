@@ -109,3 +109,48 @@ test("the socket fetch cancels with its signal and refuses when no server runs",
     /not running/
   );
 });
+
+test("a portless local request fails closed once the socket server is gone", async (t) => {
+  const handlers = new Map();
+  const emitted = [];
+  const tcpFetches = [];
+  const sender = new EventEmitter();
+  sender.id = 1;
+  sender.isDestroyed = () => false;
+  sender.send = (_channel, payload) => emitted.push(payload);
+  const codex = new EventEmitter();
+  codex.stop = () => {};
+  const service = registerPersonalInferenceIPC({
+    ipcMain: {
+      handle: (name, fn) => handlers.set(name, fn),
+      removeHandler: (name) => handlers.delete(name),
+    },
+    userDataPath: "/tmp/unused",
+    codex,
+    getCredential: async () => "",
+    saveCredential: async () => {},
+    fetchImpl: async (...args) => {
+      tcpFetches.push(args);
+      throw new Error("must not reach TCP");
+    },
+    // The server stopped between llamaServerStart and this request.
+    localSocketPath: () => null,
+  });
+  t.after(() => service.dispose());
+
+  await handlers.get("personal-inference:text-stream")(
+    { sender },
+    {
+      requestId: "local-2",
+      provider: "local",
+      model: "local-model",
+      baseUrl: "http://127.0.0.1/v1",
+      inferenceScope: "chatIntelligence",
+      messages: [{ role: "user", content: "private words" }],
+    }
+  );
+
+  assert.equal(tcpFetches.length, 0, "nothing went to 127.0.0.1:80");
+  const error = emitted.find((e) => e.type === "error");
+  assert.match(error?.error || "", /not running/);
+});

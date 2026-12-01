@@ -2039,9 +2039,6 @@ class WindowManager {
       // chrome state below must still be restored and the tracking cleared —
       // refusing outright left setFullScreenable(false) and onboarding's
       // minimum-size floor on the control panel for the rest of its life.
-      if (!win.isFullScreen() && !win.isMaximized() && this._onboardingRestoreBounds) {
-        win.setContentBounds(clampedBounds(this._onboardingRestoreBounds, workArea), true);
-      }
       const state = this._onboardingWindowState;
       if (state) {
         win.setResizable(state.resizable);
@@ -2055,6 +2052,11 @@ class WindowManager {
           const [minWidth, minHeight] = state.minimumSize;
           win.setMinimumSize(Math.min(minWidth, workArea.width), minHeight);
         }
+      }
+      // After the chrome: onboarding's expanded floor would otherwise clamp a
+      // smaller saved size up to that floor.
+      if (!win.isFullScreen() && !win.isMaximized() && this._onboardingRestoreBounds) {
+        win.setContentBounds(clampedBounds(this._onboardingRestoreBounds, workArea), true);
       }
       if (process.platform === "darwin" && typeof win.setWindowButtonVisibility === "function") {
         win.setWindowButtonVisibility(true);
@@ -2654,7 +2656,7 @@ class WindowManager {
     const win = this.controlPanelWindow;
     if (!win || win.isDestroyed()) return;
     this._preMeetingBounds = win.getBounds();
-    const { workArea } = screen.getPrimaryDisplay();
+    const { workArea } = screen.getDisplayMatching(this._preMeetingBounds);
     let [minWidth = 0, minHeight = 0] = win.getMinimumSize?.() ?? [];
     // A work area narrower than the floor: lower the floor first, or the OS
     // widens the snapped window past the screen edge again. The original floor

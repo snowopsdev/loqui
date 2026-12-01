@@ -1,0 +1,5 @@
+sherpa-onnx/sherpa-onnx/csrc/parse-options.cc:Read:374 <HOME>/Projects/d16-spike/sherpa/work/bin/sherpa-onnx-online-websocket-server --tokens=<HOME>/Projects/d16-spike/sherpa/work/models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25/tokens.txt --encoder=<HOME>/Projects/d16-spike/sherpa/work/models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25/encoder.int8.onnx --decoder=<HOME>/Projects/d16-spike/sherpa/work/models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25/decoder.int8.onnx --joiner=<HOME>/Projects/d16-spike/sherpa/work/models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25/joiner.int8.onnx --num-threads=4 --num-work-threads=2 --loop-interval-ms=2 --end-tail-padding=0.6 --warm-up=0 --port=19211 
+
+[2026-12-01 15:31:53] [info] asio listen error: asio.system:1 (Operation not permitted)
+libc++abi: terminating due to uncaught exception of type websocketpp::exception: Operation not permitted
+exit_status=134

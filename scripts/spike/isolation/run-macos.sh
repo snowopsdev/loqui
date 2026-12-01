@@ -5,6 +5,9 @@
 #
 #   scripts/spike/isolation/run-macos.sh OUT_DIR [MODEL.gguf]
 #
+# PROFILE picks the profile llama-server runs in: deny-ip-uds (default) or
+# deny-default. The probe always runs in both.
+#
 # Needs: clang, python3, curl, /usr/bin/sandbox-exec, and a packaged
 # /Applications/Loqui.app (override with LOQUI_BIN=<dir with llama-server>).
 # Uses no Loqui profile; the model file is only read. Results are redacted at the
@@ -17,7 +20,7 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 MODEL="${2:-}"
 BIN="${LOQUI_BIN:-/Applications/Loqui.app/Contents/Resources/bin}"
 RUN="$(mktemp -d /tmp/d16.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
-trap 'kill $(jobs -p) 2>/dev/null; rm -rf "${RUN:?}"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null; rm -rf "${RUN:?}"; [ -n "${OUTSIDE:-}" ] && rm -rf "$OUTSIDE"' EXIT
 
 clang -O1 -o "$RUN/probe" "$HERE/probe.c" && clang -O1 -o "$RUN/verify" "$HERE/verify.c" || exit 1
 { sw_vers; uname -m; date -u; } > "$OUT/host.txt"
@@ -27,16 +30,25 @@ ADDRS=$(ifconfig | awk '/inet6? /{print $2}' | grep -vE '^(127\.|::1|fe80)' | tr
 python3 "$HERE/fixtures.py" "$ADDRS" "$RUN/host.sock" 90 > "$OUT/fixtures.log" 2>&1 &
 sleep 1.5
 LAN=(); for a in ${ADDRS//,/ }; do [[ $a == *:* ]] && LAN+=(--lan "[$a]:47811") || LAN+=(--lan "$a:47811"); done
-ARGS=("${LAN[@]}" --sock "$RUN/engine.sock" --hostsock "$RUN/host.sock" --depth 2)
+# A directory outside every path the engine profile allows (not under RUN, which is WORK).
+OUTSIDE="$(mktemp -d /tmp/d16-outside.XXXXXX)"; OUTSIDE="$(cd "$OUTSIDE" && pwd -P)"; echo fixture > "$OUTSIDE/fixture.txt"
+ARGS=("${LAN[@]}" --sock "$RUN/engine.sock" --hostsock "$RUN/host.sock" --outside "$OUTSIDE" --depth 2)
 
 "$RUN/probe" "${ARGS[@]}" > "$OUT/control.txt" 2>&1; echo "exit=$?" >> "$OUT/control.txt"
 sandbox-exec -f "$HERE/rejected-localhost.sb" "$RUN/probe" "${ARGS[@]}" > "$OUT/rejected-localhost.txt" 2>&1
 echo "exit=$?" >> "$OUT/rejected-localhost.txt"
 sandbox-exec -D SOCK="$RUN/engine.sock" -f "$HERE/deny-ip-uds.sb" "$RUN/probe" "${ARGS[@]}" > "$OUT/deny-ip-uds.txt" 2>&1
 echo "exit=$?" >> "$OUT/deny-ip-uds.txt"
+# deny-default: the probe is the "engine", so ENGINE, DATA and WORK are all the run dir.
+sandbox-exec -D SOCK="$RUN/engine.sock" -D ENGINE="$RUN" -D DATA="$RUN" -D WORK="$RUN" -f "$HERE/deny-default.sb" \
+  "$RUN/probe" "${ARGS[@]}" > "$OUT/deny-default.txt" 2>&1
+echo "exit=$?" >> "$OUT/deny-default.txt"
 
 if [ -n "$MODEL" ]; then
   SOCK="$RUN/llama.sock"; L="$OUT/llama.txt"; : > "$L"
+  PROFILE="${PROFILE:-deny-ip-uds}"; echo "profile=$PROFILE" >> "$L"
+  SBX=(sandbox-exec -D SOCK="$SOCK" -D ENGINE="$(cd "$BIN" && pwd -P)" -D WORK="$RUN" \
+    -D DATA="$(cd "$(dirname "$MODEL")" && pwd -P)/$(basename "$MODEL")" -f "$HERE/$PROFILE.sb")
   codesign -dv --verbose=2 "$BIN/llama-server-darwin-arm64" 2>&1 | grep -E "^(CodeDirectory|Signature|TeamIdentifier|Authority)" \
     | sed -E 's/^(Authority=Developer ID Application:).*/\1 REDACTED/; s/^TeamIdentifier=.*/TeamIdentifier=REDACTED/; s/^/codesign: /' >> "$L"
   spctl -a -vv -t exec "$(cd "$BIN/../../.." && pwd)" 2>&1 | grep -E "accepted|rejected|source=" | sed 's/^/gatekeeper: /' >> "$L"
@@ -53,10 +65,13 @@ if [ -n "$MODEL" ]; then
     done
     [ "$ok" = 1 ] && printf '%s\n' "${times[@]:1}" | sort -n | sed -n 3p || echo FAILED
   }
-  sandbox-exec -D SOCK="$SOCK" -f "$HERE/deny-ip-uds.sb" "$BIN/llama-server-darwin-arm64" \
+  now() { perl -MTime::HiRes=time -e 'printf "%.1f", time'; }
+  T0=$(now)
+  "${SBX[@]}" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host "$SOCK" -ngl 99 -c 2048 > "$OUT/llama-server.log" 2>&1 &
   P=$!
-  for _ in $(seq 1 90); do curl -s --unix-socket "$SOCK" http://x/health | grep -q ok && break; sleep 1; done
+  for _ in $(seq 1 450); do curl -s --unix-socket "$SOCK" http://x/health | grep -q ok && break; sleep 0.2; done
+  echo "startup_to_health_s sandboxed=$(echo "$(now) - $T0" | bc)" >> "$L"
   echo "health=$(curl -s --unix-socket "$SOCK" http://x/health)" >> "$L"
   curl -s --unix-socket "$SOCK" http://x/completion -H content-type:application/json \
     -d '{"prompt":"The capital of France is","n_predict":12,"temperature":0}' \
@@ -69,8 +84,9 @@ if [ -n "$MODEL" ]; then
     echo "latency_median_s unsandboxed_tcp_loopback=SKIPPED (port 18556 already in use)" >> "$L"
   else
     "$BIN/llama-server-darwin-arm64" -m "$MODEL" --host 127.0.0.1 --port 18556 -ngl 99 -c 2048 > "$OUT/llama-server-control.log" 2>&1 &
-    P=$!
-    for _ in $(seq 1 90); do curl -s http://127.0.0.1:18556/health | grep -q ok && break; sleep 1; done
+    P=$!; T0=$(now)
+    for _ in $(seq 1 450); do curl -s http://127.0.0.1:18556/health | grep -q ok && break; sleep 0.2; done
+    echo "startup_to_health_s unsandboxed=$(echo "$(now) - $T0" | bc)" >> "$L"
     # Only measure the control if the listener on 18556 is the server this script started.
     if lsof -nP -a -p "$P" -iTCP:18556 -sTCP:LISTEN > /dev/null 2>&1; then
       "$RUN/verify" "$P" | sed 's/^/verify-control: /' >> "$L"
@@ -81,9 +97,12 @@ if [ -n "$MODEL" ]; then
     kill "$P"; wait "$P" 2>/dev/null
   fi
   # The same binary, asked to listen on TCP inside the sandbox, must fail to bind.
-  sandbox-exec -D SOCK="$SOCK" -f "$HERE/deny-ip-uds.sb" "$BIN/llama-server-darwin-arm64" \
+  "${SBX[@]}" "$BIN/llama-server-darwin-arm64" \
     -m "$MODEL" --host 0.0.0.0 --port 18555 -c 512 > "$OUT/llama-server-tcp.log" 2>&1 &
-  P=$!; sleep 6; kill "$P" 2>/dev/null; wait "$P" 2>/dev/null
+  # It binds only after loading the model (several seconds), so wait for it to exit.
+  P=$!; for _ in $(seq 1 60); do kill -0 "$P" 2>/dev/null || break; sleep 1; done
+  if kill -0 "$P" 2>/dev/null; then echo "tcp-bind: STILL RUNNING after 60 s" >> "$L"; kill "$P"; fi
+  wait "$P" 2>/dev/null
   grep -E "couldn't bind" "$OUT/llama-server-tcp.log" | sed 's/^/tcp-bind: /' >> "$L"
 fi
 sleep 1

@@ -14,6 +14,8 @@
 #   RUNS           timed transcriptions per case (default 5)
 # OUT_DIR must be new or empty. Uses ports 19201-19212 and no Loqui profile.
 # Output is scrubbed of the home directory, user name and host name.
+# PROFILE selects the candidate: deny-ip-uds (default) or deny-default. Both get the
+# same parameters; deny-ip-uds ignores all but SOCK.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ISO="$(cd "$HERE/.." && pwd)"
@@ -44,7 +46,7 @@ if [ "$ONLINE_MODEL" != skip ] && [ ! -f "$ONLINE_MODEL/encoder.int8.onnx" ]; th
     tar -xjf "$WORK/models/$NEMOTRON.tar.bz2" -C "$WORK/models" || exit 1
 fi
 
-{ sw_vers; uname -m; date -u; echo "expected: $TEXT"; } > "$OUT/host.txt"
+{ sw_vers; uname -m; date -u; echo "expected: $TEXT"; echo "profile=${PROFILE:-deny-ip-uds}"; } > "$OUT/host.txt"
 say -o "$RUN/speech.aiff" "$TEXT" && afconvert -f WAVE -d LEI16@16000 "$RUN/speech.aiff" "$RUN/speech.wav" || exit 1
 SECONDS_OF_AUDIO=$(afinfo "$RUN/speech.wav" | awk '/estimated duration/{print $3}')
 echo "audio_seconds=$SECONDS_OF_AUDIO" >> "$OUT/host.txt"
@@ -70,7 +72,8 @@ start() {
   while IFS= read -r a; do args+=("$a"); done < <(model_args "$kind" "$model")
   mkdir -p "$RUN/$case"
   if [ "$sandbox" = yes ]; then
-    (cd "$RUN/$case" && exec sandbox-exec -D SOCK="$RUN/$kind.sock" -f "$ISO/deny-ip-uds.sb" \
+    (cd "$RUN/$case" && exec sandbox-exec -D SOCK="$RUN/$kind.sock" -D ENGINE="$(cd "$BIN" && pwd -P)" \
+      -D DATA="$(cd "$model" && pwd -P)" -D WORK="$RUN" -f "$ISO/${PROFILE:-deny-ip-uds}.sb" \
       "$bin" "${args[@]}" "$listen") > "$log" 2>&1 &
   else
     (cd "$RUN/$case" && exec "$bin" "${args[@]}" "$listen") > "$log" 2>&1 &

@@ -10,9 +10,11 @@
 # model is downloaded into WORK_DIR/models if missing. Ports: TCP_PORT_BASE
 # (default 19100) to TCP_PORT_BASE+2. Uses no Loqui profile and no installed app.
 # Output paths, the user name and the host name are replaced with placeholders.
+# PROFILE selects the candidate: deny-ip-uds (default) or deny-default. Both get the
+# same parameters; deny-ip-uds ignores all but SOCK.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SB="$HERE/../deny-ip-uds.sb"
+PROFILE="${PROFILE:-deny-ip-uds}"; SB="$HERE/../$PROFILE.sb"
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="${2:-$HOME/d16-spike-whisper}"; WORK="$(cd "$WORK" && pwd -P)"
 BIN="$WORK/src/build/bin/whisper-server"
@@ -23,6 +25,10 @@ N=5
 TEXT="The quick brown fox jumps over the lazy dog. Local transcription works inside the sandbox."
 RUN="$(mktemp -d /tmp/d16w.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
 SOCK="$RUN/whisper.sock"
+# Engines run with the per-launch directory as cwd, as main would launch them: under
+# deny-default, getcwd() fails anywhere else (whisper-server aborts on that).
+cd "$RUN" || exit 1
+SBX=(sandbox-exec -D SOCK="$SOCK" -D ENGINE="$(dirname "$BIN")" -D DATA="$MODEL" -D WORK="$RUN" -f "$SB")
 # Only children still running are signalled; reaped PIDs are never reused here.
 trap 'P_LEFT=$(jobs -p); [ -n "$P_LEFT" ] && kill $P_LEFT 2>/dev/null; rm -rf "$RUN"' EXIT
 [ -x "$BIN" ] || { echo "missing $BIN; run build-macos.sh first" >&2; exit 1; }
@@ -30,7 +36,7 @@ R="$OUT/whisper.txt"; : > "$R"
 say_() { echo "$*" >> "$R"; }
 
 clang -O1 -o "$RUN/verify" "$HERE/../verify.c" || exit 1
-{ sw_vers; uname -m; sysctl -n machdep.cpu.brand_string; date -u; } > "$OUT/host.txt"
+{ sw_vers; uname -m; sysctl -n machdep.cpu.brand_string; date -u; echo "profile=$PROFILE"; } > "$OUT/host.txt"
 
 if [ ! -s "$MODEL" ]; then
   mkdir -p "$WORK/models"
@@ -120,7 +126,7 @@ exercise() { # $1 = label, $2 = server pid, $3 = log, $4 = listener spec, rest =
 }
 
 # 1. Sandboxed, listening on the one allowed Unix socket.
-sandbox-exec -D SOCK="$SOCK" -f "$SB" "$BIN" -m "$MODEL" --host "$SOCK" > "$OUT/server-sandboxed.log" 2>&1 &
+"${SBX[@]}" "$BIN" -m "$MODEL" --host "$SOCK" > "$OUT/server-sandboxed.log" 2>&1 &
 P=$!
 exercise sandboxed "$P" "$OUT/server-sandboxed.log" "unix:$SOCK" --unix-socket "$SOCK" http://x
 
@@ -132,7 +138,7 @@ exercise sandboxed "$P" "$OUT/server-sandboxed.log" "unix:$SOCK" --unix-socket "
 try_bind() { # $1 = label, $2 = sandbox|none, $3 = listener spec, rest = --host/--port args
   local label="$1" mode="$2" spec="$3"; shift 3
   local log="$OUT/bind-$label.log"
-  local pre=(); [ "$mode" = sandbox ] && pre=(sandbox-exec -D SOCK="$SOCK" -f "$SB")
+  local pre=(); [ "$mode" = sandbox ] && pre=("${SBX[@]}")
   ${pre[@]+"${pre[@]}"} "$BIN" -m "$MODEL" "$@" > "$log" 2>&1 &
   local p=$! alive=yes held=no
   for _ in $(seq 1 60); do

@@ -1,0 +1,10 @@
+offline-control-tcp: n=5 median_ms=79 min=79 max=83 text=["The quick brown fox jumps over the lazy dog. Every word stays on this computer."]
+offline-control-uds: n=5 median_ms=81 min=79 max=81 text=["The quick brown fox jumps over the lazy dog. Every word stays on this computer."]
+offline-sandboxed-uds: n=5 median_ms=80 min=78 max=83 text=["The quick brown fox jumps over the lazy dog. Every word stays on this computer."]
+online-control-tcp: n=5 median_ms=307 min=304 max=316 text=["Quick brown fox jumps over the lazy dog every word stays on this computer"]
+online-control-uds: n=5 median_ms=305 min=301 max=312 text=["Quick brown fox jumps over the lazy dog every word stays on this computer"]
+online-sandboxed-uds: n=5 median_ms=304 min=304 max=320 text=["Quick brown fox jumps over the lazy dog every word stays on this computer"]
+offline-sandboxed-tcp: refused exit_status=134 error="[info] asio listen error: asio.system:1 (Operation not permitted)"
+offline-sandboxed-other-uds: refused exit_status=255 error="sherpa-onnx/sherpa-onnx/csrc/websocket-unix-socket.h:ListenOnUnixSocket:64 Failed to listen on unix socket <RUN>/other.sock: bind: Operation not permitted"
+online-sandboxed-tcp: refused exit_status=134 error="[info] asio listen error: asio.system:1 (Operation not permitted)"
+online-sandboxed-other-uds: refused exit_status=255 error="sherpa-onnx/sherpa-onnx/csrc/websocket-unix-socket.h:ListenOnUnixSocket:64 Failed to listen on unix socket <RUN>/other.sock: bind: Operation not permitted"

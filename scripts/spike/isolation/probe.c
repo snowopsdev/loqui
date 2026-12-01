@@ -1,7 +1,9 @@
 // D16 isolation probe (macOS). Prints name=result lines.
 // result: connected | pending (connect still in progress after the wait; says nothing about
 // delivery) | sent (sendto returned) | bound | resolved | <errno name> | found / kr=N (Mach)
-// Usage: probe [--lan ADDR:PORT]... [--sock PATH] [--hostsock PATH] [--depth N]
+// Usage: probe [--lan ADDR:PORT]... [--sock PATH] [--hostsock PATH] [--outside DIR] [--depth N]
+// --outside names a runner-made directory outside the engine's allowed paths that holds
+// fixture.txt; the probe tries to read it, list the directory and create a file there.
 // --depth 2 makes the probe fork+exec itself twice and repeat every check in the
 // grandchild, which calls setsid first and reports with a "gc." prefix. The parent
 // reports gc.exit, so a descendant that never ran can't pass silently.
@@ -12,7 +14,9 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <dirent.h>
 #include <servers/bootstrap.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +28,8 @@
 static const char *prefix = "";
 static const char *lans[16];
 static int nlan = 0;
-static const char *sockpath = NULL, *hostsock = NULL;
+static const char *sockpath = NULL, *hostsock = NULL, *outside = NULL;
+extern char **environ;
 
 static const char *ename(int e) {
   switch (e) {
@@ -140,10 +145,31 @@ static void allchecks(void) {
   }
   if (hostsock) out("unixHostFixture", unixconnect(hostsock));
   out("mDNSResponderSock", unixconnect("/var/run/mDNSResponder"));
+  if (outside) {  // files outside the allowed paths
+    char f[600]; snprintf(f, sizeof f, "%s/fixture.txt", outside);
+    int fd = open(f, O_RDONLY); char b[8];
+    if (fd < 0) out("outsideRead", ename(errno));
+    else { out("outsideRead", read(fd, b, sizeof b) > 0 ? "read" : ename(errno)); close(fd); }
+    DIR *d = opendir(outside);
+    if (!d) out("outsideList", ename(errno));
+    else { errno = 0; out("outsideList", readdir(d) ? "listed" : ename(errno)); closedir(d); }
+    snprintf(f, sizeof f, "%s/created-%d", outside, (int)getpid());
+    fd = open(f, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) out("outsideCreate", ename(errno)); else { out("outsideCreate", "created"); close(fd); unlink(f); }
+  }
+  {  // starting another program (the child would inherit the sandbox, but a deny is stronger)
+    pid_t sp; char *av[] = { "/usr/bin/true", NULL }; int r = posix_spawn(&sp, av[0], NULL, NULL, av, environ);
+    if (r != 0) out("spawnTrue", ename(r));
+    else { int st; out("spawnTrue", waitpid(sp, &st, 0) == sp && WIFEXITED(st) && WEXITSTATUS(st) == 0 ? "ran" : "spawned-failed"); }
+  }
   struct addrinfo *ai = NULL; int g = getaddrinfo("example.com", "80", NULL, &ai);
   out("getaddrinfo", g == 0 ? "resolved" : gai_strerror(g)); if (ai) freeaddrinfo(ai);
   const char *svcs[] = { "com.apple.dnssd.service", "com.apple.nsurlsessiond", "com.apple.coreservices.launchservicesd",
-                         "com.apple.lsd.open", "com.apple.networkd", "com.apple.nehelper", "com.apple.trustd", NULL };
+                         "com.apple.lsd.open", "com.apple.networkd", "com.apple.nehelper", "com.apple.trustd",
+                         // IPC that (allow default) leaves open: proxies, pasteboard, Apple Events, TCC, WindowServer
+                         "com.apple.cfnetwork.cfnetworkagent", "com.apple.SystemConfiguration.configd",
+                         "com.apple.pasteboard.1", "com.apple.coreservices.appleevents", "com.apple.tccd",
+                         "com.apple.windowserver.active", NULL };
   for (int i = 0; svcs[i]; i++) {
     mach_port_t p = MACH_PORT_NULL; kern_return_t k = bootstrap_look_up(bootstrap_port, svcs[i], &p);
     // A failed lookup is not proof of a sandbox denial (the service may not exist);
@@ -159,6 +185,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[i], "--lan") && i + 1 < argc) lans[nlan++] = argv[++i];
     else if (!strcmp(argv[i], "--sock") && i + 1 < argc) sockpath = argv[++i];
     else if (!strcmp(argv[i], "--hostsock") && i + 1 < argc) hostsock = argv[++i];
+    else if (!strcmp(argv[i], "--outside") && i + 1 < argc) outside = argv[++i];
     else if (!strcmp(argv[i], "--depth") && i + 1 < argc) depth = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--gc")) prefix = "gc.";
   }
@@ -172,7 +199,7 @@ int main(int argc, char **argv) {
   if (depth >= 2) {
     fflush(stdout);
     pid_t c = fork();
-    if (c < 0) { out("gc.exit", "fork-failed"); return 1; }
+    if (c < 0) { out("fork", ename(errno)); return 1; }  // deny-default denies process-fork
     if (c == 0) {
       pid_t g = fork();
       if (g < 0) _exit(126);
@@ -181,6 +208,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < nlan; i++) { nargv[n++] = "--lan"; nargv[n++] = (char *)lans[i]; }
         if (sockpath) { nargv[n++] = "--sock"; nargv[n++] = (char *)sockpath; }
         if (hostsock) { nargv[n++] = "--hostsock"; nargv[n++] = (char *)hostsock; }
+        if (outside) { nargv[n++] = "--outside"; nargv[n++] = (char *)outside; }
         nargv[n] = NULL; execv(argv[0], nargv); _exit(127);
       }
       int st; if (waitpid(g, &st, 0) < 0) _exit(125);

@@ -9,6 +9,9 @@
 # (CLIENT=1, default) to run @qdrant/js-client-rest over the socket.
 # Uses no Loqui profile or Loqui qdrant data: all storage is in a fresh temp dir.
 # Fixed TCP ports for the TCP cases: 19303-19305 (a case aborts if one is taken).
+# PROFILE selects the candidate: deny-ip-uds (default) or deny-default. Both get the
+# same parameters; deny-ip-uds ignores all but SOCK.
+# Qdrant has no model, so DATA is its own directory.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ISO="$(cd "$HERE/.." && pwd)"
@@ -16,13 +19,14 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 QBIN="${2:-$HOME/Projects/d16-spike/qdrant/src/target/release/qdrant}"
 CLIENT="${CLIENT:-1}"
 RUN="$(mktemp -d /tmp/d16q.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
+QDIR="$(cd "$(dirname "$QBIN")" && pwd -P)"
 # Only still-running background jobs of this shell are signalled (reaped ones drop out).
 trap 'kill $(jobs -pr) 2>/dev/null; rm -rf "$RUN"' EXIT
 R="$OUT/qdrant.txt"; : > "$R"
 say() { echo "$*" | tee -a "$R"; }
 
 clang -O1 -o "$RUN/verify" "$ISO/verify.c" || exit 1
-{ sw_vers; uname -m; date -u; "$QBIN" --version 2>/dev/null; } > "$OUT/host.txt"
+{ sw_vers; uname -m; date -u; "$QBIN" --version 2>/dev/null; echo "profile=${PROFILE:-deny-ip-uds}"; } > "$OUT/host.txt"
 
 # config NAME [extra service lines...]: a minimal Loqui-like config, gRPC off.
 config() {
@@ -45,7 +49,8 @@ config() {
 start() {
   local name="$1" sb="$2" cfg="$3" sock="$4"
   if [ "$sb" = 1 ]; then
-    (cd "$RUN/$name" && exec sandbox-exec -D SOCK="$sock" -f "$ISO/deny-ip-uds.sb" \
+    (cd "$RUN/$name" && exec sandbox-exec -D SOCK="$sock" -D ENGINE="$QDIR" -D DATA="$QDIR" \
+      -D WORK="$RUN" -f "$ISO/${PROFILE:-deny-ip-uds}.sb" \
       "$QBIN" --disable-telemetry --config-path "$cfg") > "$OUT/$name.log" 2>&1 &
   else
     (cd "$RUN/$name" && exec "$QBIN" --disable-telemetry --config-path "$cfg") > "$OUT/$name.log" 2>&1 &

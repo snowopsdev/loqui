@@ -1,6 +1,8 @@
 const fs = require("fs");
+const http = require("http");
 const os = require("os");
 const path = require("path");
+const { Readable } = require("stream");
 
 // macOS limits a Unix socket path (sockaddr_un.sun_path) to 104 bytes, NUL included.
 const MAX_SOCKET_PATH_BYTES = 103;
@@ -51,8 +53,60 @@ function removeEngineSocket(dir) {
   }
 }
 
+/**
+ * A fetch() that sends every request to the engine's Unix socket, whatever
+ * host the URL names, so code written against a base URL (the AI SDK) can
+ * reach a socket-only engine. The response body streams, and the request's
+ * AbortSignal cancels it.
+ */
+function createSocketFetch(getSocketPath) {
+  return (input, init = {}) =>
+    new Promise((resolve, reject) => {
+      const request = input instanceof Request ? input : null;
+      const url = new URL(request ? request.url : String(input));
+      const method = (init.method || request?.method || "GET").toUpperCase();
+      const body = init.body ?? null;
+      if (body !== null && typeof body !== "string" && !(body instanceof Uint8Array)) {
+        reject(new TypeError("The engine socket accepts only string or byte request bodies."));
+        return;
+      }
+      const socketPath = getSocketPath();
+      if (!socketPath) {
+        reject(new Error("The local model server is not running."));
+        return;
+      }
+      const req = http.request(
+        {
+          socketPath,
+          method,
+          path: url.pathname + url.search,
+          headers: Object.fromEntries(new Headers(init.headers || request?.headers)),
+          signal: init.signal || request?.signal,
+        },
+        (res) => {
+          const headers = new Headers();
+          for (const [name, value] of Object.entries(res.headers)) {
+            for (const item of [].concat(value ?? [])) headers.append(name, item);
+          }
+          const empty = method === "HEAD" || [204, 205, 304].includes(res.statusCode);
+          if (empty) res.resume();
+          resolve(
+            new Response(empty ? null : Readable.toWeb(res), {
+              status: res.statusCode,
+              statusText: res.statusMessage,
+              headers,
+            })
+          );
+        }
+      );
+      req.on("error", reject);
+      req.end(body ?? undefined);
+    });
+}
+
 module.exports = {
   MAX_SOCKET_PATH_BYTES,
+  createSocketFetch,
   engineSocketsSupported,
   createEngineSocket,
   removeEngineSocket,

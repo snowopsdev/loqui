@@ -448,8 +448,6 @@ class LlamaServerManager {
     return new Promise((resolve, reject) => {
       signal?.throwIfAborted();
       debugLogger.debug("Spawning llama-server", { binary: binaryPath, port: this.port, args });
-      // A socket left by an earlier rung would make the next bind fail.
-      if (this.socketPath) fs.rmSync(this.socketPath, { force: true });
 
       this.process = spawn(binaryPath, args, {
         stdio: ["ignore", "pipe", "pipe"],

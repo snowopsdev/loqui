@@ -222,8 +222,33 @@ Also tried in a manual run (not committed): letting the engine hand Metal's comp
 **What it costs and leaves open:**
 - **First launch.** The cache starts empty, so the first launch after install pays about 6.3 s once. The cache is filed under GPU and driver identifiers, so a macOS or driver update probably empties it again (not tested).
 - **Persistence.** A compromised engine can write its own cache, so it could carry shader entries into its own later launches, inside the same sandbox. It cannot reach another program's cache. Main can delete the directory whenever the engine's version changes.
-- **Packaging.** The build must put each Metal engine and its libraries in `Contents/MacOS` of a small bundle with its own identifier, sealed and notarized as a whole. Main passes `BUNDLE` and `CACHE` with the other profile parameters. The test here sealed its bundle ad hoc. In a manual run (not committed), a copied, Developer ID-signed binary dropped into an unsealed bundle was killed at launch and moved to the Trash.
-- **Engines tested.** Only `llama-server`. `whisper-server` uses the same ggml Metal backend, so the same change should apply, but it was not measured.
+- **Packaging.** Done; see [Packaging the Metal engines](#packaging-the-metal-engines). Main still has to pass `BUNDLE` and `CACHE` with the other profile parameters once it launches engines sandboxed. In a manual run (not committed), a copied, Developer ID-signed binary dropped into an unsealed bundle was killed at launch and moved to the Trash, so the bundle must be sealed as a whole.
+- **Engines tested.** `llama-server` here; `whisper-server` in the packaged run below.
+
+### Packaging the Metal engines
+
+Packaged macOS builds now ship each Metal engine in its own bundle under `Contents/Resources/bin`:
+
+- `llama-server.app`, with the 10 libraries `llama-server` loads through `@rpath`, identifier `io.github.snowopsdev.loqui.llama-server`;
+- `whisper-server.app` (statically linked), identifier `io.github.snowopsdev.loqui.whisper-server`.
+
+[`afterPack.js`](../../scripts/afterPack.js) builds them ([`mac-engine-bundles.js`](../../scripts/lib/mac-engine-bundles.js)) and seals each one ad hoc, so an unsigned build runs. The existing signing replaces that seal: electron-builder in platform CI, and `sign-mac.sh` at release, which signs nested `.app` bundles after their contents. Main runs the bundled path and falls back to the bare executable in a development checkout. `package-smoke.cjs` checks each bundle's identifier and signature, and runs `llama-server --version` from its bundle.
+
+**Measured** on this Mac with [`test-packaged-macos.sh`](../../scripts/spike/isolation/metal/test-packaged-macos.sh), from a Loqui.app built the way platform CI builds it ([results](../../scripts/spike/isolation/metal/results/packaged-ci-build-macos-27.2.1-arm64/packaged.txt)). The same app re-signed with `sign-mac.sh`'s signing steps, ad hoc instead of Developer ID, gave first launches up to 0.53 s faster and warm launches within 0.02 s ([results](../../scripts/spike/isolation/metal/results/packaged-release-signing-macos-27.2.1-arm64/packaged.txt)). Every launch gave the correct completion or transcript:
+
+| From the packaged bundle | First launch (empty cache) | Next three launches |
+|---|---|---|
+| `llama-server`, unsandboxed, to a healthy server | 0.59 s | 0.25 s (one launch) |
+| `llama-server`, deny-default + `metal-cache.sb`, to a healthy server | 6.91 s | 0.25 s, 0.24 s, 0.25 s |
+| `whisper-server`, unsandboxed, to the first transcript | 6.90 s | 0.20 s, 0.20 s, 0.20 s |
+| patched socket `whisper-server`, deny-default + `metal-cache.sb`, to the first transcript | 7.44 s | 0.19 s, 0.18 s, 0.19 s |
+
+The shipped `whisper-server` listens only on TCP, which deny-default blocks, so the sandboxed whisper rows use the patched socket build, sealed into a copy of the packaged bundle. No sandboxed run logged an attempt on the shared caches.
+
+What this leaves:
+- **The first launch after this update.** Each engine starts with an empty cache of its own, where it used to share a warm one. `whisper-server` took about 7 s to its first transcript even unsandboxed; after that, 0.2 s. `llama-server` unsandboxed took 0.59 s.
+- **Notarization.** Not tested: this Mac has no notarization credentials, and its keychain can't be used over SSH. A release still notarizes, staples and runs `spctl` on the whole app before anything is uploaded, so a rejected bundle stops the release.
+- **Entitlements.** `sign-mac.sh` gives every Mach-O file Loqui's entitlements, as it did for the bare engines. The engines need none of them.
 
 ### Residual risks and open items
 
@@ -246,12 +271,12 @@ Also tried in a manual run (not committed): letting the engine hand Metal's comp
   - loopback, the host's own LAN and Tailscale addresses, and wildcard binds.
 
   A second machine could not reach the sandboxed server. Of the Unix sockets tried, only the allowed one worked.
-- **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost was a slower start for the Metal engines (about 7 s). For `llama-server`, a private shader cache brought that back to 0.25 s after the first launch; `whisper-server` was not measured.
+- **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost was a slower start for the Metal engines (about 7 s). A private shader cache, from each engine's own bundle in the packaged app, brought that back to 0.25 s for `llama-server` and to a 0.19 s first transcript for the patched `whisper-server`, after a first launch of about 7 s.
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
 - **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.
 - **D16 is still not met.** These outstanding items keep it open:
-  - packaging the Metal engines as their own signed bundles, as the Metal startup decision requires;
+  - launching the engines through the handshake, with `BUNDLE` and `CACHE` among their profile parameters;
   - shipping signed builds of the patched engines;
   - the main-side transport for whisper-server, sherpa and Qdrant, which waits on their patched builds (llama-server on macOS already uses a socket);
   - an independent review.

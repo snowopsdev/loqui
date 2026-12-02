@@ -40,6 +40,7 @@ Product identity is defined in [`src/config/product.json`](../src/config/product
 | Model cache                             | `~/.cache/loqui-snowopsdev`, or the corresponding absolute `XDG_CACHE_HOME` directory on Linux |
 | Development model cache                 | Same location rule with `loqui-snowopsdev-development`                                         |
 | Codex state                             | `codex/` and `codex-workspace/` within the Loqui profile                                       |
+| Compiled GPU shaders (macOS)            | macOS's per-user cache folder (`getconf DARWIN_USER_CACHE_DIR`) plus the engine's bundle identifier, `io.github.snowopsdev.loqui.llama-server` or `.whisper-server`; Metal writes these |
 
 Provider credentials saved by the application use the main-process credential store. It uses AES-256-GCM with a key stored in the OS credential service, or Electron's `safeStorage` fallback when necessary. Protection depends on the OS and the available credential backend. Environment variables and manually created configuration files are not made private merely by launching Loqui.
 
@@ -49,7 +50,7 @@ Codex authentication is separate from provider API keys. Loqui starts `codex app
 
 `LOQUI_CACHE_ROOT` explicitly selects another model-cache location. Unpackaged development/test runs can use `LOQUI_PROFILE_DIR` to select a separate profile. These overrides do not migrate another application's data. Beta and stable Loqui releases share the production profile. Loqui does not import, move, or delete OpenWhispr or Whispr Personal data.
 
-Uninstalling the application may leave its profile, model cache, and OS credential entries. Review what you need to retain before deleting any of them; local deletion does not remove independent backups or copies already sent to a provider.
+Uninstalling the application may leave its profile, model cache, compiled shader caches, and OS credential entries. Review what you need to retain before deleting any of them; local deletion does not remove independent backups or copies already sent to a provider.
 
 ## When network requests occur
 

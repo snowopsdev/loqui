@@ -16,6 +16,7 @@ const { app } = require("electron");
 const sidecarPidFile = require("./sidecarPidFile");
 const { BIN_SUBDIR: LLAMA_VULKAN_BIN_SUBDIR } = require("./llamaVulkanManager");
 const { BASELINE_CONTEXT_SIZE } = require("./llamaContextPolicy");
+const { macEngineBundleExecutable } = require("./macEngineBundles");
 
 // Range kept clear of cliBridge (8200-8219) to avoid port-bind collisions.
 const PORT_RANGE_START = 8221;
@@ -138,8 +139,12 @@ class LlamaServerManager {
     let paths;
 
     if (platform === "darwin") {
+      // Packaged builds run it from its own bundle; a dev checkout has it bare.
+      const name = `llama-server-${platformArch}`;
       const defaultBin =
-        resolveBinary(`llama-server-${platformArch}`) || resolveBinary(`llama-server${ext}`);
+        resolveBinary(macEngineBundleExecutable("llama-server", name)) ||
+        resolveBinary(name) ||
+        resolveBinary(`llama-server${ext}`);
       paths = defaultBin ? { default: defaultBin } : {};
     } else {
       const vulkanName = `llama-server-vulkan${ext}`;

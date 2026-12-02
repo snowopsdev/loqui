@@ -15,6 +15,7 @@ const sidecarPidFile = require("./sidecarPidFile");
 const { BIN_SUBDIR: CUDA_BIN_SUBDIR } = require("./whisperCudaManager");
 const { BIN_SUBDIR: VULKAN_BIN_SUBDIR } = require("./whisperVulkanManager");
 const { sanitizeWhisperVadConfig, DEFAULT_WHISPER_VAD_CONFIG } = require("./whisperVadConfig");
+const { macEngineBundleExecutable } = require("./macEngineBundles");
 const {
   computeTranscriptionTimeoutMs,
   PCM16_MONO_16K_BYTES_PER_SECOND,
@@ -422,6 +423,16 @@ class WhisperServerManager extends EventEmitter {
     const candidates = [];
 
     if (process.resourcesPath) {
+      // Packaged macOS builds run it from its own bundle.
+      if (platform === "darwin") {
+        candidates.push(
+          path.join(
+            process.resourcesPath,
+            "bin",
+            macEngineBundleExecutable("whisper-server", binaryName)
+          )
+        );
+      }
       candidates.push(
         path.join(process.resourcesPath, "bin", binaryName),
         path.join(process.resourcesPath, "bin", genericName)

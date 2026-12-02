@@ -1,0 +1,34 @@
+llama-server.app: CFBundleIdentifier=io.github.snowopsdev.loqui.llama-server
+llama-server.app: contents=libggml-base.0.dylib libggml-blas.0.dylib libggml-cpu.0.dylib libggml-metal.0.dylib libggml-rpc.0.dylib libggml.0.dylib libllama-common.0.dylib libllama-server-impl.dylib libllama.0.dylib libmtmd.0.dylib llama-server-darwin-arm64
+llama-server.app: codesign_verify_strict=ok
+llama-server.app: signature=adhoc runtime=yes
+whisper-server.app: CFBundleIdentifier=io.github.snowopsdev.loqui.whisper-server
+whisper-server.app: contents=whisper-server-darwin-arm64
+whisper-server.app: codesign_verify_strict=ok
+whisper-server.app: signature=adhoc runtime=yes
+Loqui.app: codesign_verify_deep_strict=ok
+Loqui.app: spctl=rejected (expected for an unsigned or unnotarized build)
+llama-unsandboxed-cold: launch_to_health_s=.36 completion=' the city of Paris. It'
+llama-unsandboxed-warm: launch_to_health_s=.25 completion=' the city of Paris. It'
+llama-sandboxed-cold: launch_to_health_s=6.55 completion=' the city of Paris. It'
+llama-sandboxed-cold: sandbox_denials=14 shared_cache_denials=0
+llama private cache: files=4 kib=11912
+llama-sandboxed-warm1: launch_to_health_s=.24 completion=' the city of Paris. It'
+llama-sandboxed-warm1: sandbox_denials=13 shared_cache_denials=0
+llama-sandboxed-warm2: launch_to_health_s=.24 completion=' the city of Paris. It'
+llama-sandboxed-warm2: sandbox_denials=13 shared_cache_denials=0
+llama-sandboxed-warm3: launch_to_health_s=.24 completion=' the city of Paris. It'
+llama-sandboxed-warm3: sandbox_denials=13 shared_cache_denials=0
+whisper-unsandboxed-cold: launch_to_health_s=6.37 launch_to_first_transcript_s=6.72 transcript=the quick brown fox jumps over the lazy dog.
+whisper private cache: files=7 kib=19628
+whisper-unsandboxed-warm1: launch_to_health_s=.12 launch_to_first_transcript_s=.19 transcript=the quick brown fox jumps over the lazy dog.
+whisper-unsandboxed-warm2: launch_to_health_s=.13 launch_to_first_transcript_s=.21 transcript=the quick brown fox jumps over the lazy dog.
+whisper-unsandboxed-warm3: launch_to_health_s=.12 launch_to_first_transcript_s=.20 transcript=the quick brown fox jumps over the lazy dog.
+whisper-patched-sandboxed-cold: launch_to_health_s=6.49 launch_to_first_transcript_s=6.91 transcript=the quick brown fox jumps over the lazy dog.
+whisper-patched-sandboxed-cold: sandbox_denials=17 shared_cache_denials=0
+whisper-patched-sandboxed-warm1: launch_to_health_s=.13 launch_to_first_transcript_s=.19 transcript=the quick brown fox jumps over the lazy dog.
+whisper-patched-sandboxed-warm1: sandbox_denials=13 shared_cache_denials=0
+whisper-patched-sandboxed-warm2: launch_to_health_s=.13 launch_to_first_transcript_s=.20 transcript=the quick brown fox jumps over the lazy dog.
+whisper-patched-sandboxed-warm2: sandbox_denials=13 shared_cache_denials=0
+whisper-patched-sandboxed-warm3: launch_to_health_s=.12 launch_to_first_transcript_s=.18 transcript=the quick brown fox jumps over the lazy dog.
+whisper-patched-sandboxed-warm3: sandbox_denials=13 shared_cache_denials=0

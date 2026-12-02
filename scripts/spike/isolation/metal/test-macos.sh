@@ -53,7 +53,7 @@ CACHE_ONLY="$RUN/cache-without-lookup.sb"; { cat "$DD"; grep -v opendirectoryd "
 # unbundled programs use, and how many bundles keep their own (a count only).
 {
   echo "shared cache ($CACHE_ROOT/com.apple.metal):"
-  for d in "$CACHE_ROOT"/com.apple.metal/*/; do echo "  $(basename "$d")/: $(ls "$d" | sed -E 's/[0-9]+\././' | sort -u | tr '\n' ' ')"; done
+  for d in "$CACHE_ROOT"/com.apple.metal/*/; do echo "  $(basename "$d")/: $(ls "$d" | sed -E 's/[0-9]+\././' | sort -u | tr '\n' ' ' | sed 's/ $//')"; done
   echo "bundles with their own com.apple.metal cache: $(ls -d "$CACHE_ROOT"/*/com.apple.metal 2>/dev/null | wc -l | tr -d ' ')"
 } > "$OUT/cache-layout.txt"
 

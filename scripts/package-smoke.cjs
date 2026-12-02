@@ -77,7 +77,8 @@ const engines = engineDirs.flatMap((dir) => fs.readdirSync(dir).map((name) => ({
 for (const { dir, name } of engines) {
   if (
     name === "linux-text-monitor" ||
-    /(whisper-server|llama-server|qdrant|meeting-aec-helper)-/.test(name)
+    /(whisper-server|llama-server|qdrant|meeting-aec-helper)-/.test(name) ||
+    /^macos-(engine-launcher|sandbox-check)$/.test(name)
   ) {
     const description = execFileSync("file", [path.join(dir, name)], {
       encoding: "utf8",
@@ -91,4 +92,58 @@ for (const prefix of ["llama-server-", "qdrant-"]) {
   const found = engines.find(({ name }) => name.startsWith(prefix));
   if (!found) throw Error(`Missing packaged runtime: ${prefix}`);
   probeRuntimeVersion(path.resolve(found.dir, found.name));
+}
+
+// macOS: the shipped launcher, check and profile together. llama-server runs
+// --version only after main's side of the handshake has checked its sandbox.
+if (mac) {
+  const { spawn } = require("node:child_process");
+  const os = require("node:os");
+  const { completeHandshake, launcherArgs } = require("../src/helpers/engineSandbox");
+  const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "loqui-smoke-")));
+  const llama = path.join(bin, "llama-server.app");
+  const plan = {
+    launcher: path.resolve(bin, "macos-engine-launcher"),
+    check: path.resolve(bin, "macos-sandbox-check"),
+    profile: path.resolve(resources, "sandbox", "llama-server.sb"),
+    params: {
+      ENGINE: fs.realpathSync(path.join(llama, "Contents", "MacOS")),
+      DATA: fs.realpathSync(path.resolve(resources, "sandbox", "llama-server.sb")),
+      DRAFT: fs.realpathSync(path.resolve(resources, "sandbox", "llama-server.sb")),
+      WORK: work,
+      SOCK: path.join(work, "llama.sock"),
+      BUNDLE: fs.realpathSync(llama),
+      // A throwaway cache, so the smoke test leaves nothing in the user's.
+      CACHE: path.join(work, "cache"),
+    },
+  };
+  const engine = path.join(plan.params.ENGINE, "llama-server-darwin-arm64");
+  const child = spawn(plan.launcher, launcherArgs(plan, engine, ["--version"]), {
+    cwd: work,
+    stdio: ["ignore", "pipe", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout.on("data", (chunk) => (output += chunk));
+  child.stderr.on("data", (chunk) => (output += chunk));
+  child.on("error", (error) => (output += error.message));
+  const exited = new Promise((resolve) => child.on("close", resolve));
+  const timer = setTimeout(() => child.kill("SIGKILL"), 60000);
+  completeHandshake(child, { check: plan.check })
+    .then(() => exited)
+    .then((code) => {
+      if (code !== 0 || !/version: \d+/.test(output))
+        throw Error(`sandboxed llama-server --version failed (exit ${code}): ${output}`);
+      console.log(
+        `Packaged llama-server ran inside its sandbox: ${output.match(/version: .*/)[0]}`
+      );
+    })
+    .catch((error) => {
+      child.kill("SIGKILL");
+      console.error(error.message);
+      process.exitCode = 1;
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      fs.rmSync(work, { recursive: true, force: true });
+    });
 }

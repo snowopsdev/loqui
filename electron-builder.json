@@ -114,6 +114,8 @@
         "macos-fast-paste",
         "macos-mic-listener",
         "macos-calendar-listener",
+        "macos-engine-launcher",
+        "macos-sandbox-check",
         "macos-text-monitor",
         "macos-media-remote",
         "MediaRemoteAdapter.framework/**",
@@ -159,6 +161,12 @@
     "hardenedRuntime": true,
     "entitlements": "resources/mac/entitlements.mac.plist",
     "entitlementsInherit": "resources/mac/entitlements.mac.plist",
+    "extraResources": [
+      {
+        "from": "resources/sandbox",
+        "to": "sandbox"
+      }
+    ],
     "notarize": false,
     "extendInfo": {
       "LSUIElement": false,

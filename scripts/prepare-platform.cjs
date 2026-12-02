@@ -59,6 +59,7 @@ function nativeBuilds(platform) {
         "build-macos-mic-listener",
         "build-macos-calendar-listener",
         "build-macos-audio-tap",
+        "build-macos-engine-sandbox",
       ]
     : [
         "build-linux-key-listener",
@@ -112,6 +113,7 @@ async function preparePlatform({
     `qdrant-${target}`,
     `yt-dlp-${target}`,
     `meeting-aec-helper-${target}`,
+    ...(platform === "darwin" ? ["macos-engine-launcher", "macos-sandbox-check"] : []),
   ];
   for (const name of required) {
     const file = path.join("resources/bin", name);

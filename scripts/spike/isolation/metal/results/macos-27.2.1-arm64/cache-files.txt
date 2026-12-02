@@ -1,0 +1,4 @@
+CACHE_ROOT/io.github.snowopsdev.loqui.d16-spike.llama/com.apple.metal/16777235_355/functions.data
+CACHE_ROOT/io.github.snowopsdev.loqui.d16-spike.llama/com.apple.metal/16777235_355/functions.list
+CACHE_ROOT/io.github.snowopsdev.loqui.d16-spike.llama/com.apple.metal/32024/libraries.data
+CACHE_ROOT/io.github.snowopsdev.loqui.d16-spike.llama/com.apple.metal/32024/libraries.list

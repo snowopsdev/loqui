@@ -1,0 +1,10 @@
+unsandboxed-plain startup_to_health_s=.24 completion=' the city of Paris. It'
+deny-default-plain startup_to_health_s=6.78 completion=' the city of Paris. It'
+deny-default-bundle startup_to_health_s=7.24 completion=' the city of Paris. It'
+cache-without-lookup-bundle startup_to_health_s=6.88 completion=' the city of Paris. It'
+metal-cache-bundle-cold startup_to_health_s=6.32 completion=' the city of Paris. It'
+cache_kib=11912
+metal-cache-bundle-warm1 startup_to_health_s=.25 completion=' the city of Paris. It'
+metal-cache-bundle-warm2 startup_to_health_s=.25 completion=' the city of Paris. It'
+metal-cache-bundle-warm3 startup_to_health_s=.24 completion=' the city of Paris. It'
+shared_cache_denials_with_private_cache=0

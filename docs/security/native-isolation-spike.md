@@ -310,9 +310,19 @@ The sherpa-onnx WebSocket servers are the first patched engines Loqui ships. Pla
 
 `macos-sandbox-check` reported both sandboxed servers `sandboxed=yes` with the network denied.
 
+**whisper-server** on macOS is now built by Loqui from the same pinned OpenWhispr source, with [`whisper-server-unix-socket.patch`](../../resources/patches/whisper-server-unix-socket.patch) ([`build-whisper-server.js`](../../scripts/build-whisper-server.js)), in place of OpenWhispr's TCP-only release build. It uses OpenWhispr's darwin-arm64 release flags, except that it is built for any Apple silicon Mac rather than tuned to the build machine's CPU (`GGML_NATIVE=OFF`, since their runner was an M1 and ours may be newer), and without OpenMP, as theirs was. Linux keeps OpenWhispr's build. Platform CI builds it and starts it on a Unix socket with whisper.cpp's own test model; on the hosted macOS runner it held no TCP listener and answered a transcription through the socket.
+
+**Measured** on this Mac from a Loqui.app built the way platform CI builds it, with [`test-packaged-macos.sh`](../../scripts/spike/isolation/metal/test-packaged-macos.sh) (the bundle as packaged, unsandboxed over TCP; then the same executable sealed into a copy of the bundle under `deny-default.sb` + `metal-cache.sb` over a Unix socket). Our build loads the same macOS libraries and frameworks as OpenWhispr's. Every launch gave the same transcript as OpenWhispr's build:
+
+| whisper-server, warm private cache, to the first transcript | OpenWhispr build ([#114](#packaging-the-metal-engines)) | Our build              |
+| ----------------------------------------------------------- | ------------------------------------------------------- | ---------------------- |
+| Unsandboxed, TCP                                            | 0.20 s, 0.20 s, 0.20 s                                  | 0.20 s, 0.18 s, 0.20 s |
+| Sandboxed, Unix socket                                      | — (TCP only)                                            | 0.33 s, 0.34 s, 0.32 s |
+
+The Mac slept during this run, so its first-launch times are not comparable and are left out. The sandboxed launches reached health in 0.25–0.27 s, against 0.13 s for the spike's patched build in #114; the time from health to the first transcript was the same, 0.07 s. The app does not run whisper-server sandboxed yet, so that launch time is to be measured again when it does.
+
 Not shipped yet:
 
-- **whisper-server.** Loqui downloads the OpenWhispr build. Shipping the patch means building whisper.cpp ourselves, with Metal, in platform CI.
 - **Qdrant.** Loqui downloads the upstream release. Shipping the patch means building Qdrant with Rust in platform CI.
 
 ### Residual risks and open items
@@ -321,7 +331,7 @@ Not shipped yet:
 - **`(allow default)` in the deny-IP profile.** It leaves IPC, files and process creation open, as the deny-default table shows. Deny-default closes them for every engine, so it is the candidate to review.
 - **What deny-default still allows.** `MTLCompilerService` is an Apple XPC service the engine sends shader source to. File metadata is visible system-wide, so an engine can test whether a path exists, and read its size and times. Reading the system's libraries and frameworks is allowed, and `sysctl` reads are allowed. These were not tested for misuse.
 - **Engines.** All four engines now work inside the boundary, but three of them need patches we carry:
-  - whisper-server, in the OpenWhispr fork or our own build;
+  - whisper-server, in our own build of the OpenWhispr fork (now shipped on macOS);
   - sherpa-onnx, on top of our existing loopback patch (now shipped; see [Shipping the patched engines](#shipping-the-patched-engines));
   - Qdrant, which we would then build ourselves.
 
@@ -344,7 +354,7 @@ Not shipped yet:
 - **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.
 - **`llama-server` runs sandboxed in the app.** The packaged app starts it through the handshake, checked before it runs, and falls back to an unsandboxed start only when the refusal comes before `exec`.
 - **D16 is still not met.** These outstanding items keep it open:
-  - shipping our own builds of the patched whisper-server and Qdrant (the sherpa servers already ship with `--unix-socket`), then launching whisper-server, sherpa and Qdrant through the handshake;
+  - shipping our own build of the patched Qdrant (the sherpa servers and, on macOS, whisper-server already ship with Unix socket support), then launching whisper-server, sherpa and Qdrant through the handshake;
   - the main-side transport for whisper-server, sherpa and Qdrant, which waits on their patched builds (llama-server on macOS already uses a socket);
   - deciding whether a refused sandbox should stop the engine instead of starting it unsandboxed;
   - an independent review.

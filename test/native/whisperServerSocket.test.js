@@ -96,7 +96,9 @@ test(
     assert.ok(fs.existsSync(MODEL), `${MODEL} is missing; run scripts/build-whisper-server.js`);
     const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "whisper-unix-")));
     const socket = path.join(cwd, "w.sock");
-    const child = spawn(BINARY, ["-m", MODEL, "--host", socket, "-t", "1"], {
+    // CPU only: hosted CI runners' virtual GPUs can't be relied on for Metal,
+    // and the socket is what this checks. The shipped build keeps Metal.
+    const child = spawn(BINARY, ["-m", MODEL, "--host", socket, "-t", "1", "--no-gpu"], {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
     });

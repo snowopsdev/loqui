@@ -1,0 +1,14 @@
+; D16: add to deny-default.sb for an engine that uses Metal and runs from its own
+; signed bundle. Metal keeps a bundled process's shader cache under
+; DARWIN_USER_CACHE_DIR/<CFBundleIdentifier>/, separate from the cache every
+; unbundled program on the account shares, so the engine can keep its compiled
+; shaders without being able to touch anyone else's.
+;
+; Parameters (real paths):
+;   BUNDLE  the engine's .app root (Metal reads Info.plist to learn the bundle id)
+;   CACHE   DARWIN_USER_CACHE_DIR/<bundle id>
+(allow file-read* (subpath (param "BUNDLE")))
+(allow file-read* file-write* (subpath (param "CACHE")))
+; Locating the per-user cache directory asks opendirectoryd for the user's
+; group membership (a read-only directory query).
+(allow mach-lookup (global-name "com.apple.system.opendirectoryd.membership"))

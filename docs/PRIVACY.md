@@ -31,15 +31,15 @@ The SQLite database, recordings, and exports are not encrypted by Loqui. Protect
 
 Product identity is defined in [`src/config/product.json`](../src/config/product.json).
 
-| Data                                    | Default location or service                                                                    |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Packaged workspace                      | Platform application-data directory plus `io.github.snowopsdev.loqui`                          |
-| Development workspace                   | Platform application-data directory plus `io.github.snowopsdev.loqui-development`              |
-| Packaged provider credential service    | `io.github.snowopsdev.loqui`                                                                   |
-| Development provider credential service | `io.github.snowopsdev.loqui-development`                                                       |
-| Model cache                             | `~/.cache/loqui-snowopsdev`, or the corresponding absolute `XDG_CACHE_HOME` directory on Linux |
-| Development model cache                 | Same location rule with `loqui-snowopsdev-development`                                         |
-| Codex state                             | `codex/` and `codex-workspace/` within the Loqui profile                                       |
+| Data                                    | Default location or service                                                                                                                                                             |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packaged workspace                      | Platform application-data directory plus `io.github.snowopsdev.loqui`                                                                                                                   |
+| Development workspace                   | Platform application-data directory plus `io.github.snowopsdev.loqui-development`                                                                                                       |
+| Packaged provider credential service    | `io.github.snowopsdev.loqui`                                                                                                                                                            |
+| Development provider credential service | `io.github.snowopsdev.loqui-development`                                                                                                                                                |
+| Model cache                             | `~/.cache/loqui-snowopsdev`, or the corresponding absolute `XDG_CACHE_HOME` directory on Linux                                                                                          |
+| Development model cache                 | Same location rule with `loqui-snowopsdev-development`                                                                                                                                  |
+| Codex state                             | `codex/` and `codex-workspace/` within the Loqui profile                                                                                                                                |
 | Compiled GPU shaders (macOS)            | macOS's per-user cache folder (`getconf DARWIN_USER_CACHE_DIR`) plus the engine's bundle identifier, `io.github.snowopsdev.loqui.llama-server` or `.whisper-server`; Metal writes these |
 
 Provider credentials saved by the application use the main-process credential store. It uses AES-256-GCM with a key stored in the OS credential service, or Electron's `safeStorage` fallback when necessary. Protection depends on the OS and the available credential backend. Environment variables and manually created configuration files are not made private merely by launching Loqui.
@@ -69,7 +69,7 @@ Uninstalling the application may leave its profile, model cache, compiled shader
 
 Provider terms, retention, availability, billing, and account limits apply to remote requests. Loqui does not silently switch local processing to a remote provider. Cleanup failure preserves the raw transcript.
 
-Local inference stays on this computer. The local speech, language-model and search servers Loqui starts (whisper.cpp, llama.cpp, sherpa-onnx and Qdrant) listen on `127.0.0.1` only, except llama.cpp on macOS, which listens on a Unix socket in a private per-launch temporary folder that no network connection can reach (it falls back to `127.0.0.1` if that folder can't be created or its path is too long for a socket); Loqui rebuilds the sherpa-onnx WebSocket servers from pinned source for this, because upstream builds listen on every network interface. Download selected models before going offline. Bundled runtimes and support models are obtained during development/release preparation; their pinned sources and licenses are recorded in [`runtime-assets.json`](../runtime-assets.json).
+Local inference stays on this computer. The local speech, language-model and search servers Loqui starts (whisper.cpp, llama.cpp, sherpa-onnx and Qdrant) listen on `127.0.0.1` only, except llama.cpp on macOS, which listens on a Unix socket in a private per-launch temporary folder that no network connection can reach (it falls back to `127.0.0.1` if that folder can't be created or its path is too long for a socket). On macOS, llama.cpp also runs inside a sandbox that denies it network access and any of your files other than the model it runs; Loqui checks that sandbox from outside before llama.cpp starts, and if the sandbox can't be applied, it starts llama.cpp without one, as before; Loqui rebuilds the sherpa-onnx WebSocket servers from pinned source for this, because upstream builds listen on every network interface. Download selected models before going offline. Bundled runtimes and support models are obtained during development/release preparation; their pinned sources and licenses are recorded in [`runtime-assets.json`](../runtime-assets.json).
 
 ## Updates and calendars
 

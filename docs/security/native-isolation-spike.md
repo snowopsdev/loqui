@@ -13,6 +13,7 @@ Probe sources, profiles and the runner are in [`scripts/spike/isolation/`](../..
 ### Why the old profile fails, re-measured
 
 Seatbelt cannot name a numeric address. `sandbox-exec` rejects a literal IP (`host must be * or localhost`), and its `localhost` matches every address of this computer. Under the profile Plan 07 rejected ([`rejected-localhost.sb`](../../scripts/spike/isolation/rejected-localhost.sb)), a sandboxed process and its grandchild still:
+
 - completed TCP connections to listeners on the host's LAN and Tailscale IPv4 addresses (the host fixture logged the accepts);
 - had `sendto` succeed to those addresses (no receiver checked delivery);
 - bound `0.0.0.0`, `::` and every host address.
@@ -22,6 +23,7 @@ That reproduces the D16 failure on 27.2.1.
 ### The candidate: no IP at all, one Unix socket per launch
 
 [`deny-ip-uds.sb`](../../scripts/spike/isolation/deny-ip-uds.sb) does not try to allow loopback, since Seatbelt can't express numeric loopback. It does three things:
+
 - denies all IP networking, loopback included;
 - allows exactly one Unix socket path, which main chooses per launch and passes as a parameter;
 - denies the Mach services that resolve names or fetch URLs on a caller's behalf: `dnssd`, `nsurlsessiond`, `launchservicesd`, `lsd.open`, `networkd`, `nehelper` and `trustd`.
@@ -31,29 +33,31 @@ The engine listens on that socket, and main (unsandboxed) connects to it. Main c
 ### Boundary results
 
 [`probe.c`](../../scripts/spike/isolation/probe.c) runs every check in the root process, then again in a grandchild that first calls `setsid`. In all three runs the grandchild ran (`gc.setsid=ok`, `gc.exit=0`), and its results matched the root's for every check. Results are the syscall outcomes:
+
 - `connected`: a TCP handshake completed, or a UDP `connect` succeeded;
 - `pending`: the connect was still in progress after the wait, which shows neither sending nor delivery;
 - `sent`: `sendto` returned, and nothing checked delivery.
 
-| Check | No sandbox (control) | Rejected `localhost` profile | Candidate |
-|---|---|---|---|
-| UDP `connect` to `192.0.2.1` / `2001:db8::1`; UDP `sendto` `192.0.2.1` | connected / `EHOSTUNREACH` / sent | `EPERM` | `EPERM` |
-| TCP connect to `192.0.2.1`, `::ffff:192.0.2.1` / `2001:db8::1` | pending / `EHOSTUNREACH` | `EPERM` | `EPERM` |
-| TCP to listeners on the LAN and Tailscale IPv4 addresses (`IP_3`, `IP_2`) | connected, fixture logged the accept | **connected, fixture logged the accept** | `EPERM` |
-| UDP `sendto` those addresses | sent | **sent** | `EPERM` |
-| TCP to the Tailscale IPv6 address (`IP_1`) | pending (the control did not connect, so this row proves nothing either way) | pending | `EPERM` |
-| Bind `0.0.0.0`, `::`, UDP `0.0.0.0`, and each host address | bound | **bound** | `EPERM` |
-| Bind on `127.0.0.1` and `::1`, then connect to that listener (on `127.0.0.1` also through `::ffff:127.0.0.1`) | bound, connected | bound, connected | bind `EPERM`; connect to `127.0.0.1` `EPERM` |
-| Connect to a closed port on `127.0.0.1`, `::1`, `::ffff:127.0.0.1` | `ECONNREFUSED` | `ECONNREFUSED` | `EPERM` |
-| The one allowed Unix socket: bind, then connect | bound, connected | bind `EPERM` | **bound, connected** |
-| Another Unix path: bind; connect to a host fixture socket; connect to `/var/run/mDNSResponder` | bound, connected | `EPERM` | `EPERM` |
-| `getaddrinfo("example.com")` | resolved | fails | fails |
-| Mach lookup of `dnssd`, `nsurlsessiond`, `launchservicesd`, `lsd.open`, `nehelper`, `trustd` | found | found | `kr=1100` (not privileged) |
-| Mach lookup of `networkd` | `kr=1102` (unknown service) | `kr=1102` | `kr=1100` |
+| Check                                                                                                         | No sandbox (control)                                                         | Rejected `localhost` profile             | Candidate                                    |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------- |
+| UDP `connect` to `192.0.2.1` / `2001:db8::1`; UDP `sendto` `192.0.2.1`                                        | connected / `EHOSTUNREACH` / sent                                            | `EPERM`                                  | `EPERM`                                      |
+| TCP connect to `192.0.2.1`, `::ffff:192.0.2.1` / `2001:db8::1`                                                | pending / `EHOSTUNREACH`                                                     | `EPERM`                                  | `EPERM`                                      |
+| TCP to listeners on the LAN and Tailscale IPv4 addresses (`IP_3`, `IP_2`)                                     | connected, fixture logged the accept                                         | **connected, fixture logged the accept** | `EPERM`                                      |
+| UDP `sendto` those addresses                                                                                  | sent                                                                         | **sent**                                 | `EPERM`                                      |
+| TCP to the Tailscale IPv6 address (`IP_1`)                                                                    | pending (the control did not connect, so this row proves nothing either way) | pending                                  | `EPERM`                                      |
+| Bind `0.0.0.0`, `::`, UDP `0.0.0.0`, and each host address                                                    | bound                                                                        | **bound**                                | `EPERM`                                      |
+| Bind on `127.0.0.1` and `::1`, then connect to that listener (on `127.0.0.1` also through `::ffff:127.0.0.1`) | bound, connected                                                             | bound, connected                         | bind `EPERM`; connect to `127.0.0.1` `EPERM` |
+| Connect to a closed port on `127.0.0.1`, `::1`, `::ffff:127.0.0.1`                                            | `ECONNREFUSED`                                                               | `ECONNREFUSED`                           | `EPERM`                                      |
+| The one allowed Unix socket: bind, then connect                                                               | bound, connected                                                             | bind `EPERM`                             | **bound, connected**                         |
+| Another Unix path: bind; connect to a host fixture socket; connect to `/var/run/mDNSResponder`                | bound, connected                                                             | `EPERM`                                  | `EPERM`                                      |
+| `getaddrinfo("example.com")`                                                                                  | resolved                                                                     | fails                                    | fails                                        |
+| Mach lookup of `dnssd`, `nsurlsessiond`, `launchservicesd`, `lsd.open`, `nehelper`, `trustd`                  | found                                                                        | found                                    | `kr=1100` (not privileged)                   |
+| Mach lookup of `networkd`                                                                                     | `kr=1102` (unknown service)                                                  | `kr=1102`                                | `kr=1100`                                    |
 
 The control shows that the probe detects each path it reports as reachable, on this machine. The Tailscale IPv6 row is the exception: the control could not connect either.
 
 **The fixture's accept log** ([`fixtures.log`](../../scripts/spike/isolation/results/macos-27.2.1-arm64/fixtures.log)):
+
 - **Each IPv4 host address:** four accepts. These are the control's root and grandchild, then the rejected profile's root and grandchild.
 - **The host Unix socket:** two accepts, from the control's root and grandchild.
 - **The candidate:** produced none.
@@ -61,26 +65,29 @@ The control shows that the probe detects each path it reports as reachable, on t
 For Mach services, `kr=1100` (`BOOTSTRAP_NOT_PRIVILEGED`) is the sandbox refusing the lookup. `networkd` doesn't exist on this machine (`kr=1102` even without the sandbox), so its row shows only that the profile's rule applies.
 
 **Ingress from a second computer** (manual, not in the committed results). From a Linux machine on the same tailnet:
+
 - **Unsandboxed control:** the Linux machine got HTTP 200 from `llama-server` listening on `0.0.0.0:18558`.
 - **Inside the candidate:** the same packaged binary, asked to listen on `0.0.0.0:18555`, logged `couldn't bind HTTP server socket` (that line is in [`llama.txt`](../../scripts/spike/isolation/results/macos-27.2.1-arm64/llama.txt)). The Linux machine's connection attempt failed.
 
 ### Native model function inside the candidate
 
-| Engine (as shipped) | Unix socket listener | Inside the candidate |
-|---|---|---|
-| `llama-server` b9763 | yes (`--host path.sock`) | **Works.** Answered a completion through the socket. Metal in use (`MTL0: Apple M5 Pro`), about 300 tokens/s. Median of 5: 0.120 s sandboxed through the socket, 0.120 s unsandboxed over TCP loopback. ([results](../../scripts/spike/isolation/results/macos-27.2.1-arm64/llama.txt)) |
-| `whisper-server` (OpenWhispr fork 0.0.10) | **with a patch**: [`whisper-server-uds.patch`](../../scripts/spike/isolation/whisper/whisper-server-uds.patch), +14/−3 in one file. A `--host` ending in `.sock` binds a Unix socket, like `llama-server` (both use cpp-httplib). | **Works.** Transcribed a 5.7 s clip correctly with `ggml-base.en`, Metal in use. Median of 5 warm requests: 0.045 s sandboxed through the socket, 0.046 s unsandboxed over TCP. ([results](../../scripts/spike/isolation/whisper/results/macos-27.2.1-arm64/whisper.txt)) |
-| `sherpa-onnx` offline and online WebSocket servers (Parakeet), v1.13.8 | **with a patch**: [`sherpa-onnx-uds.patch`](../../scripts/spike/isolation/sherpa/sherpa-onnx-uds.patch), +124/−18 on top of Loqui's loopback patch. A new `--unix-socket=PATH` accepts on a local socket and hands each connection to websocketpp, so the protocol is unchanged. | **Works, both servers.** Offline (Loqui's orukeet model) gave an exact transcript, 5 of 5 runs. Online (nemotron streaming) matched the unsandboxed control. Medians of 5, sandboxed through the socket vs unsandboxed over TCP: offline 79 ms vs 79 ms, online 302 ms vs 315 ms. ([results](../../scripts/spike/isolation/sherpa/results/summary.txt)) |
-| Qdrant 1.19.1 | **with a patch**: [`qdrant-uds.patch`](../../scripts/spike/isolation/qdrant/qdrant-uds.patch), +38 in two files, nothing removed. A new `service.unix_socket_path` binds REST with actix-web's `bind_uds`; gRPC is turned off with `grpc_port: null`. Qdrant refuses to start if anything already exists at the path, because `bind_uds` would otherwise delete it, even a live service's socket. | **Works.** Created a 384-dimension collection, upserted 200 points, and ran the `/points/query` calls Loqui makes, including a filtered query. Results were identical to the unsandboxed control. Median query 0.45 ms sandboxed through the socket, 0.64 ms unsandboxed over TCP. One earlier run gave 0.72 ms vs 0.61 ms while the Mac was running other builds, so sub-millisecond differences here are noise. An existing live socket and an existing file at the path were both refused and left untouched. ([results](../../scripts/spike/isolation/qdrant/results/macos-27.2.1-arm64/qdrant.txt)) |
-| FFmpeg, diarization CLI, ONNX worker, `macos-*` helpers | n/a | Not measured in this run. One-job programs need no socket, so they would get a profile with no allowed socket. |
+| Engine (as shipped)                                                    | Unix socket listener                                                                                                                                                                                                                                                                                                                                                                              | Inside the candidate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `llama-server` b9763                                                   | yes (`--host path.sock`)                                                                                                                                                                                                                                                                                                                                                                          | **Works.** Answered a completion through the socket. Metal in use (`MTL0: Apple M5 Pro`), about 300 tokens/s. Median of 5: 0.120 s sandboxed through the socket, 0.120 s unsandboxed over TCP loopback. ([results](../../scripts/spike/isolation/results/macos-27.2.1-arm64/llama.txt))                                                                                                                                                                                                                                                                                                                  |
+| `whisper-server` (OpenWhispr fork 0.0.10)                              | **with a patch**: [`whisper-server-uds.patch`](../../scripts/spike/isolation/whisper/whisper-server-uds.patch), +14/−3 in one file. A `--host` ending in `.sock` binds a Unix socket, like `llama-server` (both use cpp-httplib).                                                                                                                                                                 | **Works.** Transcribed a 5.7 s clip correctly with `ggml-base.en`, Metal in use. Median of 5 warm requests: 0.045 s sandboxed through the socket, 0.046 s unsandboxed over TCP. ([results](../../scripts/spike/isolation/whisper/results/macos-27.2.1-arm64/whisper.txt))                                                                                                                                                                                                                                                                                                                                |
+| `sherpa-onnx` offline and online WebSocket servers (Parakeet), v1.13.8 | **with a patch**: [`sherpa-onnx-uds.patch`](../../scripts/spike/isolation/sherpa/sherpa-onnx-uds.patch), +124/−18 on top of Loqui's loopback patch. A new `--unix-socket=PATH` accepts on a local socket and hands each connection to websocketpp, so the protocol is unchanged.                                                                                                                  | **Works, both servers.** Offline (Loqui's orukeet model) gave an exact transcript, 5 of 5 runs. Online (nemotron streaming) matched the unsandboxed control. Medians of 5, sandboxed through the socket vs unsandboxed over TCP: offline 79 ms vs 79 ms, online 302 ms vs 315 ms. ([results](../../scripts/spike/isolation/sherpa/results/summary.txt))                                                                                                                                                                                                                                                  |
+| Qdrant 1.19.1                                                          | **with a patch**: [`qdrant-uds.patch`](../../scripts/spike/isolation/qdrant/qdrant-uds.patch), +38 in two files, nothing removed. A new `service.unix_socket_path` binds REST with actix-web's `bind_uds`; gRPC is turned off with `grpc_port: null`. Qdrant refuses to start if anything already exists at the path, because `bind_uds` would otherwise delete it, even a live service's socket. | **Works.** Created a 384-dimension collection, upserted 200 points, and ran the `/points/query` calls Loqui makes, including a filtered query. Results were identical to the unsandboxed control. Median query 0.45 ms sandboxed through the socket, 0.64 ms unsandboxed over TCP. One earlier run gave 0.72 ms vs 0.61 ms while the Mac was running other builds, so sub-millisecond differences here are noise. An existing live socket and an existing file at the path were both refused and left untouched. ([results](../../scripts/spike/isolation/qdrant/results/macos-27.2.1-arm64/qdrant.txt)) |
+| FFmpeg, diarization CLI, ONNX worker, `macos-*` helpers                | n/a                                                                                                                                                                                                                                                                                                                                                                                               | Not measured in this run. One-job programs need no socket, so they would get a profile with no allowed socket.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The three patched engines were built locally on the same Mac: ad-hoc or linker-signed, not Developer ID-signed or notarized. Each was also checked the same way as `llama-server`:
+
 - the sandboxed binary, told to listen on TCP, failed to bind. For Qdrant this was checked for both REST and gRPC.
 - `verify` reported it sandboxed, with all network operations denied, and its unsandboxed control allowed.
 
 Each engine directory has the build and test scripts that reproduce its run.
 
 **What main would change** (llama-server on macOS now does this: it listens on a socket in a private per-launch directory, and main reaches it with Node's `socketPath`; the rest is not implemented):
+
 - **whisper-server and Qdrant:** connect with Node's `socketPath`. `@qdrant/js-client-rest` builds its own undici agent, so it needs a small override ([`client-uds.js`](../../scripts/spike/isolation/qdrant/client-uds.js) shows one working) or a thin `http` wrapper for the five calls Loqui makes.
 - **sherpa:** the `ws` package connects with `ws+unix://PATH:/`.
 - **Every engine:** use a fresh per-launch socket path in a `0700` directory, on a real path under macOS's 104-byte socket path limit.
@@ -90,12 +97,14 @@ No main-side bridge on 127.0.0.1 is needed.
 ### How main verifies the boundary
 
 A child's own report is not evidence. From outside the child, main can ask the kernel for the child's policy with `sandbox_check(pid, operation, SANDBOX_FILTER_NONE)` ([`verify.c`](../../scripts/spike/isolation/verify.c)):
+
 - **Sandboxed `llama-server`:** `sandboxed=yes`; `network-outbound`, `network-bind` and `network-inbound` all denied.
 - **Unsandboxed control:** `sandboxed=no` and all allowed.
 
 `verify` prints a return code other than 0 or 1 as an error. None appeared.
 
 **What this query shows, and what it doesn't.** An unfiltered query returns the policy's decision for the operation as a whole:
+
 - **It does show** that the process is sandboxed, and that the profile's default for network operations is deny.
 - **It does not show** the decision for each address or path. For example, the one allowed Unix socket is not visible this way. The per-endpoint results come from the probe.
 
@@ -104,6 +113,7 @@ The [pre-exec handshake](#the-pre-exec-handshake) runs this check before the eng
 ### The stricter candidate: deny by default
 
 [`deny-default.sb`](../../scripts/spike/isolation/deny-default.sb) starts from `(deny default)` and allows only what the four engines needed. Main passes four real paths per launch: `ENGINE` (the engine's directory), `DATA` (the model), `WORK` (the per-launch directory) and `SOCK` (the socket inside `WORK`). A missing parameter makes the profile fail to load, so it fails closed. The profile allows:
+
 - **Programs:** running only from `ENGINE`. No `fork` or `posix_spawn`. Process information and signals for itself only, `sysctl` reads, and disk-space queries.
 - **Files:** reading system libraries and frameworks (`/System`, `/usr/lib`, `/usr/share`, `/Library/Apple`), the time zone data, `/dev/random` and `/dev/urandom`, `ENGINE` and `DATA`; reading and writing `WORK`, `/dev/null`, `/dev/zero` and the process's own descriptors under `/dev/fd`. File metadata (`stat`) is readable everywhere, so `realpath` works; directory listings and contents are not.
 - **GPU:** the `AGXDeviceUserClient` and `IOSurfaceRootUserClient` IOKit clients, and one XPC service, Apple's `MTLCompilerService`, which compiles Metal shaders. The engine can hand that service read access to `ENGINE` only.
@@ -113,13 +123,13 @@ Everything else, including every other Mach or XPC service, IOKit client, shared
 
 **Boundary results.** The probe runs in all four profiles in one run. Every network row in the table above came out the same under deny-default as under the deny-IP candidate, for the root process (deny-default has no grandchild; see below): `EPERM` for every IP connect, send and bind, only the allowed socket worked, and the host fixture logged no accepts from either. The difference is the rest of the system:
 
-| Check | No sandbox | Deny-IP candidate | Deny-default |
-|---|---|---|---|
-| Read a file in a directory outside the allowed paths; list that directory; create a file in it | read, listed, created | **read, listed, created** | `EPERM` |
-| `posix_spawn("/usr/bin/true")` | ran | **ran** | `EPERM` |
-| `fork` | ok | ok | `EPERM` |
-| Mach lookup of `cfnetwork.cfnetworkagent`, `SystemConfiguration.configd`, `pasteboard.1`, `coreservices.appleevents`, `tccd`, `windowserver.active` | found | **found** | `kr=1100` |
-| Mach lookup of the seven services the deny-IP profile lists | found, except `networkd` `kr=1102` (it doesn't exist here) | `kr=1100` | `kr=1100` |
+| Check                                                                                                                                               | No sandbox                                                 | Deny-IP candidate         | Deny-default |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------- | ------------ |
+| Read a file in a directory outside the allowed paths; list that directory; create a file in it                                                      | read, listed, created                                      | **read, listed, created** | `EPERM`      |
+| `posix_spawn("/usr/bin/true")`                                                                                                                      | ran                                                        | **ran**                   | `EPERM`      |
+| `fork`                                                                                                                                              | ok                                                         | ok                        | `EPERM`      |
+| Mach lookup of `cfnetwork.cfnetworkagent`, `SystemConfiguration.configd`, `pasteboard.1`, `coreservices.appleevents`, `tccd`, `windowserver.active` | found                                                      | **found**                 | `kr=1100`    |
+| Mach lookup of the seven services the deny-IP profile lists                                                                                         | found, except `networkd` `kr=1102` (it doesn't exist here) | `kr=1100`                 | `kr=1100`    |
 
 Because `fork` is denied, the deny-default probe has no grandchild run, and it exits 1 for that reason ([`deny-default.txt`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/deny-default.txt)). Under the deny-IP profile the grandchild ran and matched the root, as before ([`deny-ip-uds.txt`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/deny-ip-uds.txt)).
 
@@ -127,14 +137,15 @@ Because `fork` is denied, the deny-default probe has no grandchild run, and it e
 
 **Engines.** Every engine passed the same tests as under the deny-IP profile, using the same patched binaries: it did its real work, refused to listen on TCP, and `verify` reported it sandboxed. whisper and both sherpa servers were also refused a second socket path inside `WORK`; llama and Qdrant were not tested for that. No engine needed a per-engine rule.
 
-| Engine | Inside deny-default | Median of 5, sandboxed (socket) vs unsandboxed (TCP) |
-|---|---|---|
-| `llama-server` (notarized, as shipped) | Correct completion, Metal in use. TCP bind refused. ([results](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/llama.txt)) | 0.120 s vs 0.127 s |
-| `whisper-server` (patched) | Correct transcript, Metal in use. TCP and another socket refused. ([results](../../scripts/spike/isolation/whisper/results/macos-27.2.1-arm64-deny-default/whisper.txt)) | 0.045 s vs 0.045 s |
-| `sherpa-onnx` offline and online (patched) | Exact offline transcript 5 of 5; online matched the control. TCP and another socket refused. ([results](../../scripts/spike/isolation/sherpa/results/deny-default/summary.txt)) | offline 80 ms vs 79 ms, online 304 ms vs 307 ms |
-| Qdrant (patched) | Same collection, upsert, query and filtered-query results as the control, also through `@qdrant/js-client-rest`. REST and gRPC on TCP refused; existing paths refused and left untouched. ([results](../../scripts/spike/isolation/qdrant/results/macos-27.2.1-arm64-deny-default/qdrant.txt)) | 0.51 ms vs 1.04 ms (0.54 ms unsandboxed over a socket) |
+| Engine                                     | Inside deny-default                                                                                                                                                                                                                                                                            | Median of 5, sandboxed (socket) vs unsandboxed (TCP)   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `llama-server` (notarized, as shipped)     | Correct completion, Metal in use. TCP bind refused. ([results](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/llama.txt))                                                                                                                                               | 0.120 s vs 0.127 s                                     |
+| `whisper-server` (patched)                 | Correct transcript, Metal in use. TCP and another socket refused. ([results](../../scripts/spike/isolation/whisper/results/macos-27.2.1-arm64-deny-default/whisper.txt))                                                                                                                       | 0.045 s vs 0.045 s                                     |
+| `sherpa-onnx` offline and online (patched) | Exact offline transcript 5 of 5; online matched the control. TCP and another socket refused. ([results](../../scripts/spike/isolation/sherpa/results/deny-default/summary.txt))                                                                                                                | offline 80 ms vs 79 ms, online 304 ms vs 307 ms        |
+| Qdrant (patched)                           | Same collection, upsert, query and filtered-query results as the control, also through `@qdrant/js-client-rest`. REST and gRPC on TCP refused; existing paths refused and left untouched. ([results](../../scripts/spike/isolation/qdrant/results/macos-27.2.1-arm64-deny-default/qdrant.txt)) | 0.51 ms vs 1.04 ms (0.54 ms unsandboxed over a socket) |
 
 Two things main must do for this profile:
+
 - **Set the working directory to `WORK`.** `getcwd()` is denied anywhere else, and `whisper-server` aborts when it fails.
 - **Expect a slower start for Metal engines**, unless each runs from its own bundle with a private shader cache. See [The Metal startup decision](#the-metal-startup-decision).
 
@@ -143,12 +154,14 @@ The engines ask for more than the profile gives, and they work without it. Qdran
 ### The pre-exec handshake
 
 With `sandbox-exec`, main checks the engine only after it is already running. The handshake moves the check before the engine's first instruction ([`handshake/`](../../scripts/spike/isolation/handshake/)). Main spawns a small launcher ([`launcher.c`](../../scripts/spike/isolation/handshake/launcher.c)) instead of the engine, with a private control channel on fd 3:
+
 1. The launcher reads the profile, changes to `WORK` and applies the profile to itself with `sandbox_init_with_parameters`. If the profile doesn't load, it exits 70.
 2. It writes `sandboxed PID` on fd 3 and blocks.
 3. Main ([`main.js`](../../scripts/spike/isolation/handshake/main.js), in Node as Loqui's main would run it) checks that the PID is the one it spawned, then asks the kernel about it with `sandbox_check` (`verify`). It sends `exec` only if the process is sandboxed and every operation it requires is denied. Otherwise it kills the launcher.
 4. If the next line is exactly `exec`, the launcher marks fd 3 close-on-exec and execs the engine. On end-of-file or any other line, it exits 71 without exec.
 
 The PID main checked is the engine:
+
 - `exec` keeps the PID.
 - The sandbox carries across `exec` and cannot be removed.
 - Main is the parent, so the PID cannot be reused before main reaps it.
@@ -157,24 +170,25 @@ After the go-ahead, the launcher reports every failure on fd 3 before it exits (
 
 **Results** (one run of [`test-macos.sh`](../../scripts/spike/isolation/handshake/test-macos.sh), 33 of 33 checks passed, [summary](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/summary.txt)):
 
-| Case | What main saw | Engine |
-|---|---|---|
-| Probe under deny-default | Sandboxed, all five operations denied; go-ahead sent; exec reported by end-of-file | Ran and exited 0. Output identical, line for line, to the same probe under `sandbox-exec` |
-| `llama-server` under deny-default | As above. After exec: same PID, image `llama-server`, still sandboxed with all five denied, control channel released | Healthy on its socket; completion `" the city of Paris. It is the most populous city"` through Node's `socketPath`. Its log reached main through Node's stdio pipes |
-| Probe under deny-IP, network-only requirement | Go-ahead | Ran and exited 0 |
-| Probe under deny-IP, all five required | Refused: `mach-lookup` and `file-read-data` allowed | Never ran |
-| Profile that sandboxes but allows everything ([`allow-all.sb`](../../scripts/spike/isolation/handshake/allow-all.sb)) | Refused, although `sandboxed=yes` | Never ran |
-| Launcher that claims to be sandboxed but isn't ([`fake-launcher.sh`](../../scripts/spike/isolation/handshake/fake-launcher.sh)) | Refused: `sandboxed=no` | Never ran |
-| `SOCK` parameter missing | No ready line; launcher exit 70 (`invalid data type of path filter`) | Never ran |
-| Main closes the channel without the go-ahead | Launcher exit 71 | Never ran |
-| Main sends `nope`, `ex` or `exec-now` instead of `exec` | `no-exec` reply, launcher exit 71 | Never ran |
-| Engine outside `ENGINE` (`/usr/bin/true`) | `exec-failed Operation not permitted`, launcher exit 72 | Denied by the sandbox |
+| Case                                                                                                                            | What main saw                                                                                                        | Engine                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Probe under deny-default                                                                                                        | Sandboxed, all five operations denied; go-ahead sent; exec reported by end-of-file                                   | Ran and exited 0. Output identical, line for line, to the same probe under `sandbox-exec`                                                                           |
+| `llama-server` under deny-default                                                                                               | As above. After exec: same PID, image `llama-server`, still sandboxed with all five denied, control channel released | Healthy on its socket; completion `" the city of Paris. It is the most populous city"` through Node's `socketPath`. Its log reached main through Node's stdio pipes |
+| Probe under deny-IP, network-only requirement                                                                                   | Go-ahead                                                                                                             | Ran and exited 0                                                                                                                                                    |
+| Probe under deny-IP, all five required                                                                                          | Refused: `mach-lookup` and `file-read-data` allowed                                                                  | Never ran                                                                                                                                                           |
+| Profile that sandboxes but allows everything ([`allow-all.sb`](../../scripts/spike/isolation/handshake/allow-all.sb))           | Refused, although `sandboxed=yes`                                                                                    | Never ran                                                                                                                                                           |
+| Launcher that claims to be sandboxed but isn't ([`fake-launcher.sh`](../../scripts/spike/isolation/handshake/fake-launcher.sh)) | Refused: `sandboxed=no`                                                                                              | Never ran                                                                                                                                                           |
+| `SOCK` parameter missing                                                                                                        | No ready line; launcher exit 70 (`invalid data type of path filter`)                                                 | Never ran                                                                                                                                                           |
+| Main closes the channel without the go-ahead                                                                                    | Launcher exit 71                                                                                                     | Never ran                                                                                                                                                           |
+| Main sends `nope`, `ex` or `exec-now` instead of `exec`                                                                         | `no-exec` reply, launcher exit 71                                                                                    | Never ran                                                                                                                                                           |
+| Engine outside `ENGINE` (`/usr/bin/true`)                                                                                       | `exec-failed Operation not permitted`, launcher exit 72                                                              | Denied by the sandbox                                                                                                                                               |
 
 "Never ran" means none of the probe's output appeared in the engine log, which main closes only after the child's output streams close.
 
 **Cost.** In this run, main had the ready line about 8 ms after spawn and `verify` took about 1.5 ms, so the engine started about 10 ms after spawn. The first case of the run, which started cold, took 76 ms. `llama-server` then took 6.7 s to a healthy socket, the Metal start cost of deny-default described under Cost.
 
 **What this does not cover:**
+
 - **The check is per operation, not per profile.** Main learns that the process is sandboxed and that each named operation is denied by default. It does not see which profile was applied, or the one allowed socket.
 - **The engine binary is opened by path at exec.** A file swapped into `ENGINE` between the check and the exec would run, inside the same sandbox. Signed engine builds and an `ENGINE` directory only main can write are the answer; neither is part of this run.
 - **`verify` is a separate helper.** Main ran it as a subprocess. A shipped main would call `sandbox_check` through a small native module or ship the helper signed.
@@ -196,18 +210,19 @@ The cause is Metal's shader cache, and the fix is a private cache per engine; se
 
 **Measured** ([`test-macos.sh`](../../scripts/spike/isolation/metal/test-macos.sh), one run, [results](../../scripts/spike/isolation/metal/results/macos-27.2.1-arm64/metal.txt)). Every case gave the same correct completion:
 
-| `llama-server` b9763 | Launch to a healthy socket |
-|---|---|
-| Unsandboxed | 0.24 s |
-| deny-default, as shipped (bare executable) | 6.78 s |
-| deny-default, from its own bundle, no cache rules | 7.24 s |
-| deny-default + `metal-cache.sb` without the directory lookup | 6.88 s |
-| deny-default + `metal-cache.sb`, first launch (empty cache) | 6.32 s |
-| deny-default + `metal-cache.sb`, next three launches | 0.25 s, 0.25 s, 0.24 s |
+| `llama-server` b9763                                         | Launch to a healthy socket |
+| ------------------------------------------------------------ | -------------------------- |
+| Unsandboxed                                                  | 0.24 s                     |
+| deny-default, as shipped (bare executable)                   | 6.78 s                     |
+| deny-default, from its own bundle, no cache rules            | 7.24 s                     |
+| deny-default + `metal-cache.sb` without the directory lookup | 6.88 s                     |
+| deny-default + `metal-cache.sb`, first launch (empty cache)  | 6.32 s                     |
+| deny-default + `metal-cache.sb`, next three launches         | 0.25 s, 0.25 s, 0.24 s     |
 
 All four cache files landed under the bundle's own directory (12 MB), and the cached runs logged no attempt on the shared `com.apple.metal`, `com.apple.metalfe` or `com.apple.gpuarchiver` directories.
 
 `metal-cache.sb` adds three rules:
+
 - read the engine's bundle, so Metal can learn its bundle identifier from `Info.plist`;
 - read and write `DARWIN_USER_CACHE_DIR/<bundle id>`;
 - look up `com.apple.system.opendirectoryd.membership`, which locating that directory needs. Without it the engine stayed at 6.88 s. In a manual run (not committed), allowing `com.apple.bsd.dirhelper` instead worked as well. The membership lookup is the read-only one of the two, so the profile uses it.
@@ -215,11 +230,13 @@ All four cache files landed under the bundle's own directory (12 MB), and the ca
 Also tried in a manual run (not committed): letting the engine hand Metal's compiler the cache directory read-write. The first launch took 6.40 s, so the profile leaves it out.
 
 **Rejected:**
+
 - **Accept the cost.** `llama-server` stops after 5 idle minutes (`IDLE_TIMEOUT_MS` in `llamaServer.js`), so the next cleanup or chat request after a pause would wait about 7 s.
 - **Open the shared cache.** That is the cross-program poisoning risk above.
 - **Precompiled Metal libraries.** Not measured: this Mac has the Command Line Tools but no Metal compiler. A precompiled library removes compiling from source, but Metal still compiles each kernel for the GPU when it loads, and caches that in the same per-user cache. So it probably would not remove the cost alone.
 
 **What it costs and leaves open:**
+
 - **First launch.** The cache starts empty, so the first launch after install pays about 6.3 s once. The cache is filed under GPU and driver identifiers, so a macOS or driver update probably empties it again (not tested).
 - **Persistence.** A compromised engine can write its own cache, so it could carry shader entries into its own later launches, inside the same sandbox. It cannot reach another program's cache. Main can delete the directory whenever the engine's version changes.
 - **Packaging.** Done; see [Packaging the Metal engines](#packaging-the-metal-engines). Main still has to pass `BUNDLE` and `CACHE` with the other profile parameters once it launches engines sandboxed. In a manual run (not committed), a copied, Developer ID-signed binary dropped into an unsealed bundle was killed at launch and moved to the Trash, so the bundle must be sealed as a whole.
@@ -236,19 +253,49 @@ Packaged macOS builds now ship each Metal engine in its own bundle under `Conten
 
 **Measured** on this Mac with [`test-packaged-macos.sh`](../../scripts/spike/isolation/metal/test-packaged-macos.sh), from a Loqui.app built the way platform CI builds it ([results](../../scripts/spike/isolation/metal/results/packaged-ci-build-macos-27.2.1-arm64/packaged.txt)). The same app re-signed with `sign-mac.sh`'s signing steps, ad hoc instead of Developer ID, gave first launches up to 0.53 s faster and warm launches within 0.02 s ([results](../../scripts/spike/isolation/metal/results/packaged-release-signing-macos-27.2.1-arm64/packaged.txt)). Every launch gave the correct completion or transcript:
 
-| From the packaged bundle | First launch (empty cache) | Next three launches |
-|---|---|---|
-| `llama-server`, unsandboxed, to a healthy server | 0.59 s | 0.25 s (one launch) |
-| `llama-server`, deny-default + `metal-cache.sb`, to a healthy server | 6.91 s | 0.25 s, 0.24 s, 0.25 s |
-| `whisper-server`, unsandboxed, to the first transcript | 6.90 s | 0.20 s, 0.20 s, 0.20 s |
-| patched socket `whisper-server`, deny-default + `metal-cache.sb`, to the first transcript | 7.44 s | 0.19 s, 0.18 s, 0.19 s |
+| From the packaged bundle                                                                  | First launch (empty cache) | Next three launches    |
+| ----------------------------------------------------------------------------------------- | -------------------------- | ---------------------- |
+| `llama-server`, unsandboxed, to a healthy server                                          | 0.59 s                     | 0.25 s (one launch)    |
+| `llama-server`, deny-default + `metal-cache.sb`, to a healthy server                      | 6.91 s                     | 0.25 s, 0.24 s, 0.25 s |
+| `whisper-server`, unsandboxed, to the first transcript                                    | 6.90 s                     | 0.20 s, 0.20 s, 0.20 s |
+| patched socket `whisper-server`, deny-default + `metal-cache.sb`, to the first transcript | 7.44 s                     | 0.19 s, 0.18 s, 0.19 s |
 
 The shipped `whisper-server` listens only on TCP, which deny-default blocks, so the sandboxed whisper rows use the patched socket build, sealed into a copy of the packaged bundle. No sandboxed run logged an attempt on the shared caches.
 
 What this leaves:
+
 - **The first launch after this update.** Each engine starts with an empty cache of its own, where it used to share a warm one. `whisper-server` took about 7 s to its first transcript even unsandboxed; after that, 0.2 s. `llama-server` unsandboxed took 0.59 s.
 - **Notarization.** Not tested: this Mac has no notarization credentials, and its keychain can't be used over SSH. A release still notarizes, staples and runs `spctl` on the whole app before anything is uploaded, so a rejected bundle stops the release.
 - **Entitlements.** `sign-mac.sh` gives every Mach-O file Loqui's entitlements, as it did for the bare engines. The engines need none of them.
+
+### Launching llama-server through the handshake
+
+On macOS the app now starts `llama-server` the way the handshake spike did, with the launcher, check and profile shipped in the app:
+
+- [`macos-engine-launcher.c`](../../resources/macos-engine-launcher.c) and [`macos-sandbox-check.c`](../../resources/macos-sandbox-check.c) are the spike's launcher and verifier. [`build-macos-engine-sandbox.js`](../../scripts/build-macos-engine-sandbox.js) compiles them into `Resources/bin` during `prepare-platform`;
+- [`llama-server.sb`](../../resources/sandbox/llama-server.sb) is the deny-default profile with the Metal cache rules, shipped in `Contents/Resources/sandbox`. Its parameters are `ENGINE` (the bundle's `MacOS` folder), `DATA` (the model), `DRAFT` (the draft model, or the model again), `WORK` and `SOCK` (the per-launch socket folder and socket), `BUNDLE` and `CACHE` (the engine's bundle and its own shader cache);
+- [`engineSandbox.js`](../../src/helpers/engineSandbox.js) plans those parameters from resolved paths and runs main's side of the handshake. `llamaServer.js` spawns the launcher instead of the engine and polls for health only after the engine has run.
+
+Main sends `exec` only when `macos-sandbox-check` reports `sandboxed=yes` and denies `network-outbound`, `network-bind` and `network-inbound` for the PID it spawned.
+
+**When the engine starts unsandboxed.** If the engine can't be sandboxed, it starts the way it did before (unsandboxed, still on its Unix socket), and `getStatus().sandbox` says why:
+
+- before planning: not macOS, no Unix socket, the engine is not in its bundle (a development checkout), or the launcher, check or profile is missing;
+- before `exec`: the launcher didn't report a sandbox, reported another PID, the check failed or found the sandbox too loose, or `exec` failed.
+
+Every one of these happens before the engine has read the model or any input. Once `exec` succeeds, a failure (the engine crashed, or never became healthy) is a failed start, and there is no unsandboxed retry, so nothing the engine reads can turn the sandbox off. The fallback keeps local AI working where the sandbox can't be applied. The status records each case, so a later change can refuse instead.
+
+**Measured** on this Mac with [`test-llama-manager-macos.cjs`](../../scripts/spike/isolation/handshake/test-llama-manager-macos.cjs): Loqui's own `LlamaServerManager`, loaded from a Loqui.app built the way platform CI builds it and run by that app's Electron ([results](../../scripts/spike/isolation/handshake/results/manager-packaged-macos-27.2.1-arm64/manager.txt)). It checked each running engine from outside and asked it one question:
+
+| Launch                                | Start, to a healthy server | Sandbox                                 | Check from outside              | IP sockets | Answer |
+| ------------------------------------- | -------------------------- | --------------------------------------- | ------------------------------- | ---------- | ------ |
+| First (empty cache)                   | 6.54 s                     | active                                  | `sandboxed=yes`, network denied | 0          | Paris  |
+| Next three                            | 0.51 s each                | active                                  | `sandboxed=yes`, network denied | 0          | Paris  |
+| Profile replaced by `(allow default)` | 6.63 s                     | refused: too loose, started unsandboxed | `sandboxed=no`                  | 0          | Paris  |
+
+The warm starts round up to the manager's 500 ms health-poll interval; the engine itself was healthy in 0.25 s in the bundle measurements above. `package-smoke.cjs` also runs the packaged `llama-server --version` through the handshake on every macOS platform build.
+
+Only `llama-server` is launched this way. The shipped `whisper-server`, sherpa-onnx and Qdrant listen on TCP, which the deny-default profile blocks, so they start as before until their patched socket builds ship.
 
 ### Residual risks and open items
 
@@ -261,6 +308,7 @@ What this leaves:
   - Qdrant, which we would then build ourselves.
 
   The sherpa patch passes a Unix socket to websocketpp as its TCP socket type. That only works because the pinned websocketpp never sets TCP options on the socket.
+
 - **Socket permissions.** Each socket file gets the process umask, so its directory being private is what restricts access.
 - **Not covered by these measurements:** under deny-default, services and IOKit classes beyond those the probe named were not enumerated; they are denied by the profile's default, but only the listed ones were observed. Also not covered: TCC and microphone behaviour for helpers. The notarized build was tested only with the stock `llama-server`. The patched engines were local builds.
 
@@ -271,14 +319,16 @@ What this leaves:
   - loopback, the host's own LAN and Tailscale addresses, and wildcard binds.
 
   A second machine could not reach the sandboxed server. Of the Unix sockets tried, only the allowed one worked.
+
 - **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost was a slower start for the Metal engines (about 7 s). A private shader cache, from each engine's own bundle in the packaged app, brought that back to 0.25 s for `llama-server` and to a 0.19 s first transcript for the patched `whisper-server`, after a first launch of about 7 s.
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
 - **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.
+- **`llama-server` runs sandboxed in the app.** The packaged app starts it through the handshake, checked before it runs, and falls back to an unsandboxed start only when the refusal comes before `exec`.
 - **D16 is still not met.** These outstanding items keep it open:
-  - launching the engines through the handshake, with `BUNDLE` and `CACHE` among their profile parameters;
-  - shipping signed builds of the patched engines;
+  - shipping signed builds of the patched engines, then launching whisper-server, sherpa and Qdrant through the handshake;
   - the main-side transport for whisper-server, sherpa and Qdrant, which waits on their patched builds (llama-server on macOS already uses a socket);
+  - deciding whether a refused sandbox should stop the engine instead of starting it unsandboxed;
   - an independent review.
 
 ## Linux (D15) and Windows

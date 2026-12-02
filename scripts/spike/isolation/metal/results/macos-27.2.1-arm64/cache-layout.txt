@@ -1,0 +1,4 @@
+shared cache (USER_DIRS/C/com.apple.metal):
+  16777235_355/: functions.data functions.list 
+  32024/: libraries.data libraries.list 
+bundles with their own com.apple.metal cache: 196

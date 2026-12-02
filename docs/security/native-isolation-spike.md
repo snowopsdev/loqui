@@ -190,27 +190,27 @@ The cause is Metal's shader cache, and the fix is a private cache per engine; se
 
 ### The Metal startup decision
 
-**Decision:** run each Metal engine (`llama-server`, `whisper-server`) from its own signed bundle with its own bundle identifier. Then add [`metal-cache.sb`](../../scripts/spike/isolation/metal/metal-cache.sb) to its deny-default profile, so it keeps compiled shaders in a cache only it uses. On this Mac that took `llama-server` from 6.9 s to 0.25 s per launch, the same as unsandboxed, after a first launch of 6.4 s.
+**Decision:** run each Metal engine (`llama-server`, `whisper-server`) from its own signed bundle with its own bundle identifier. Then add [`metal-cache.sb`](../../scripts/spike/isolation/metal/metal-cache.sb) to its deny-default profile, so it keeps compiled shaders in a cache only it uses. On this Mac that took `llama-server` from 6.8 s to 0.25 s per launch, the same as unsandboxed, after a first launch of 6.3 s.
 
-**Why it is slow.** Metal caches compiled shaders per user. A bundled process gets its own cache under `DARWIN_USER_CACHE_DIR/<bundle id>/`; this Mac has 196 of them, including Loqui's own. A bare executable such as the shipped `llama-server` falls back to the cache that every unbundled program on the account shares: one `functions.data` and one `libraries.data` per GPU, not one per program. deny-default can't open that cache without letting a compromised engine plant shader cache entries that other programs load. So the engine recompiles everything on every launch.
+**Why it is slow.** Metal caches compiled shaders per user. A bundled process gets its own cache under `DARWIN_USER_CACHE_DIR/<bundle id>/`; this Mac has 196 of them. A bare executable such as the shipped `llama-server` falls back to the cache that every unbundled program on the account shares: `functions` and `libraries` files per GPU, not per program ([layout](../../scripts/spike/isolation/metal/results/macos-27.2.1-arm64/cache-layout.txt)). The test bundle's own cache appeared under its bundle identifier ([cache files](../../scripts/spike/isolation/metal/results/macos-27.2.1-arm64/cache-files.txt)). deny-default can't open that cache without letting a compromised engine plant shader cache entries that other programs load. So the engine recompiles everything on every launch.
 
 **Measured** ([`test-macos.sh`](../../scripts/spike/isolation/metal/test-macos.sh), one run, [results](../../scripts/spike/isolation/metal/results/macos-27.2.1-arm64/metal.txt)). Every case gave the same correct completion:
 
 | `llama-server` b9763 | Launch to a healthy socket |
 |---|---|
 | Unsandboxed | 0.24 s |
-| deny-default, as shipped (bare executable) | 6.92 s |
-| deny-default, from its own bundle, no cache rules | 7.41 s |
-| deny-default + `metal-cache.sb` without the directory lookup | 6.86 s |
-| deny-default + `metal-cache.sb`, first launch (empty cache) | 6.39 s |
-| deny-default + `metal-cache.sb`, next three launches | 0.25 s, 0.24 s, 0.25 s |
+| deny-default, as shipped (bare executable) | 6.78 s |
+| deny-default, from its own bundle, no cache rules | 7.24 s |
+| deny-default + `metal-cache.sb` without the directory lookup | 6.88 s |
+| deny-default + `metal-cache.sb`, first launch (empty cache) | 6.32 s |
+| deny-default + `metal-cache.sb`, next three launches | 0.25 s, 0.25 s, 0.24 s |
 
-All four cache files landed under the bundle's own directory (12 MB), and the cached runs logged no attempt on the shared cache ([cache files](../../scripts/spike/isolation/metal/results/macos-27.2.1-arm64/cache-files.txt)).
+All four cache files landed under the bundle's own directory (12 MB), and the cached runs logged no attempt on the shared `com.apple.metal`, `com.apple.metalfe` or `com.apple.gpuarchiver` directories.
 
 `metal-cache.sb` adds three rules:
 - read the engine's bundle, so Metal can learn its bundle identifier from `Info.plist`;
 - read and write `DARWIN_USER_CACHE_DIR/<bundle id>`;
-- look up `com.apple.system.opendirectoryd.membership`, which locating that directory needs. Without it the engine stayed at 6.86 s. In a manual run (not committed), allowing `com.apple.bsd.dirhelper` instead worked as well. The membership lookup is the read-only one of the two, so the profile uses it.
+- look up `com.apple.system.opendirectoryd.membership`, which locating that directory needs. Without it the engine stayed at 6.88 s. In a manual run (not committed), allowing `com.apple.bsd.dirhelper` instead worked as well. The membership lookup is the read-only one of the two, so the profile uses it.
 
 Also tried in a manual run (not committed): letting the engine hand Metal's compiler the cache directory read-write. The first launch took 6.40 s, so the profile leaves it out.
 
@@ -220,9 +220,9 @@ Also tried in a manual run (not committed): letting the engine hand Metal's comp
 - **Precompiled Metal libraries.** Not measured: this Mac has the Command Line Tools but no Metal compiler. A precompiled library removes compiling from source, but Metal still compiles each kernel for the GPU when it loads, and caches that in the same per-user cache. So it probably would not remove the cost alone.
 
 **What it costs and leaves open:**
-- **First launch.** The cache starts empty, so the first launch after install pays about 6.4 s once. The cache is filed under GPU and driver identifiers, so a macOS or driver update probably empties it again (not tested).
+- **First launch.** The cache starts empty, so the first launch after install pays about 6.3 s once. The cache is filed under GPU and driver identifiers, so a macOS or driver update probably empties it again (not tested).
 - **Persistence.** A compromised engine can write its own cache, so it could carry shader entries into its own later launches, inside the same sandbox. It cannot reach another program's cache. Main can delete the directory whenever the engine's version changes.
-- **Packaging.** The build must put each Metal engine and its libraries in `Contents/MacOS` of a small bundle with its own identifier, sealed and notarized as a whole. Main passes `BUNDLE` and `CACHE` with the other profile parameters. The test here sealed its bundle ad hoc. A copied, Developer ID-signed binary dropped into an unsealed bundle was killed at launch and moved to the Trash.
+- **Packaging.** The build must put each Metal engine and its libraries in `Contents/MacOS` of a small bundle with its own identifier, sealed and notarized as a whole. Main passes `BUNDLE` and `CACHE` with the other profile parameters. The test here sealed its bundle ad hoc. In a manual run (not committed), a copied, Developer ID-signed binary dropped into an unsealed bundle was killed at launch and moved to the Trash.
 - **Engines tested.** Only `llama-server`. `whisper-server` uses the same ggml Metal backend, so the same change should apply, but it was not measured.
 
 ### Residual risks and open items
@@ -246,7 +246,7 @@ Also tried in a manual run (not committed): letting the engine hand Metal's comp
   - loopback, the host's own LAN and Tailscale addresses, and wildcard binds.
 
   A second machine could not reach the sandboxed server. Of the Unix sockets tried, only the allowed one worked.
-- **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost was a slower start for the Metal engines (about 7 s). A private shader cache per engine brings that back to 0.25 s after the first launch.
+- **Deny-default also closes IPC, files and process creation.** Files outside the allowed paths, `fork`, `posix_spawn` and every Mach service the probe tried were denied. The deny-IP profile allowed all of these except the seven Mach services on its denylist. The engines work unchanged inside it. The cost was a slower start for the Metal engines (about 7 s). For `llama-server`, a private shader cache brought that back to 0.25 s after the first launch; `whisper-server` was not measured.
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
 - **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.

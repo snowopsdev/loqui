@@ -23,9 +23,10 @@ BIN="$(cd "${LOQUI_BIN:-/Applications/Loqui.app/Contents/Resources/bin}" && pwd 
 BUNDLE_ID=io.github.snowopsdev.loqui.d16-spike.llama
 CACHE_ROOT="$(cd "$(getconf DARWIN_USER_CACHE_DIR)" && pwd -P)"
 CACHE="$CACHE_ROOT/$BUNDLE_ID"
+# Checked before the cleanup trap exists, so a cache this run didn't make is never removed.
+[ -e "$CACHE" ] && { echo "test cache already exists: $CACHE" >&2; exit 2; }
 RUN="$(mktemp -d /tmp/d16metal.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "${RUN:?}" "${CACHE:?}"' EXIT
-[ -e "$CACHE" ] && { echo "test cache already exists: $CACHE" >&2; exit 2; }
 
 # The bundle: llama-server and its dylibs in Contents/MacOS, plus an Info.plist.
 APP="$RUN/LlamaSpike.app"; mkdir -p "$APP/Contents/MacOS"
@@ -48,6 +49,13 @@ DD="$ISO/deny-default.sb"
 DDM="$RUN/deny-default-metal-cache.sb"; cat "$DD" "$HERE/metal-cache.sb" > "$DDM"
 CACHE_ONLY="$RUN/cache-without-lookup.sb"; { cat "$DD"; grep -v opendirectoryd "$HERE/metal-cache.sb"; } > "$CACHE_ONLY"
 { sw_vers; uname -m; date -u; "$BIN/llama-server-darwin-arm64" --version 2>&1 | head -1; } > "$OUT/host.txt"
+# How Metal lays out its per-user caches: file names in the shared cache that
+# unbundled programs use, and how many bundles keep their own (a count only).
+{
+  echo "shared cache ($CACHE_ROOT/com.apple.metal):"
+  for d in "$CACHE_ROOT"/com.apple.metal/*/; do echo "  $(basename "$d")/: $(ls "$d" | sed -E 's/[0-9]+\././' | sort -u | tr '\n' ' ')"; done
+  echo "bundles with their own com.apple.metal cache: $(ls -d "$CACHE_ROOT"/*/com.apple.metal 2>/dev/null | wc -l | tr -d ' ')"
+} > "$OUT/cache-layout.txt"
 
 now() { perl -MTime::HiRes=time -e 'printf "%.2f", time'; }
 L="$OUT/metal.txt"; : > "$L"
@@ -66,7 +74,8 @@ run() {
   fi
   p=$!; up=FAILED
   for _ in $(seq 1 300); do
-    curl -s --unix-socket "$s" http://x/health 2>/dev/null | grep -q ok && { up=$(echo "$(now) - $t0" | bc); break; }
+    [ "$(curl -s -m 2 -o "$w/health.json" -w '%{http_code}' --unix-socket "$s" http://x/health 2>/dev/null)" = 200 ] \
+      && grep -q '"status":"ok"' "$w/health.json" && { up=$(echo "$(now) - $t0" | bc); break; }
     kill -0 "$p" 2>/dev/null || break; sleep 0.1
   done
   r=$(curl -s --unix-socket "$s" http://x/completion -H content-type:application/json \
@@ -76,8 +85,12 @@ run() {
   echo "$label startup_to_health_s=$up completion=${r:-FAILED}" >> "$L"
   if [ "$profile" != - ]; then
     sleep 1
-    log show --start "$since" --style compact --predicate "sender == \"Sandbox\" AND eventMessage CONTAINS \"($p)\"" 2>/dev/null \
-      | grep -o 'deny(1) .*' | sort | uniq -c | sort -rn > "$OUT/denials-$label.txt"
+    if log show --start "$since" --style compact \
+      --predicate "sender == \"Sandbox\" AND eventMessage CONTAINS \"($p)\"" > "$w/log.txt" 2>/dev/null; then
+      grep -o 'deny(1) .*' "$w/log.txt" | sort | uniq -c | sort -rn > "$OUT/denials-$label.txt"
+    else
+      echo "log-collection-failed" > "$OUT/denials-$label.txt"
+    fi
   fi
 }
 PLAIN="$BIN/llama-server-darwin-arm64"
@@ -87,16 +100,22 @@ run unsandboxed-plain "$PLAIN" -
 run deny-default-plain "$PLAIN" "$DD"
 run deny-default-bundle "$INB" "$DD"
 run cache-without-lookup-bundle "$INB" "$CACHE_ONLY"
-rm -rf "$CACHE"  # cold: nothing an earlier case may have cached
+# Cold: nothing an earlier case may have cached.
+rm -rf "$CACHE" && [ ! -e "$CACHE" ] || { echo "could not empty the test cache" >&2; exit 1; }
 run metal-cache-bundle-cold "$INB" "$DDM"
 find "$CACHE" -type f | sed "s#^$CACHE_ROOT#CACHE_ROOT#" | sort > "$OUT/cache-files.txt"
 du -sk "$CACHE" | awk '{print "cache_kib=" $1}' >> "$L"
 for i in 1 2 3; do run "metal-cache-bundle-warm$i" "$INB" "$DDM"; done
 # Whether the cached runs still reached for the shared per-user cache, which
 # sits directly under DARWIN_USER_CACHE_DIR rather than under the bundle id.
-grep -hF "$CACHE_ROOT/com.apple.metal" "$OUT"/denials-metal-cache-bundle-*.txt \
+# (com.apple.metal also matches com.apple.metalfe.)
+grep -hF -e "$CACHE_ROOT/com.apple.metal" -e "$CACHE_ROOT/com.apple.gpuarchiver" "$OUT"/denials-metal-cache-bundle-*.txt \
   > "$OUT/shared-cache-denials-with-private-cache.txt"
-echo "shared_cache_denials_with_private_cache=$(wc -l < "$OUT/shared-cache-denials-with-private-cache.txt" | tr -d ' ')" >> "$L"
+if grep -q log-collection-failed "$OUT"/denials-metal-cache-bundle-*.txt; then
+  echo "shared_cache_denials_with_private_cache=UNKNOWN (log collection failed)" >> "$L"
+else
+  echo "shared_cache_denials_with_private_cache=$(wc -l < "$OUT/shared-cache-denials-with-private-cache.txt" | tr -d ' ')" >> "$L"
+fi
 
 U="$(id -un)" H="$(hostname -s)" perl -pi -e 's/\Q$ENV{HOME}\E/HOME/g; s/\b\Q$ENV{U}\E\b/USER/g; s/\b\Q$ENV{H}\E\b/HOST/gi' "$OUT"/*
 perl -pi -e 's#/private/var/folders/[^/]+/[^/]+/#USER_DIRS/#g; s#/var/folders/[^/]+/[^/]+/#USER_DIRS/#g' "$OUT"/*

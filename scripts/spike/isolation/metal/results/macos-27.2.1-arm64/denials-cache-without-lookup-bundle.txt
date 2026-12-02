@@ -14,4 +14,4 @@
    1 deny(1) mach-lookup com.apple.CoreServices.coreservicesd
    1 deny(1) file-read-data /dev/dtracehelper
    1 deny(1) file-read-data /Library/Preferences/.GlobalPreferences.plist
-   1 deny(1) file-issue-extension target:/private/tmp/d16metal.jGP3SK/LlamaSpike.app/Contents/Resources extension-class:com.apple.app-sandbox.read
+   1 deny(1) file-issue-extension target:/private/tmp/d16metal.W6jSuz/LlamaSpike.app/Contents/Resources extension-class:com.apple.app-sandbox.read

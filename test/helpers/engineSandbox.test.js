@@ -6,6 +6,7 @@ require("./harness/inertElectron").install(test, [
   "downloadUtils",
 ]);
 const assert = require("node:assert/strict");
+const { Duplex } = require("node:stream");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -57,6 +58,7 @@ exec 3>&-
 exec "$@"
 `;
 const CHECK = `#!/bin/sh
+if [ "$FAKE_CHECK" = slow ]; then sleep 1; fi
 echo "sandboxed=yes"
 if [ "$FAKE_CHECK" = loose ]; then echo "network-outbound(no filter)=allowed"; else echo "network-outbound(no filter)=denied"; fi
 echo "network-bind(no filter)=denied"
@@ -198,4 +200,38 @@ test("an engine that fails inside its sandbox is not retried without it", async 
   await assert.rejects(env.manager.start(env.model), /died during startup/);
   assert.equal(env.launches().length, 1);
   assert.equal(env.engineRuns().length, 1);
+});
+
+test("stopping during the handshake does not start the engine without its sandbox", async (t) => {
+  const env = macResources(t);
+  process.env.FAKE_CHECK = "slow";
+  const starting = env.manager.start(env.model);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await env.manager.stop();
+  await assert.rejects(starting, { code: "ENGINE_SANDBOX_REFUSED" });
+  assert.equal(env.manager.getStatus().running, false);
+  assert.deepEqual(env.engineRuns(), []);
+});
+
+test("once exec is sent, the ready timeout can no longer refuse the launch", async () => {
+  let control;
+  const sent = new Promise((resolve) => {
+    control = new Duplex({
+      read() {},
+      write(chunk, encoding, done) {
+        resolve(chunk.toString());
+        done();
+      },
+    });
+  });
+  const handshake = engineSandbox.completeHandshake(
+    { pid: 42, stdio: [null, null, null, control] },
+    { check: "check", checkPolicy: async () => [], readyTimeoutMs: 50 }
+  );
+  control.push("sandboxed 42\n");
+  assert.equal(await sent, "exec\n");
+  // The engine takes longer than the ready timeout to close fd 3 on exec.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  control.destroy();
+  await handshake;
 });

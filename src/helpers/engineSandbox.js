@@ -166,6 +166,8 @@ function completeHandshake(
       if (problems.length > 0) return refuse(`the sandbox is too loose: ${problems.join(" ")}`);
       if (signal?.aborted) return refuse("the launch was canceled");
       if (done) return;
+      // From here the engine may run: no refusal, so no unsandboxed retry.
+      clearTimeout(timer);
       stage = "sent";
       control.write("exec\n");
     };

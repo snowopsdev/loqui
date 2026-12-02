@@ -110,6 +110,7 @@ class LlamaServerManager {
     // macOS: { active: true }, or { active: false, reason } when the server runs
     // without its sandbox. Null when it isn't running.
     this.sandbox = null;
+    this.stopRequests = 0;
   }
 
   getServerBinaryPaths() {
@@ -327,11 +328,13 @@ class LlamaServerManager {
       this.sandbox = { active: false, reason: plan.reason };
       return;
     }
+    const stops = this.stopRequests;
     try {
       await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal, plan);
       this.sandbox = { active: true };
     } catch (error) {
-      if (error.code !== "ENGINE_SANDBOX_REFUSED") throw error;
+      // A stop() during the handshake kills the launcher; that is not a refusal.
+      if (error.code !== "ENGINE_SANDBOX_REFUSED" || this.stopRequests !== stops) throw error;
       debugLogger.warn("llama-server sandbox refused, starting it without one", {
         reason: error.message,
       });
@@ -965,6 +968,7 @@ class LlamaServerManager {
   }
 
   async stop() {
+    this.stopRequests++;
     this.clearIdleTimer();
     this.stopHealthCheck();
 

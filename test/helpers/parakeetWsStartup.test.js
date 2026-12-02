@@ -37,8 +37,9 @@ function loadServer({ loopbackBuild = true } = {}) {
   const Server = loadHelper(
     "parakeetWsServer",
     {
-      child_process: {
-        spawn: (binary, args) => {
+      // Unsandboxed, as on any platform but macOS: spawnEngine spawns directly.
+      "./engineSandbox": {
+        spawnEngine: (_plan, binary, args) => {
           const child = new EventEmitter();
           child.pid = 4242;
           child.stdout = new EventEmitter();
@@ -82,8 +83,8 @@ async function startupArgs(modelName, runtime = "offline", language = null, regi
     "../models/modelRegistryData.json": registry,
   });
   const Server = loadHelper("parakeetWsServer", {
-    child_process: {
-      spawn: (binary, args) => {
+    "./engineSandbox": {
+      spawnEngine: (_plan, binary, args) => {
         calls.push({ binary, args: Array.from(args) });
         const child = new EventEmitter();
         child.stdout = new EventEmitter();

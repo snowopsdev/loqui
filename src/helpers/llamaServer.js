@@ -17,7 +17,12 @@ const sidecarPidFile = require("./sidecarPidFile");
 const { BIN_SUBDIR: LLAMA_VULKAN_BIN_SUBDIR } = require("./llamaVulkanManager");
 const { BASELINE_CONTEXT_SIZE } = require("./llamaContextPolicy");
 const { macEngineBundleExecutable } = require("./macEngineBundles");
-const { completeHandshake, launcherArgs, planEngineSandbox } = require("./engineSandbox");
+const {
+  completeHandshake,
+  launcherArgs,
+  planEngineSandbox,
+  startInSandbox,
+} = require("./engineSandbox");
 
 // Range kept clear of cliBridge (8200-8219) to avoid port-bind collisions.
 const PORT_RANGE_START = 8221;
@@ -317,32 +322,24 @@ class LlamaServerManager {
     const plan = planEngineSandbox({
       engine: "llama-server",
       binaryPath: binary,
-      modelPath,
-      draftModelPath: options.draftModelPath,
+      files: { DATA: modelPath, DRAFT: options.draftModelPath || modelPath },
+      bundled: true,
       workDir: this.socketDir,
       socketPath: this.socketPath,
     });
-    if (plan.reason) {
-      debugLogger.warn("llama-server starting without its sandbox", { reason: plan.reason });
-      await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal);
-      this.sandbox = { active: false, reason: plan.reason };
-      return;
-    }
     const stops = this.stopRequests;
-    try {
-      await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal, plan);
-      this.sandbox = { active: true };
-    } catch (error) {
+    const start = (sandbox) =>
+      this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal, sandbox);
+    this.sandbox = await startInSandbox("llama-server", plan, {
+      launch: start,
+      relaunch: async () => {
+        // The refused launch's directory went with it.
+        await this._openListener();
+        await start(null);
+      },
       // A stop() during the handshake kills the launcher; that is not a refusal.
-      if (error.code !== "ENGINE_SANDBOX_REFUSED" || this.stopRequests !== stops) throw error;
-      debugLogger.warn("llama-server sandbox refused, starting it without one", {
-        reason: error.message,
-      });
-      // The refused launch's directory went with it.
-      await this._openListener();
-      await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal);
-      this.sandbox = { active: false, reason: error.message };
-    }
+      stopped: () => this.stopRequests !== stops,
+    });
   }
 
   // A fresh per-launch socket directory on macOS, or a loopback port.

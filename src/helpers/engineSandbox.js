@@ -1,7 +1,9 @@
-const { execFile, execFileSync } = require("child_process");
+const { execFile, execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { resolveBundledBinary } = require("./binaryResolver");
+const debugLogger = require("./debugLogger");
+const { killProcess } = require("../utils/process");
 const { macEngineBundleId } = require("./macEngineBundles");
 const product = require("../config/product.json");
 
@@ -46,19 +48,31 @@ function darwinUserCacheDir() {
 
 /**
  * The launcher, check, profile and profile parameters for running `binaryPath`
- * sandboxed, or `{ reason }` when it can't be. The engine must run from its own
- * bundle, so it can keep a Metal shader cache only it can write.
+ * sandboxed, or `{ reason }` when it can't be.
+ *
+ * `files` maps the profile's other path parameters (models, storage) to the
+ * paths they name. A Metal engine (`bundled`) must run from its own bundle, so
+ * it can keep a Metal shader cache only it can write; its ENGINE is the
+ * bundle's MacOS folder. Any other engine gets the folder its binary is in as
+ * ENGINE, and BINARY, the one file it may run.
  */
-function planEngineSandbox({ engine, binaryPath, modelPath, draftModelPath, workDir, socketPath }) {
+function planEngineSandbox({
+  engine,
+  binaryPath,
+  files = {},
+  bundled = false,
+  workDir,
+  socketPath,
+}) {
   if (process.platform !== "darwin") return { reason: "engines are sandboxed on macOS only" };
   if (!workDir || !socketPath) return { reason: "the engine has no Unix socket to listen on" };
-  const macosDir = path.dirname(binaryPath);
-  const contents = path.dirname(macosDir);
-  const bundle = path.dirname(contents);
+  const engineDir = path.dirname(binaryPath);
+  const bundle = bundled ? path.dirname(path.dirname(engineDir)) : null;
   if (
-    path.basename(macosDir) !== "MacOS" ||
-    path.basename(contents) !== "Contents" ||
-    !bundle.endsWith(".app")
+    bundled &&
+    (path.basename(engineDir) !== "MacOS" ||
+      path.basename(path.dirname(engineDir)) !== "Contents" ||
+      !bundle.endsWith(".app"))
   ) {
     return { reason: "the engine is not running from its own bundle" };
   }
@@ -69,25 +83,20 @@ function planEngineSandbox({ engine, binaryPath, modelPath, draftModelPath, work
   try {
     // Seatbelt matches resolved paths.
     const real = (file) => fs.realpathSync(file);
-    const model = real(modelPath);
     const work = real(workDir);
-    return {
-      launcher,
-      check,
-      profile,
-      params: {
-        ENGINE: real(macosDir),
-        DATA: model,
-        DRAFT: draftModelPath ? real(draftModelPath) : model,
-        WORK: work,
-        SOCK: path.join(work, path.basename(socketPath)),
-        BUNDLE: real(bundle),
-        CACHE: path.join(
-          module.exports.darwinUserCacheDir(),
-          macEngineBundleId(product.appId, engine)
-        ),
-      },
-    };
+    const params = { ENGINE: real(engineDir) };
+    if (!bundled) params.BINARY = real(binaryPath);
+    for (const [name, file] of Object.entries(files)) params[name] = real(file);
+    params.WORK = work;
+    params.SOCK = path.join(work, path.basename(socketPath));
+    if (bundled) {
+      params.BUNDLE = real(bundle);
+      params.CACHE = path.join(
+        module.exports.darwinUserCacheDir(),
+        macEngineBundleId(product.appId, engine)
+      );
+    }
+    return { launcher, check, profile, params };
   } catch (error) {
     return { reason: `the sandbox paths could not be resolved: ${error.message}` };
   }
@@ -197,6 +206,73 @@ function completeHandshake(
   });
 }
 
+/**
+ * Spawns the engine: through the launcher when `plan` is a sandbox plan (fd 3
+ * then carries the handshake and the engine runs in WORK), directly when it is
+ * null.
+ */
+function spawnEngine(plan, binaryPath, args, options = {}) {
+  const stdio = options.stdio || ["ignore", "pipe", "pipe"];
+  const child = plan
+    ? spawn(plan.launcher, launcherArgs(plan, binaryPath, args), {
+        ...options,
+        cwd: plan.params.WORK,
+        stdio: [...stdio.slice(0, 3), "pipe"],
+      })
+    : spawn(binaryPath, args, options);
+  closedChildren.set(child, new Promise((resolve) => child.once("close", resolve)));
+  return child;
+}
+const closedChildren = new WeakMap();
+
+/**
+ * completeHandshake for a child from spawnEngine. On a refusal the launcher is
+ * killed, and this waits for it to exit before rethrowing, so the caller can
+ * start the engine again without the sandbox. `output()` returns what the
+ * child wrote so far; its end goes into the refusal's message.
+ */
+async function runHandshake(child, plan, { signal, output } = {}) {
+  try {
+    await completeHandshake(child, { check: plan.check, signal });
+  } catch (error) {
+    killProcess(child, "SIGKILL");
+    await closedChildren.get(child);
+    const text = output?.().trim().slice(-300);
+    if (text) error.message += ` (${text})`;
+    throw error;
+  }
+}
+
+/**
+ * Starts an engine inside its sandbox when it can have one, and returns the
+ * sandbox status: `{ active: true }` or `{ active: false, reason }`.
+ *
+ * `launch(plan)` spawns the engine and waits until it is ready; it gets null
+ * for an unsandboxed start. A sandbox refused before the engine ran (launcher
+ * missing, sandbox not applied or too loose) falls back to `relaunch()`, an
+ * unsandboxed start on a fresh socket. Anything after exec is a startup failure
+ * like any other, so no input can talk the engine out of its sandbox, and so is
+ * a refusal caused by a stop (`stopped()` true).
+ */
+async function startInSandbox(name, plan, { launch, relaunch, stopped }) {
+  if (plan.reason) {
+    debugLogger.warn(`${name} starting without its sandbox`, { reason: plan.reason });
+    await launch(null);
+    return { active: false, reason: plan.reason };
+  }
+  try {
+    await launch(plan);
+    return { active: true };
+  } catch (error) {
+    if (error.code !== "ENGINE_SANDBOX_REFUSED" || stopped()) throw error;
+    debugLogger.warn(`${name} sandbox refused, starting it without one`, {
+      reason: error.message,
+    });
+    await relaunch();
+    return { active: false, reason: error.message };
+  }
+}
+
 module.exports = {
   EngineSandboxRefused,
   REQUIRED_DENIED,
@@ -205,4 +281,7 @@ module.exports = {
   launcherArgs,
   planEngineSandbox,
   policyProblems,
+  runHandshake,
+  spawnEngine,
+  startInSandbox,
 };

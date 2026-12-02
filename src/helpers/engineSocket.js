@@ -13,9 +13,11 @@ const MAX_SOCKET_PATH_BYTES = 103;
  * by other users, by a browser page, or by anything that can only speak TCP,
  * and it is what the D16 sandbox lets an engine listen on.
  *
- * Only macOS for now: the bundled Metal llama-server is the pinned build, which
- * listens on a socket when --host ends in ".sock". Linux can load an older
- * Vulkan pack, and the other engines need patched builds that don't ship yet.
+ * Only macOS for now, where Loqui ships engine builds that can: llama-server
+ * (the pinned build, which listens on a socket when --host ends in ".sock"),
+ * and our patched whisper-server, sherpa-onnx servers and Qdrant. Each manager
+ * also checks that the binary it found is such a build. Linux can load older
+ * GPU packs, and its engine isolation (D15) is separate work.
  */
 function engineSocketsSupported(platform = process.platform) {
   return platform === "darwin";

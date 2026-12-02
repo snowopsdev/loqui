@@ -52,12 +52,32 @@ if (!mac) {
   if (!fs.existsSync(textMonitor) || fs.statSync(textMonitor).size === 0)
     throw Error("Missing packaged Linux text monitor");
 }
-for (const name of fs.readdirSync(path.join(resources, "bin"))) {
+const bin = path.join(resources, "bin");
+// On macOS the Metal engines run from their own bundles, sealed with them.
+const engineDirs = [bin];
+if (mac) {
+  const { MAC_ENGINE_BUNDLES, macEngineBundleId } = require("../src/helpers/macEngineBundles");
+  const appId = require("../src/config/product.json").appId;
+  for (const [engine, bundleName] of Object.entries(MAC_ENGINE_BUNDLES)) {
+    const bundle = path.join(bin, bundleName);
+    const plist = path.join(bundle, "Contents", "Info.plist");
+    if (!fs.existsSync(plist)) throw Error(`Missing packaged engine bundle: ${bundleName}`);
+    const bundleId = execFileSync("plutil", ["-extract", "CFBundleIdentifier", "raw", plist], {
+      encoding: "utf8",
+    }).trim();
+    if (bundleId !== macEngineBundleId(appId, engine))
+      throw Error(`${bundleName} has bundle identifier ${bundleId}`);
+    execFileSync("codesign", ["--verify", "--strict", bundle], { stdio: "inherit" });
+    engineDirs.push(path.join(bundle, "Contents", "MacOS"));
+  }
+}
+const engines = engineDirs.flatMap((dir) => fs.readdirSync(dir).map((name) => ({ dir, name })));
+for (const { dir, name } of engines) {
   if (
     name === "linux-text-monitor" ||
     /(whisper-server|llama-server|qdrant|meeting-aec-helper)-/.test(name)
   ) {
-    const description = execFileSync("file", [path.join(resources, "bin", name)], {
+    const description = execFileSync("file", [path.join(dir, name)], {
       encoding: "utf8",
     });
     if (!(mac ? /arm64/ : /x86-64/).test(description))
@@ -66,7 +86,7 @@ for (const name of fs.readdirSync(path.join(resources, "bin"))) {
 }
 
 for (const prefix of ["llama-server-", "qdrant-"]) {
-  const name = fs.readdirSync(path.join(resources, "bin")).find((n) => n.startsWith(prefix));
-  if (!name) throw Error(`Missing packaged runtime: ${prefix}`);
-  probeRuntimeVersion(path.resolve(resources, "bin", name));
+  const found = engines.find(({ name }) => name.startsWith(prefix));
+  if (!found) throw Error(`Missing packaged runtime: ${prefix}`);
+  probeRuntimeVersion(path.resolve(found.dir, found.name));
 }

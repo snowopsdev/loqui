@@ -16,6 +16,8 @@
 // 4. Fails the build if any native image under resources/ can load a library
 //    from outside the app (RPATH/RUNPATH/LC_RPATH or a dylib path), or if a
 //    Linux sherpa-onnx executable needs a newer glibc than whisper and llama.
+// 5. On macOS, moves each Metal engine into its own app bundle so it gets a
+//    shader cache of its own (src/helpers/macEngineBundles.js).
 
 const fs = require("fs");
 const path = require("path");
@@ -25,6 +27,8 @@ const { buildLinuxWrapperScript } = require("./lib/linux-launcher");
 const { isLoopbackSherpaBinary } = require("../src/helpers/sherpaLoopback");
 const { readNativeImage } = require("./lib/native-image");
 const { enforceGlibcFloor, findBundleSearchPathEscapes } = require("./lib/bundle-native-checks");
+const { buildMacEngineBundle, sealMacEngineBundle } = require("./lib/mac-engine-bundles");
+const { MAC_ENGINE_BUNDLES } = require("../src/helpers/macEngineBundles");
 
 // ---------------------------------------------------------------------------
 // macOS resource binary signing
@@ -91,9 +95,9 @@ function collectFrameworks(rootDir) {
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       const fullPath = path.join(currentDir, entry.name);
-      if (entry.name.endsWith(".framework")) {
+      if (entry.name.endsWith(".framework") || entry.name.endsWith(".app")) {
         out.push(fullPath);
-        // Don't descend into a framework — the bundle is signed as a unit.
+        // Don't descend into a bundle — it is signed as a unit.
         continue;
       }
       queue.push(fullPath);
@@ -137,7 +141,7 @@ function registerMacResourceBinariesForSigning(context) {
   macConfig.binaries = [...new Set([...existingBinaries, ...toRegister])];
 
   console.log(
-    `  afterPack: registered ${frameworks.length} framework(s) and ${machOFiles.length} loose Mach-O file(s) under Contents/Resources for signing`
+    `  afterPack: registered ${frameworks.length} bundle(s) and ${machOFiles.length} loose Mach-O file(s) under Contents/Resources for signing`
   );
 }
 
@@ -343,6 +347,29 @@ function verifyUnpackedBinaries(context) {
 }
 
 // ---------------------------------------------------------------------------
+// macOS Metal engine bundles
+// ---------------------------------------------------------------------------
+
+function bundleMacMetalEngines(context) {
+  if (context.electronPlatformName !== "darwin") return;
+  const binDir = path.join(resolveResourcesDir(context), "bin");
+  const platformArch = `darwin-${Arch[context.arch]}`;
+  for (const engine of Object.keys(MAC_ENGINE_BUNDLES)) {
+    const built = buildMacEngineBundle(binDir, {
+      engine,
+      executable: `${engine}-${platformArch}`,
+      appId: context.packager.appInfo.id,
+    });
+    sealMacEngineBundle(built);
+    console.log(
+      `  afterPack: bundled ${engine} as ${built.bundleId} with ${built.libraries.length} librar${
+        built.libraries.length === 1 ? "y" : "ies"
+      }`
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main hook
 // ---------------------------------------------------------------------------
 
@@ -351,9 +378,11 @@ exports.default = async function (context) {
   wrapLinuxBinary(context);
   verifyMeetingAecHelper(context);
   verifyUnpackedBinaries(context);
+  bundleMacMetalEngines(context);
   verifyNativeImages(context);
   registerMacResourceBinariesForSigning(context);
 };
 
+exports.bundleMacMetalEngines = bundleMacMetalEngines;
 exports.verifyBundledSearchPaths = verifyBundledSearchPaths;
 exports.verifyLoopbackSherpaServers = verifyLoopbackSherpaServers;

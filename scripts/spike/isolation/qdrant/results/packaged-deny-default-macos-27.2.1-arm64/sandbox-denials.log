@@ -1,0 +1,5 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-02 09:34:28.997 E  kernel[0:eeebeb] (Sandbox) Sandbox: qdrant-darwin-arm64(35965) deny(1) file-read-data /dev/dtracehelper
+2026-12-02 09:34:29.027 E  kernel[0:eeec13] (Sandbox) Sandbox: qdrant-darwin-arm64(35965) deny(1) network-bind local:*:19304
+2026-12-02 09:34:37.530 E  kernel[0:eeed60] (Sandbox) Sandbox: qdrant-darwin-arm64(36087) deny(1) file-read-data /dev/dtracehelper
+2026-12-02 09:34:37.802 E  kernel[0:eeedb2] (Sandbox) Sandbox: qdrant-darwin-arm64(36112) deny(1) file-read-data /dev/dtracehelper

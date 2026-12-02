@@ -1,0 +1,56 @@
+# scripts/build-qdrant.js on macOS 27.2.1 (M5 Pro, AC power, --jobs 18), then
+# test/native/qdrantSocket.test.js, then the packaged app (electron-builder
+# --dir, package-smoke passed). qdrant.txt beside this file is the spike
+# harness (test-macos.sh, PROFILE=deny-default) on the packaged binary; the
+# upstream v1.19.1 release ran the same harness, and its TCP control is below
+# (its socket cases cannot run: it has no socket option).
+== build
+BUILD=0 seconds=559
+   Compiling thiserror v1.0.69
+   Compiling thiserror-impl v1.0.69
+    Finished `release` profile [optimized] target(s) in 9m 17s
+  Built in 557 s
+  darwin-arm64: Installed qdrant-darwin-arm64, built from 6ab21cac18ebb6f4ae29102c7f8f5cc11affd5de
+== rebuild (stamp reuse)
+  Reusing the cached build
+  darwin-arm64: Installed qdrant-darwin-arm64, built from 6ab21cac18ebb6f4ae29102c7f8f5cc11affd5de
+seconds=1
+== ours otool
+	/System/Library/Frameworks/Security.framework/Versions/A/Security (compatibility version 1.0.0, current version 62460.40.78)
+	/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit (compatibility version 1.0.0, current version 275.0.0)
+	/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.1.8)
+	/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)
+	/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.40.3)
+== upstream otool
+	/System/Library/Frameworks/Security.framework/Versions/A/Security (compatibility version 1.0.0, current version 61901.120.67)
+	/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit (compatibility version 1.0.0, current version 275.0.0)
+	/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5026.5.4)
+	/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)
+	/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)
+== minos
+    minos 11.0 
+    minos 11.0 
+== sizes
+73316240 qdrant-upstream-v1.19.1
+73037904 resources/bin/qdrant-darwin-arm64
+== build paths in binary
+0
+== marker
+1
+== native test
+✔ the built Qdrant can serve its REST API on a Unix socket alone (942.75225ms)
+ℹ pid 18095 TCP listeners: []
+ℹ query: [[2,0.9878784],[1,0.10976427]]
+✔ the built Qdrant refuses a socket path that already exists and leaves it in place (40.904041ms)
+ℹ exit: 1
+ℹ pass 2
+ℹ fail 0
+== upstream release, same harness, control over TCP
+[control-tcp] query (near id 42): [(42, 0.9816, 'note 42'), (40, 0.1264, 'note 40'), (25, 0.114, 'note 25')]
+[control-tcp] query top-1 is 42: True
+[control-tcp] query filtered to odd ids: [(25, 0.114), (15, 0.1078), (101, 0.1003)]
+[control-tcp] query latency s (accepted runs: 5/5): 0.000791 0.000758 0.000742 0.000731 0.000713
+[control-tcp] query latency median s: 0.000742
+[control-tcp] all data requests accepted (curl exit 0 and 2xx): yes
+== afterPack with the upstream release in resources/bin (an earlier run, before the build worked)
+  ⨯ afterPack: dist/mac-arm64/Loqui.app/Contents/Resources/bin/qdrant-darwin-arm64 is missing or not the Unix socket build; run scripts/build-qdrant.js

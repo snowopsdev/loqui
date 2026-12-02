@@ -1,0 +1,22 @@
+<jemalloc>: option background_thread currently supports pthread only
+           _                 _    
+  __ _  __| |_ __ __ _ _ __ | |_  
+ / _` |/ _` | '__/ _` | '_ \| __| 
+| (_| | (_| | | | (_| | | | | |_  
+ \__, |\__,_|_|  \__,_|_| |_|\__| 
+    |_|                           
+
+Version: 1.19.1
+Access web UI at http://localhost:19301/dashboard
+Agentic Skills: https://skills.qdrant.tech/
+
+2026-12-02T14:34:37.805311Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-02T14:34:37.805324Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-02T14:34:37.805404Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/existing-file/storage/raft_state.json
+2026-12-02T14:34:37.827564Z  INFO qdrant: Distributed mode disabled
+2026-12-02T14:34:37.827591Z  INFO qdrant: Telemetry reporting disabled
+2026-12-02T14:34:37.827681Z  INFO qdrant: gRPC endpoint disabled
+2026-12-02T14:34:37.827873Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-02T14:34:37.827892Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-02T14:34:37.827925Z ERROR qdrant: Error while starting REST server: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it
+Error: service.unix_socket_path RUNDIR/existing-file.sock already exists; refusing to replace it

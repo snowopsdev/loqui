@@ -1,0 +1,26 @@
+COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+qdrant-da 35701 USER    6u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER    7u  unix 0x632bab7fb9e85ba4      0t0      ->0xb4c3e409540f7ede
+qdrant-da 35701 USER    8u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   12u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   16u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   20u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   21u  unix 0x357f9dd15a812fe9      0t0      RUNDIR/sandboxed-uds.sock
+qdrant-da 35701 USER   25u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   31u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   35u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   39u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   43u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   47u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   51u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   55u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   59u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   63u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   67u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   71u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   75u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   79u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   83u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   87u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   91u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4
+qdrant-da 35701 USER   95u  unix 0xb4c3e409540f7ede      0t0      ->0x632bab7fb9e85ba4

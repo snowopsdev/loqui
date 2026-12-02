@@ -17,12 +17,9 @@ const WHISPER_CPP_REPO = "OpenWhispr/whisper.cpp";
 
 // Pinned to a tested build. Tracking the latest release let an upstream whisper.cpp bump
 // change transcription output between app releases with no diff to review. See #1348.
+// macOS builds the same pinned source with Loqui's Unix socket patch instead
+// (scripts/build-whisper-server.js).
 const BINARIES = {
-  "darwin-arm64": {
-    zipName: "whisper-server-darwin-arm64.zip",
-    binaryName: "whisper-server-darwin-arm64",
-    outputName: "whisper-server-darwin-arm64",
-  },
   "linux-x64": {
     zipName: "whisper-server-linux-x64-cpu.zip",
     binaryName: "whisper-server-linux-x64-cpu",

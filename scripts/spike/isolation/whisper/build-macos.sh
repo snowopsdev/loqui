@@ -1,7 +1,7 @@
 #!/bin/bash
 # D16 spike (Plan 07, Task 0, macOS): build whisper-server with Unix socket
 # support. Clones the OpenWhispr whisper.cpp fork at the tag Loqui pins
-# (src/helpers/whisperCppRelease.js), applies whisper-server-uds.patch, and
+# (src/helpers/whisperCppRelease.js), applies resources/patches/whisper-server-unix-socket.patch, and
 # builds with Metal using the fork's own arm64 release flags
 # (.github/workflows/build-binaries.yml, minus ccache).
 #
@@ -25,10 +25,10 @@ if [ ! -d "$WORK/src/.git" ]; then
 fi
 cd "$WORK/src"
 echo "commit=$(git rev-parse HEAD)"
-if git apply --reverse --check "$HERE/whisper-server-uds.patch" 2>/dev/null; then
+if git apply --reverse --check "$REPO_ROOT/resources/patches/whisper-server-unix-socket.patch" 2>/dev/null; then
   echo "patch already applied"
 else
-  git apply "$HERE/whisper-server-uds.patch"
+  git apply "$REPO_ROOT/resources/patches/whisper-server-unix-socket.patch"
 fi
 
 CMAKE="$(command -v cmake || true)"

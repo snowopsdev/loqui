@@ -6,10 +6,6 @@
       "url": "https://github.com/OpenWhispr/whisper.cpp/releases/tag/0.0.10",
       "assets": [
         {
-          "name": "whisper-server-darwin-arm64.zip",
-          "url": "https://github.com/OpenWhispr/whisper.cpp/releases/download/0.0.10/whisper-server-darwin-arm64.zip"
-        },
-        {
           "name": "whisper-server-linux-x64-cpu.zip",
           "url": "https://github.com/OpenWhispr/whisper.cpp/releases/download/0.0.10/whisper-server-linux-x64-cpu.zip"
         }
@@ -84,18 +80,19 @@
   },
   "assets": [
     {
-      "url": "https://github.com/OpenWhispr/whisper.cpp/releases/download/0.0.10/whisper-server-darwin-arm64.zip",
-      "sha256": "6a5f794e42549d61e7b46e1c1f296f05ec6569bfcb81b7e39c14860021f477de",
-      "source": "https://github.com/OpenWhispr/whisper.cpp",
-      "revision": "0.0.10",
-      "license": "MIT"
-    },
-    {
       "url": "https://github.com/OpenWhispr/whisper.cpp/releases/download/0.0.10/whisper-server-linux-x64-cpu.zip",
       "sha256": "d10561f59eabb6e3273d721bc31e17092aa30ec543d9f3931e8ae04c58be6dd4",
       "source": "https://github.com/OpenWhispr/whisper.cpp",
       "revision": "0.0.10",
       "license": "MIT"
+    },
+    {
+      "url": "https://github.com/OpenWhispr/whisper.cpp/archive/6ac14546046ffb17d144a08bcad65337e535cf5f.tar.gz",
+      "sha256": "eebe62764a4f002d3414c771cdf69535b31377c1da9f742e8b54a9cd0cf01704",
+      "source": "https://github.com/OpenWhispr/whisper.cpp",
+      "revision": "6ac14546046ffb17d144a08bcad65337e535cf5f",
+      "license": "MIT",
+      "hashKind": "tar-contents-v1"
     },
     {
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b9763/llama-b9763-bin-macos-arm64.tar.gz",

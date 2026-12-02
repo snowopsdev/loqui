@@ -28,6 +28,7 @@ const {
   isLoopbackSherpaBinary,
   isUnixSocketSherpaBinary,
 } = require("../src/helpers/sherpaLoopback");
+const { isUnixSocketWhisperBinary } = require("../src/helpers/whisperCppRelease");
 const { readNativeImage } = require("./lib/native-image");
 const { enforceGlibcFloor, findBundleSearchPathEscapes } = require("./lib/bundle-native-checks");
 const { buildMacEngineBundle, sealMacEngineBundle } = require("./lib/mac-engine-bundles");
@@ -358,10 +359,22 @@ function verifyUnpackedBinaries(context) {
 // macOS Metal engine bundles
 // ---------------------------------------------------------------------------
 
+// macOS ships whisper-server built from source with the Unix socket patch,
+// not OpenWhispr's release build.
+function verifyMacWhisperServer(binDir, platformArch) {
+  const binaryPath = path.join(binDir, `whisper-server-${platformArch}`);
+  if (!isUnixSocketWhisperBinary(binaryPath)) {
+    throw new Error(
+      `afterPack: ${binaryPath} is missing or not the Unix socket build; run scripts/build-whisper-server.js`
+    );
+  }
+}
+
 function bundleMacMetalEngines(context) {
   if (context.electronPlatformName !== "darwin") return;
   const binDir = path.join(resolveResourcesDir(context), "bin");
   const platformArch = `darwin-${Arch[context.arch]}`;
+  verifyMacWhisperServer(binDir, platformArch);
   for (const engine of Object.keys(MAC_ENGINE_BUNDLES)) {
     const built = buildMacEngineBundle(binDir, {
       engine,
@@ -393,3 +406,4 @@ exports.default = async function (context) {
 
 exports.verifyBundledSearchPaths = verifyBundledSearchPaths;
 exports.verifyLoopbackSherpaServers = verifyLoopbackSherpaServers;
+exports.verifyMacWhisperServer = verifyMacWhisperServer;

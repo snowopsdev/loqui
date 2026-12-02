@@ -20,6 +20,7 @@ QBIN="${2:-$HOME/Projects/d16-spike/qdrant/src/target/release/qdrant}"
 CLIENT="${CLIENT:-1}"
 RUN="$(mktemp -d /tmp/d16q.XXXXXX)"; RUN="$(cd "$RUN" && pwd -P)"  # Seatbelt matches real paths
 QDIR="$(cd "$(dirname "$QBIN")" && pwd -P)"
+QBIN="$QDIR/$(basename "$QBIN")"  # each case starts Qdrant from its own directory
 # Only still-running background jobs of this shell are signalled (reaped ones drop out).
 trap 'kill $(jobs -pr) 2>/dev/null; rm -rf "$RUN"' EXIT
 R="$OUT/qdrant.txt"; : > "$R"

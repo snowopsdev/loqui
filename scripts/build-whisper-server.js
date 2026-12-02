@@ -19,7 +19,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 const { downloadFile } = require("./lib/download-utils");
-const { readNativeImage } = require("./lib/native-image");
+const { verifyStandaloneMacImage } = require("./lib/native-image");
 const { WHISPER_CPP_TAG, isUnixSocketWhisperBinary } = require("../src/helpers/whisperCppRelease");
 
 const ROOT = path.join(__dirname, "..");
@@ -70,23 +70,6 @@ function computeBuildStamp({ configureArgs, patch, builder, sourceAsset }) {
       builder: sha256(builder),
     })
   );
-}
-
-// The server must be a single arm64 executable that loads only the OS's own
-// libraries and frameworks: nothing beside it, nothing from the build machine.
-function verifyImage(buffer) {
-  const image = readNativeImage(buffer);
-  if (image?.format !== "macho") throw new Error("is not a Mach-O image");
-  if (image.slices.length !== 1 || image.slices[0].arch !== "arm64") {
-    throw new Error(`has architectures ${image.slices.map((slice) => slice.arch).join(", ")}`);
-  }
-  const [slice] = image.slices;
-  for (const { name } of slice.dylibs) {
-    if (!name.startsWith("/usr/lib/") && !name.startsWith("/System/Library/")) {
-      throw new Error(`loads ${name}, which is not part of macOS`);
-    }
-  }
-  if (slice.rpath.length > 0) throw new Error(`has search paths ${slice.rpath.join(":")}`);
 }
 
 function run(command, args, options = {}) {
@@ -162,7 +145,7 @@ async function buildWhisperServer({
     throw new Error("whisper-server lacks the Unix socket patch");
   }
   try {
-    verifyImage(fs.readFileSync(builtPath));
+    verifyStandaloneMacImage(fs.readFileSync(builtPath));
   } catch (error) {
     throw new Error(`whisper-server ${error.message}`, { cause: error });
   }
@@ -192,7 +175,6 @@ module.exports = {
   buildWhisperServer,
   cmakeConfigureArgs,
   computeBuildStamp,
-  verifyImage,
 };
 
 if (require.main === module) {

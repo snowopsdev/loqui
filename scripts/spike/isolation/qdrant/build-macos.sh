@@ -1,6 +1,7 @@
 #!/bin/bash
 # D16 spike (Plan 07, Task 0): build Qdrant v1.19.1 on macOS arm64 with the
-# qdrant-uds.patch REST-over-Unix-socket option (service.unix_socket_path).
+# resources/patches/qdrant-unix-socket.patch REST-over-Unix-socket option
+# (service.unix_socket_path).
 #
 #   scripts/spike/isolation/qdrant/build-macos.sh [WORK_DIR] [JOBS]
 #
@@ -11,6 +12,7 @@
 # at WORK_DIR/src/target/release/qdrant.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+PATCH="$(cd "$HERE/../../../.." && pwd)/resources/patches/qdrant-unix-socket.patch"
 WORK="${1:-$HOME/Projects/d16-spike/qdrant}"
 JOBS="${2:-8}"
 QDRANT_TAG=v1.19.1
@@ -60,10 +62,10 @@ if [ ! -e src ]; then
   tar -xzf "qdrant-$QDRANT_TAG.tar.gz" -C src --strip-components 1
 fi
 # Swap in a changed patch in place (reverse the old one) so target/ stays incremental.
-if ! cmp -s "$MARK" "$HERE/qdrant-uds.patch"; then
+if ! cmp -s "$MARK" "$PATCH"; then
   if [ "$(cat "$MARK")" != "$UNPATCHED" ]; then (cd src && patch -R -p1 < .d16-patched); fi
-  (cd src && patch -p1 < "$HERE/qdrant-uds.patch")
-  cp "$HERE/qdrant-uds.patch" "$MARK"
+  (cd src && patch -p1 < "$PATCH")
+  cp "$PATCH" "$MARK"
 fi
 
 export RUSTUP_HOME="$WORK/tools/rustup"

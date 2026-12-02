@@ -16,12 +16,9 @@ const QDRANT_REPO = "qdrant/qdrant";
 // Version can be pinned via environment variable for reproducible builds
 const VERSION_OVERRIDE = process.env.QDRANT_VERSION || null;
 
+// macOS builds Qdrant from source with Unix socket support instead
+// (scripts/build-qdrant.js).
 const BINARIES = {
-  "darwin-arm64": {
-    archiveName: "qdrant-aarch64-apple-darwin.tar.gz",
-    binaryName: "qdrant",
-    outputName: "qdrant-darwin-arm64",
-  },
   "linux-x64": {
     archiveName: "qdrant-x86_64-unknown-linux-musl.tar.gz",
     binaryName: "qdrant",

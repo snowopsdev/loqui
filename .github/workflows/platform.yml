@@ -16,7 +16,8 @@ jobs:
             platform: mac
             arch: arm64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # macOS compiles Qdrant from source when its build cache misses.
+    timeout-minutes: ${{ matrix.platform == 'mac' && 90 || 60 }}
     env:
       LOQUI_RELEASE_BUILD: '1'
       ELECTRON_BUILDER_COMPRESSION_LEVEL: '3'
@@ -63,6 +64,12 @@ jobs:
         with:
           path: .cache/whisper-server
           key: whisper-server-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/whisper-server-unix-socket.patch', 'scripts/build-whisper-server.js', 'src/helpers/whisperCppRelease.js', 'runtime-assets.json') }}
+      - name: Qdrant build cache
+        if: runner.os == 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/qdrant/darwin-arm64/out
+          key: qdrant-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/qdrant-unix-socket.patch', 'scripts/build-qdrant.js', 'src/helpers/qdrantRelease.js', 'runtime-assets.json') }}
       - run: npm ci --ignore-scripts
       - name: Install platform runtime dependencies
         run: node scripts/install-platform-deps.cjs
@@ -76,6 +83,11 @@ jobs:
         run: node --test test/native/whisperServerSocket.test.js
         env:
           LOQUI_WHISPER_SOCKET_TEST: '1'
+      - name: Qdrant can listen on a Unix socket alone
+        if: runner.os == 'macOS'
+        run: node --test test/native/qdrantSocket.test.js
+        env:
+          LOQUI_QDRANT_SOCKET_TEST: '1'
       - run: npm run native:electron
       - run: npm run build:renderer
       - name: Package unsigned application

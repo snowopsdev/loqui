@@ -111,8 +111,9 @@ function pullRequestRuns(gh, repo, headSha) {
 }
 
 // Every entry of the archive must be the engine's directory or inside it.
+// sherpa's cache keeps its source tree, so its listing runs to megabytes.
 function assertArchiveWithin(file, dir) {
-  const entries = execFileSync("tar", ["-tzf", file], { encoding: "utf8" })
+  const entries = execFileSync("tar", ["-tzf", file], { encoding: "utf8", maxBuffer: 256 << 20 })
     .split("\n")
     .filter(Boolean);
   for (const entry of entries) {

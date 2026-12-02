@@ -168,3 +168,14 @@ test("an archive with entries outside its engine's directory is refused", (t) =>
     /entry outside .*: evil/
   );
 });
+
+test("an archive whose listing runs past a megabyte is still checked", (t) => {
+  const dir = tempDir(t, "engine-big-");
+  const engine = ".cache/sherpa-websocket";
+  const files = path.join(dir, engine, "src", "x".repeat(100));
+  fs.mkdirSync(files, { recursive: true });
+  for (let i = 0; i < 9000; i++) fs.writeFileSync(path.join(files, `file-${i}.cc`), "");
+  const file = path.join(dir, "big.tgz");
+  execFileSync("tar", ["-czf", file, "-C", dir, engine]);
+  assert.doesNotThrow(() => assertArchiveWithin(file, engine));
+});

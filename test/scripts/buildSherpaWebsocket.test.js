@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
-  PATCH_PATH,
+  PATCH_PATHS,
   SOURCE_URL,
   cmakeConfigureArgs,
   computeBuildStamp,
@@ -16,7 +16,10 @@ const {
   verifyOnnxRuntime,
 } = require("../../scripts/build-sherpa-websocket");
 const { MACOS_ARM64_ONNXRUNTIME } = require("../../scripts/download-sherpa-onnx");
-const { LOOPBACK_LISTEN_MARKER } = require("../../src/helpers/sherpaLoopback");
+const {
+  LOOPBACK_LISTEN_MARKER,
+  UNIX_SOCKET_LISTEN_MARKER,
+} = require("../../src/helpers/sherpaLoopback");
 const manifest = require("../../runtime-assets.json");
 
 // readelf -d of the patched server. Upstream's executables also carry
@@ -81,7 +84,7 @@ const linuxLinkage = (rpath = PATCHED_ELF_RPATH) => parseElfDynamic(readelfOutpu
 const macLinkage = (rpath = PATCHED_MAC_RPATH) => parseMachOLinkage(OTOOL_L, otoolRpaths(rpath));
 
 test("the patch moves both pinned listeners to 127.0.0.1 and announces it", () => {
-  const patch = fs.readFileSync(PATCH_PATH, "utf8");
+  const patch = fs.readFileSync(PATCH_PATHS[0], "utf8");
   const files = [...patch.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((match) => match[1]).sort();
   assert.deepEqual(files, [
     "sherpa-onnx/csrc/CMakeLists.txt",
@@ -111,6 +114,27 @@ test("the patch moves both pinned listeners to 127.0.0.1 and announces it", () =
   ]);
   for (const line of removedLinks) assert.ok(line.includes("/../../../sherpa_onnx/lib"), line);
   assert.equal(patch.match(/^\+.*target_link_libraries.*$/gm), null);
+});
+
+test("the Unix socket patch, applied second, adds --unix-socket and keeps loopback the default", () => {
+  assert.deepEqual(
+    PATCH_PATHS.map((file) => path.basename(file)),
+    ["sherpa-onnx-loopback.patch", "sherpa-onnx-unix-socket.patch"]
+  );
+  const patch = fs.readFileSync(PATCH_PATHS[1], "utf8");
+  for (const server of ["offline", "online"]) {
+    const main = patch.split(`+++ b/sherpa-onnx/csrc/${server}-websocket-server.cc`)[1];
+    assert.ok(main, server);
+    assert.match(main.split("diff --git")[0], /po\.Register\("unix-socket"/);
+    assert.ok(main.includes(`"${UNIX_SOCKET_LISTEN_MARKER}%s"`), server);
+  }
+  // Without --unix-socket the servers still bind 127.0.0.1 only.
+  assert.equal(
+    patch.match(/^\+\s+asio::ip::tcp::endpoint\(asio::ip::address_v4::loopback\(\), port\)\);$/gm)
+      .length,
+    2
+  );
+  assert.equal(patch.match(/^\+.*tcp::v4\(\), port/gm), null);
 });
 
 test("the pinned source archive is checksummed in runtime-assets.json", () => {
@@ -144,14 +168,15 @@ test("the build stamp changes with the patch, the builder, the pin and the targe
   const base = {
     platformArch: "linux-x64",
     configureArgs: ["-S", "/src"],
-    patch: Buffer.from("patch"),
+    patches: [Buffer.from("patch"), Buffer.from("patch b")],
     builder: Buffer.from("builder"),
     sourceAsset: { url: SOURCE_URL, sha256: "a".repeat(64) },
   };
   const stamp = computeBuildStamp(base);
   assert.equal(computeBuildStamp({ ...base }), stamp);
   for (const change of [
-    { patch: Buffer.from("patch2") },
+    { patches: [Buffer.from("patch2"), Buffer.from("patch b")] },
+    { patches: [Buffer.from("patch b"), Buffer.from("patch")] },
     { builder: Buffer.from("builder2") },
     { sourceAsset: { url: SOURCE_URL, sha256: "b".repeat(64) } },
     { platformArch: "darwin-arm64" },

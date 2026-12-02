@@ -9,7 +9,8 @@ const afterPack = require("../../scripts/afterPack");
 const { verifyBundledSearchPaths, verifyLoopbackSherpaServers } = afterPack;
 const { elfImage, fatMachOImage, machOImage } = require("./nativeImageFixtures");
 
-const PATCHED = Buffer.from("\0Listening on: 127.0.0.1:%d\0");
+const PATCHED = Buffer.from("\0Listening on: 127.0.0.1:%d\0Listening on: unix:%s\0");
+const LOOPBACK_ONLY = Buffer.from("\0Listening on: 127.0.0.1:%d\0");
 const UPSTREAM = Buffer.from("\0Listening on: %d\0");
 const PATCHED_RPATH = "$ORIGIN:$ORIGIN/../lib";
 const UPSTREAM_RPATH = "$ORIGIN:$ORIGIN/../lib:$ORIGIN/../../../sherpa_onnx/lib";
@@ -63,6 +64,18 @@ test("passes when both Parakeet servers are the loopback build", (t) => {
     "libonnxruntime.dylib": macOnnxRuntime(),
   });
   assert.doesNotThrow(() => verifyLoopbackSherpaServers(mac, "darwin-arm64"));
+});
+
+test("fails when a server was built without the Unix socket patch", (t) => {
+  const dir = makeDir(t, {
+    "sherpa-onnx-ws-darwin-arm64": macServer(PATCHED),
+    "sherpa-onnx-online-ws-darwin-arm64": macServer(LOOPBACK_ONLY),
+    "libonnxruntime.dylib": macOnnxRuntime(),
+  });
+  assert.throws(
+    () => verifyLoopbackSherpaServers(dir, "darwin-arm64"),
+    /sherpa-onnx-online-ws-darwin-arm64 has no --unix-socket/
+  );
 });
 
 test("fails when either server is the upstream wildcard build", (t) => {

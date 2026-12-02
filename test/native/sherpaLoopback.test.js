@@ -1,5 +1,6 @@
 // Starts the patched sherpa-onnx WebSocket servers from resources/bin with
-// two small pinned models and checks where they listen. This covers the
+// two small pinned models and checks where they listen: 127.0.0.1 by default,
+// or only a Unix socket with --unix-socket. This covers the
 // binaries' bind address only; it is not evidence of egress isolation.
 //
 // Opt in with LOQUI_SHERPA_LOOPBACK_TEST=1 after scripts/build-sherpa-websocket.js.
@@ -17,6 +18,7 @@ const WebSocket = require("ws");
 const { BINARIES, BIN_DIR } = require("../../scripts/download-sherpa-onnx");
 const {
   LOOPBACK_LISTEN_MARKER,
+  UNIX_SOCKET_LISTEN_MARKER,
   isLoopbackSherpaBinary,
 } = require("../../src/helpers/sherpaLoopback");
 
@@ -191,10 +193,10 @@ function connectError(host, port) {
   });
 }
 
-function exchange(port, send, isDone) {
+function exchange(url, send, isDone) {
   return new Promise((resolve, reject) => {
     const messages = [];
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    const ws = new WebSocket(url);
     const timer = setTimeout(() => {
       ws.terminate();
       reject(new Error(`no reply; got ${JSON.stringify(messages)}`));
@@ -219,9 +221,9 @@ const silence = (seconds, sampleRate) => Buffer.alloc(Math.round(seconds * sampl
 
 const PROTOCOLS = {
   // [int32LE sample rate][int32LE byte count][float32 samples]; one result per request.
-  offline: (port) =>
+  offline: (url) =>
     exchange(
-      port,
+      url,
       (ws) => {
         const samples = silence(0.5, 8000);
         const header = Buffer.alloc(8);
@@ -232,9 +234,9 @@ const PROTOCOLS = {
       (messages) => messages.length > 0
     ),
   // 16 kHz float32 frames, then "Done"; the server answers "Done!" last.
-  online: (port) =>
+  online: (url) =>
     exchange(
-      port,
+      url,
       (ws) => {
         ws.send(silence(1, 16000));
         ws.send("Done");
@@ -284,7 +286,7 @@ for (const runtime of ["offline", "online"]) {
       t.diagnostic(`pid ${child.pid} listeners: ${JSON.stringify(listeners)}`);
       assert.deepEqual(listeners, [{ address: "127.0.0.1", port }]);
 
-      const messages = await PROTOCOLS[runtime](port);
+      const messages = await PROTOCOLS[runtime](`ws://127.0.0.1:${port}`);
       assert.ok(messages.length > 0);
 
       const lanAddresses = nonLoopbackAddresses();
@@ -292,6 +294,44 @@ for (const runtime of ["offline", "online"]) {
       for (const address of lanAddresses) {
         assert.equal(await connectError(address, port), "ECONNREFUSED", `${address}:${port}`);
       }
+    }
+  );
+}
+
+for (const runtime of ["offline", "online"]) {
+  test(
+    `the patched ${runtime} sherpa-onnx server can listen on a Unix socket alone`,
+    {
+      skip: !ENABLED && "set LOQUI_SHERPA_LOOPBACK_TEST=1 to start the native servers",
+      timeout: 180000,
+    },
+    async (t) => {
+      const config = BINARIES[PLATFORM_ARCH];
+      const binary = path.join(
+        BIN_DIR,
+        runtime === "online" ? config.onlineOutputName : config.outputName
+      );
+      const modelDir = await ensureModel(MODELS[runtime]);
+      const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "sherpa-unix-")));
+      const socket = path.join(cwd, "s.sock");
+      const { child, ready } = startServer(
+        binary,
+        [...MODELS[runtime].args(modelDir), `--unix-socket=${socket}`, "--num-threads=1"],
+        cwd
+      );
+      t.after(async () => {
+        await stopServer(child);
+        fs.rmSync(cwd, { recursive: true, force: true });
+      });
+
+      assert.equal(await ready, `${UNIX_SOCKET_LISTEN_MARKER}${socket}`);
+      assert.ok(fs.statSync(socket).isSocket());
+      const listeners = listListeners(child.pid);
+      t.diagnostic(`pid ${child.pid} TCP listeners: ${JSON.stringify(listeners)}`);
+      assert.deepEqual(listeners, []);
+
+      const messages = await PROTOCOLS[runtime](`ws+unix://${socket}`);
+      assert.ok(messages.length > 0);
     }
   );
 }

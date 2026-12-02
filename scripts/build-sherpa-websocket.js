@@ -2,7 +2,8 @@
 // Builds the pinned sherpa-onnx online/offline WebSocket servers from source
 // with resources/patches/sherpa-onnx-loopback.patch, so they listen on
 // 127.0.0.1 only. Upstream listens on every IPv4 interface and has no host
-// option (checked through v2.0.0). Run after download-sherpa-onnx.js: the
+// option (checked through v2.0.0). sherpa-onnx-unix-socket.patch, applied on
+// top, adds --unix-socket=PATH for a server that runs with no IP networking. Run after download-sherpa-onnx.js: the
 // patched servers replace the upstream ones and load the ONNX Runtime that
 // script installed, so the build fails unless both use the same runtime.
 const crypto = require("crypto");
@@ -18,7 +19,10 @@ const {
   SHERPA_ONNX_VERSION,
 } = require("./download-sherpa-onnx");
 const { PARAKEET_MINIMUM_MACOS_VERSION } = require("../src/helpers/parakeetCapability");
-const { isLoopbackSherpaBinary } = require("../src/helpers/sherpaLoopback");
+const {
+  isLoopbackSherpaBinary,
+  isUnixSocketSherpaBinary,
+} = require("../src/helpers/sherpaLoopback");
 const { checkSearchPath } = require("./lib/native-image");
 const { LINUX_BUNDLED_BIN_DIR, enforceGlibcFloor } = require("./lib/bundle-native-checks");
 
@@ -26,7 +30,10 @@ const ROOT = path.join(__dirname, "..");
 // The commit tagged v1.13.8; the archive is pinned in runtime-assets.json.
 const SOURCE_COMMIT = "11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf";
 const SOURCE_URL = `https://github.com/k2-fsa/sherpa-onnx/archive/${SOURCE_COMMIT}.tar.gz`;
-const PATCH_PATH = path.join(ROOT, "resources", "patches", "sherpa-onnx-loopback.patch");
+// Applied in this order.
+const PATCH_PATHS = ["sherpa-onnx-loopback.patch", "sherpa-onnx-unix-socket.patch"].map((name) =>
+  path.join(ROOT, "resources", "patches", name)
+);
 const CACHE_DIR = path.join(ROOT, ".cache", "sherpa-websocket");
 const SUPPORTED_TARGETS = ["linux-x64", "darwin-arm64"];
 const SERVERS = [
@@ -93,14 +100,14 @@ function sha256(data) {
   return crypto.createHash("sha256").update(data).digest("hex");
 }
 
-function computeBuildStamp({ platformArch, configureArgs, patch, builder, sourceAsset }) {
+function computeBuildStamp({ platformArch, configureArgs, patches, builder, sourceAsset }) {
   return sha256(
     JSON.stringify({
       platformArch,
       version: SHERPA_ONNX_VERSION,
       sourceAsset,
       configureArgs,
-      patch: sha256(patch),
+      patches: patches.map((patch) => sha256(patch)),
       builder: sha256(builder),
     })
   );
@@ -308,8 +315,10 @@ async function prepareSource(workDir, sourceDir) {
   fs.rmSync(archive, { force: true });
   // Its own repository, so git apply resolves the patch here and not against Loqui's checkout.
   run("git", ["init", "-q"], { cwd: sourceDir });
-  run("git", ["apply", "--check", PATCH_PATH], { cwd: sourceDir });
-  run("git", ["apply", PATCH_PATH], { cwd: sourceDir });
+  for (const patch of PATCH_PATHS) {
+    run("git", ["apply", "--check", patch], { cwd: sourceDir });
+    run("git", ["apply", patch], { cwd: sourceDir });
+  }
 }
 
 function smokeRun(binaryPath) {
@@ -354,7 +363,7 @@ async function buildSherpaWebsocket({
   const stamp = computeBuildStamp({
     platformArch,
     configureArgs,
-    patch: fs.readFileSync(PATCH_PATH),
+    patches: PATCH_PATHS.map((patch) => fs.readFileSync(patch)),
     builder: fs.readFileSync(__filename),
     sourceAsset,
   });
@@ -383,6 +392,9 @@ async function buildSherpaWebsocket({
   for (const builtPath of builtPaths) {
     const name = path.basename(builtPath);
     if (!isLoopbackSherpaBinary(builtPath)) throw new Error(`${name} lacks the loopback patch`);
+    if (!isUnixSocketSherpaBinary(builtPath)) {
+      throw new Error(`${name} lacks the Unix socket patch`);
+    }
     try {
       const runtimeName = verifyLinkage({
         platformArch,
@@ -418,7 +430,7 @@ async function buildSherpaWebsocket({
 }
 
 module.exports = {
-  PATCH_PATH,
+  PATCH_PATHS,
   SOURCE_URL,
   buildSherpaWebsocket,
   cmakeConfigureArgs,

@@ -57,6 +57,12 @@ jobs:
         with:
           path: .cache/sherpa-websocket
           key: sherpa-websocket-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/sherpa-onnx-*.patch', 'scripts/build-sherpa-websocket.js', 'runtime-assets.json') }}
+      - name: whisper-server build cache
+        if: runner.os == 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/whisper-server
+          key: whisper-server-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/whisper-server-unix-socket.patch', 'scripts/build-whisper-server.js', 'src/helpers/whisperCppRelease.js', 'runtime-assets.json') }}
       - run: npm ci --ignore-scripts
       - name: Install platform runtime dependencies
         run: node scripts/install-platform-deps.cjs
@@ -65,6 +71,11 @@ jobs:
         run: node --test test/native/sherpaLoopback.test.js
         env:
           LOQUI_SHERPA_LOOPBACK_TEST: '1'
+      - name: whisper-server can listen on a Unix socket alone
+        if: runner.os == 'macOS'
+        run: node --test test/native/whisperServerSocket.test.js
+        env:
+          LOQUI_WHISPER_SOCKET_TEST: '1'
       - run: npm run native:electron
       - run: npm run build:renderer
       - name: Package unsigned application

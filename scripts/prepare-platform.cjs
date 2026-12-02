@@ -60,6 +60,8 @@ function nativeBuilds(platform) {
         "build-macos-calendar-listener",
         "build-macos-audio-tap",
         "build-macos-engine-sandbox",
+        // CMake, like the AEC helper: whisper-server with Unix socket support.
+        "build-whisper-server",
       ]
     : [
         "build-linux-key-listener",
@@ -72,8 +74,10 @@ function nativeBuilds(platform) {
 // Every release download keeps --force: an existing binary is never trusted, so
 // each one is re-verified against its pinned SHA-256. Network cost stays low
 // because download-utils serves pinned assets from the verified archive cache.
+// A third entry limits a download to one platform: macOS builds whisper-server
+// from source instead (nativeBuilds).
 const DOWNLOADS = [
-  ["download-whisper-cpp", ["--current", "--force"]],
+  ["download-whisper-cpp", ["--current", "--force"], "linux"],
   ["download-sherpa-onnx", ["--current", "--force"]],
   ["download-qdrant", ["--current", "--force"]],
   ["download-llama-server", ["--current", "--force"]],
@@ -102,7 +106,8 @@ async function preparePlatform({
     for (const file of nativeBuilds(platform)) await run(file);
     await run("build-meeting-aec-helper");
   };
-  await settle([compile(), settle(DOWNLOADS.map(([file, args]) => run(file, args)))]);
+  const downloads = DOWNLOADS.filter(([, , only]) => !only || only === platform);
+  await settle([compile(), settle(downloads.map(([file, args]) => run(file, args)))]);
   // Replaces the upstream Parakeet servers, which listen on every interface.
   // It patches the sherpa-onnx runtime installed above.
   await run("build-sherpa-websocket");

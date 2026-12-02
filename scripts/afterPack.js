@@ -383,6 +383,5 @@ exports.default = async function (context) {
   registerMacResourceBinariesForSigning(context);
 };
 
-exports.bundleMacMetalEngines = bundleMacMetalEngines;
 exports.verifyBundledSearchPaths = verifyBundledSearchPaths;
 exports.verifyLoopbackSherpaServers = verifyLoopbackSherpaServers;

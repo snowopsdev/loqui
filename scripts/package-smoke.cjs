@@ -53,8 +53,9 @@ if (!mac) {
     throw Error("Missing packaged Linux text monitor");
 }
 const bin = path.join(resources, "bin");
-// On macOS the Metal engines run from their own bundles, sealed with them.
-const engineDirs = [bin];
+// On macOS the Metal engines run from their own bundles, sealed with them;
+// those come first, as they do for the app.
+const engineDirs = [];
 if (mac) {
   const { MAC_ENGINE_BUNDLES, macEngineBundleId } = require("../src/helpers/macEngineBundles");
   const appId = require("../src/config/product.json").appId;
@@ -71,6 +72,7 @@ if (mac) {
     engineDirs.push(path.join(bundle, "Contents", "MacOS"));
   }
 }
+engineDirs.push(bin);
 const engines = engineDirs.flatMap((dir) => fs.readdirSync(dir).map((name) => ({ dir, name })));
 for (const { dir, name } of engines) {
   if (

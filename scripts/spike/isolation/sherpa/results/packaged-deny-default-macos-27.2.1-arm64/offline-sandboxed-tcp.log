@@ -1,0 +1,5 @@
+sherpa-onnx/sherpa-onnx/csrc/parse-options.cc:Read:374 <HOME>/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/sherpa-onnx-ws-darwin-arm64 --tokens=<HOME>/.cache/loqui-snowopsdev/parakeet-models/orukeet-v0.1.0/tokens.txt --encoder=<HOME>/.cache/loqui-snowopsdev/parakeet-models/orukeet-v0.1.0/encoder.int8.onnx --decoder=<HOME>/.cache/loqui-snowopsdev/parakeet-models/orukeet-v0.1.0/decoder.int8.onnx --joiner=<HOME>/.cache/loqui-snowopsdev/parakeet-models/orukeet-v0.1.0/joiner.int8.onnx --model-type=nemo_transducer --num-threads=4 --num-work-threads=3 --port=19201 
+
+[2026-12-01 21:24:30] [info] asio listen error: asio.system:1 (Operation not permitted)
+libc++abi: terminating due to uncaught exception of type websocketpp::exception: Operation not permitted
+exit_status=134

@@ -24,7 +24,10 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { Arch } = require("app-builder-lib");
 const { buildLinuxWrapperScript } = require("./lib/linux-launcher");
-const { isLoopbackSherpaBinary } = require("../src/helpers/sherpaLoopback");
+const {
+  isLoopbackSherpaBinary,
+  isUnixSocketSherpaBinary,
+} = require("../src/helpers/sherpaLoopback");
 const { readNativeImage } = require("./lib/native-image");
 const { enforceGlibcFloor, findBundleSearchPathEscapes } = require("./lib/bundle-native-checks");
 const { buildMacEngineBundle, sealMacEngineBundle } = require("./lib/mac-engine-bundles");
@@ -266,6 +269,11 @@ function verifyLoopbackSherpaServers(binDir, platformArch) {
     if (!isLoopbackSherpaBinary(binaryPath)) {
       throw new Error(
         `afterPack: ${binaryPath} is the upstream wildcard-listening build; run scripts/build-sherpa-websocket.js after the sherpa-onnx download`
+      );
+    }
+    if (!isUnixSocketSherpaBinary(binaryPath)) {
+      throw new Error(
+        `afterPack: ${binaryPath} has no --unix-socket; rebuild it with scripts/build-sherpa-websocket.js`
       );
     }
     const image = readNativeImage(fs.readFileSync(binaryPath));

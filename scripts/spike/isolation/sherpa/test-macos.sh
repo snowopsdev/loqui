@@ -12,6 +12,11 @@
 #   ONLINE_MODEL   online model dir (default: WORK_DIR/models/<nemotron>,
 #                  downloaded there if missing); set to "skip" to skip
 #   RUNS           timed transcriptions per case (default 5)
+#   BIN            folder with the servers (default WORK/bin); for a packaged
+#                  Loqui.app, its Contents/Resources/bin
+#   OFFLINE_SERVER, ONLINE_SERVER
+#                  their file names in BIN (default the upstream target names;
+#                  packaged: sherpa-onnx-ws-darwin-arm64, sherpa-onnx-online-ws-darwin-arm64)
 # OUT_DIR must be new or empty. Uses ports 19201-19212 and no Loqui profile.
 # Output is scrubbed of the home directory, user name and host name.
 # PROFILE selects the candidate: deny-ip-uds (default) or deny-default. Both get the
@@ -23,7 +28,10 @@ ISO="$(cd "$HERE/.." && pwd)"
 if [ -e "$1" ] && [ -n "$(ls -A "$1")" ]; then echo "$1 is not empty; use a new directory" >&2; exit 1; fi
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="${2:-$HOME/Projects/d16-spike/sherpa}"
-BIN="$WORK/bin"
+BIN="${BIN:-$WORK/bin}"
+case "$BIN" in /*) ;; *) BIN="$PWD/$BIN" ;; esac  # the cases run from other directories
+OFFLINE_SERVER="${OFFLINE_SERVER:-sherpa-onnx-offline-websocket-server}"
+ONLINE_SERVER="${ONLINE_SERVER:-sherpa-onnx-online-websocket-server}"
 RUNS="${RUNS:-5}"
 OFFLINE_MODEL="${OFFLINE_MODEL:-$HOME/.cache/loqui-snowopsdev/parakeet-models/orukeet-v0.1.0}"
 NEMOTRON=sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25
@@ -68,7 +76,8 @@ model_args() {  # kind model_dir
 # the server reports its listener, 1 if it exits first.
 start() {
   local case="$1" kind="$2" model="$3" sandbox="$4" listen="$5" args=()
-  local bin="$BIN/sherpa-onnx-$kind-websocket-server" log="$OUT/$case.log"
+  local bin="$BIN/$OFFLINE_SERVER" log="$OUT/$case.log"
+  [ "$kind" = online ] && bin="$BIN/$ONLINE_SERVER"
   while IFS= read -r a; do args+=("$a"); done < <(model_args "$kind" "$model")
   mkdir -p "$RUN/$case"
   if [ "$sandbox" = yes ]; then

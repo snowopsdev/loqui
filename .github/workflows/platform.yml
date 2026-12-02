@@ -56,12 +56,12 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/sherpa-websocket
-          key: sherpa-websocket-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/sherpa-onnx-loopback.patch', 'scripts/build-sherpa-websocket.js', 'runtime-assets.json') }}
+          key: sherpa-websocket-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/sherpa-onnx-*.patch', 'scripts/build-sherpa-websocket.js', 'runtime-assets.json') }}
       - run: npm ci --ignore-scripts
       - name: Install platform runtime dependencies
         run: node scripts/install-platform-deps.cjs
       - run: npm run prepare:platform
-      - name: Parakeet servers listen on loopback only
+      - name: Parakeet servers listen on loopback or a Unix socket only
         run: node --test test/native/sherpaLoopback.test.js
         env:
           LOQUI_SHERPA_LOOPBACK_TEST: '1'

@@ -1,6 +1,6 @@
 #!/bin/bash
 # D16 spike (Plan 07, Task 0): build the sherpa-onnx online and offline
-# WebSocket servers with Loqui's loopback patch plus sherpa-onnx-uds.patch,
+# WebSocket servers with Loqui's loopback patch plus sherpa-onnx-unix-socket.patch,
 # which adds --unix-socket=PATH. macOS arm64 only. Research build: it does not
 # touch resources/bin or any Loqui build output.
 #
@@ -26,7 +26,7 @@ if [ ! -d "$SRC/.git" ]; then
   git -C "$SRC" fetch -q --depth 1 https://github.com/k2-fsa/sherpa-onnx "$SOURCE_COMMIT"
   git -C "$SRC" checkout -q FETCH_HEAD
   git -C "$SRC" apply "$ROOT/resources/patches/sherpa-onnx-loopback.patch"
-  git -C "$SRC" apply "$HERE/sherpa-onnx-uds.patch"
+  git -C "$SRC" apply "$ROOT/resources/patches/sherpa-onnx-unix-socket.patch"
 fi
 test "$(git -C "$SRC" rev-parse HEAD)" = "$SOURCE_COMMIT"
 

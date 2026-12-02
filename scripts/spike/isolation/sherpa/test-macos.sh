@@ -29,6 +29,7 @@ if [ -e "$1" ] && [ -n "$(ls -A "$1")" ]; then echo "$1 is not empty; use a new 
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="${2:-$HOME/Projects/d16-spike/sherpa}"
 BIN="${BIN:-$WORK/bin}"
+case "$BIN" in /*) ;; *) BIN="$PWD/$BIN" ;; esac  # the cases run from other directories
 OFFLINE_SERVER="${OFFLINE_SERVER:-sherpa-onnx-offline-websocket-server}"
 ONLINE_SERVER="${ONLINE_SERVER:-sherpa-onnx-online-websocket-server}"
 RUNS="${RUNS:-5}"

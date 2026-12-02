@@ -17,6 +17,7 @@ const sidecarPidFile = require("./sidecarPidFile");
 const { BIN_SUBDIR: LLAMA_VULKAN_BIN_SUBDIR } = require("./llamaVulkanManager");
 const { BASELINE_CONTEXT_SIZE } = require("./llamaContextPolicy");
 const { macEngineBundleExecutable } = require("./macEngineBundles");
+const { completeHandshake, launcherArgs, planEngineSandbox } = require("./engineSandbox");
 
 // Range kept clear of cliBridge (8200-8219) to avoid port-bind collisions.
 const PORT_RANGE_START = 8221;
@@ -106,6 +107,10 @@ class LlamaServerManager {
     this.cachedServerBinaryPaths = null;
     this.activeBackend = null;
     this.idleTimer = null;
+    // macOS: { active: true }, or { active: false, reason } when the server runs
+    // without its sandbox. Null when it isn't running.
+    this.sandbox = null;
+    this.stopRequests = 0;
   }
 
   getServerBinaryPaths() {
@@ -253,17 +258,7 @@ class LlamaServerManager {
     if (Object.keys(binaryPaths).length === 0) throw new Error("llama-server binary not found");
     if (!fs.existsSync(modelPath)) throw new Error(`Model file not found: ${modelPath}`);
 
-    this._closeSocket();
-    if (engineSocketsSupported()) {
-      const socket = createEngineSocket("llama");
-      if (socket) {
-        this.socketDir = socket.dir;
-        this.socketPath = socket.socketPath;
-      } else {
-        debugLogger.warn("llama-server socket unavailable, using a loopback port");
-      }
-    }
-    this.port = this.socketPath ? null : await this.findAvailablePort();
+    await this._openListener();
     options.signal?.throwIfAborted();
     this.modelPath = modelPath;
     // Store the REQUESTED drafter so start() compares against a stable value across
@@ -288,15 +283,7 @@ class LlamaServerManager {
       : [];
 
     if (process.platform === "darwin") {
-      // The metal binary is always the bundled pin, so it never rejects the draft flags.
-      const args = [...baseArgs, "--n-gpu-layers", String(options.gpuLayers ?? 99), ...draftArgs];
-      await this._startWithBinary(
-        binaryPaths.default,
-        args,
-        this._buildEnv(binaryPaths.default),
-        STARTUP_TIMEOUT_MS,
-        options.signal
-      );
+      await this._startMetal(binaryPaths.default, modelPath, options, draftArgs);
       this.activeBackend = "metal";
       this.activeDraftModelPath = this.draftModelPath;
     } else {
@@ -312,6 +299,65 @@ class LlamaServerManager {
       backend: this.activeBackend,
       mtp: this.activeDraftModelPath !== null,
     });
+  }
+
+  // The Metal server, inside its sandbox when it can have one. A sandbox refused
+  // before the engine ran (launcher missing, sandbox not applied or too loose)
+  // falls back to an unsandboxed start; anything after that is a startup failure
+  // like any other, so no model can talk its way out of the sandbox.
+  async _startMetal(binary, modelPath, options, draftArgs) {
+    // The metal binary is always the bundled pin, so it never rejects the draft flags.
+    const args = () => [
+      ...this._buildBaseArgs(modelPath, this.port, options),
+      "--n-gpu-layers",
+      String(options.gpuLayers ?? 99),
+      ...draftArgs,
+    ];
+    const env = this._buildEnv(binary);
+    const plan = planEngineSandbox({
+      engine: "llama-server",
+      binaryPath: binary,
+      modelPath,
+      draftModelPath: options.draftModelPath,
+      workDir: this.socketDir,
+      socketPath: this.socketPath,
+    });
+    if (plan.reason) {
+      debugLogger.warn("llama-server starting without its sandbox", { reason: plan.reason });
+      await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal);
+      this.sandbox = { active: false, reason: plan.reason };
+      return;
+    }
+    const stops = this.stopRequests;
+    try {
+      await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal, plan);
+      this.sandbox = { active: true };
+    } catch (error) {
+      // A stop() during the handshake kills the launcher; that is not a refusal.
+      if (error.code !== "ENGINE_SANDBOX_REFUSED" || this.stopRequests !== stops) throw error;
+      debugLogger.warn("llama-server sandbox refused, starting it without one", {
+        reason: error.message,
+      });
+      // The refused launch's directory went with it.
+      await this._openListener();
+      await this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal);
+      this.sandbox = { active: false, reason: error.message };
+    }
+  }
+
+  // A fresh per-launch socket directory on macOS, or a loopback port.
+  async _openListener() {
+    this._closeSocket();
+    if (engineSocketsSupported()) {
+      const socket = createEngineSocket("llama");
+      if (socket) {
+        this.socketDir = socket.dir;
+        this.socketPath = socket.socketPath;
+      } else {
+        debugLogger.warn("llama-server socket unavailable, using a loopback port");
+      }
+    }
+    this.port = this.socketPath ? null : await this.findAvailablePort();
   }
 
   async _startWithGpuFallback(binaryPaths, baseArgs, options, draftArgs = []) {
@@ -449,18 +495,34 @@ class LlamaServerManager {
     return env;
   }
 
-  _startWithBinary(binaryPath, args, env, timeoutMs, signal) {
+  // `sandbox` is a plan from planEngineSandbox: the launcher is spawned in the
+  // engine's place and becomes it after the handshake.
+  _startWithBinary(binaryPath, args, env, timeoutMs, signal, sandbox = null) {
     return new Promise((resolve, reject) => {
       signal?.throwIfAborted();
-      debugLogger.debug("Spawning llama-server", { binary: binaryPath, port: this.port, args });
-
-      this.process = spawn(binaryPath, args, {
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
-        cwd: getSafeTempDir(),
-        env,
-        detached: process.platform !== "win32",
+      debugLogger.debug("Spawning llama-server", {
+        binary: binaryPath,
+        port: this.port,
+        args,
+        sandboxed: Boolean(sandbox),
       });
+
+      this.process = sandbox
+        ? spawn(sandbox.launcher, launcherArgs(sandbox, binaryPath, args), {
+            stdio: ["ignore", "pipe", "pipe", "pipe"],
+            cwd: sandbox.params.WORK,
+            env,
+            detached: true,
+          })
+        : spawn(binaryPath, args, {
+            stdio: ["ignore", "pipe", "pipe"],
+            windowsHide: true,
+            cwd: getSafeTempDir(),
+            env,
+            detached: process.platform !== "win32",
+          });
+      const child = this.process;
+      const closed = new Promise((done) => child.once("close", done));
       sidecarPidFile.write("llama", this.process.pid);
 
       const stderrOutput = new BoundedOutput();
@@ -506,6 +568,7 @@ class LlamaServerManager {
         debugLogger.debug("llama-server process exited", { code, signal });
         this.ready = false;
         this.process = null;
+        this.sandbox = null;
         this.stopHealthCheck();
         sidecarPidFile.clear("llama");
         // Only this launch's directory, and only while no newer launch replaced it.
@@ -562,7 +625,23 @@ class LlamaServerManager {
         setTimeout(poll, STARTUP_POLL_INTERVAL_MS);
       };
 
-      poll();
+      if (!sandbox) {
+        poll();
+        return;
+      }
+      completeHandshake(child, { check: sandbox.check, signal }).then(
+        () => {
+          debugLogger.debug("llama-server running inside its sandbox");
+          poll();
+        },
+        async (error) => {
+          killProcess(child, "SIGKILL");
+          await closed;
+          const output = stderrOutput.toString().trim().slice(-300);
+          if (output) error.message += ` (${output})`;
+          settle(() => reject(error));
+        }
+      );
     });
   }
 
@@ -889,6 +968,7 @@ class LlamaServerManager {
   }
 
   async stop() {
+    this.stopRequests++;
     this.clearIdleTimer();
     this.stopHealthCheck();
 
@@ -944,6 +1024,7 @@ class LlamaServerManager {
       running: this.ready && this.process !== null,
       port: this.port,
       transport: this.socketPath ? "unix" : "tcp",
+      sandbox: this.sandbox,
       modelPath: this.modelPath,
       modelName: this.modelPath ? path.basename(this.modelPath, ".gguf") : null,
       backend: this.activeBackend,

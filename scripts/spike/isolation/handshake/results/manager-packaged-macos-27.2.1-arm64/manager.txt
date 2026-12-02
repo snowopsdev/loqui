@@ -1,0 +1,27 @@
+macos=27.2.1 electron_node=24.22.3
+code=Contents/Resources/app.asar/src/helpers/llamaServer.js
+sandboxed-cold: start_s=6.54 sandbox={"active":true} transport=unix
+sandboxed-cold: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/llama-server.app/Contents/MacOS/llama-server-darwin-arm64
+sandboxed-cold: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+sandboxed-cold: inet_sockets=0
+sandboxed-cold: answer="Paris"
+sandboxed-warm1: start_s=0.51 sandbox={"active":true} transport=unix
+sandboxed-warm1: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/llama-server.app/Contents/MacOS/llama-server-darwin-arm64
+sandboxed-warm1: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+sandboxed-warm1: inet_sockets=0
+sandboxed-warm1: answer="Paris"
+sandboxed-warm2: start_s=0.51 sandbox={"active":true} transport=unix
+sandboxed-warm2: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/llama-server.app/Contents/MacOS/llama-server-darwin-arm64
+sandboxed-warm2: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+sandboxed-warm2: inet_sockets=0
+sandboxed-warm2: answer="Paris"
+sandboxed-warm3: start_s=0.51 sandbox={"active":true} transport=unix
+sandboxed-warm3: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/llama-server.app/Contents/MacOS/llama-server-darwin-arm64
+sandboxed-warm3: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+sandboxed-warm3: inet_sockets=0
+sandboxed-warm3: answer="Paris"
+allow-all-profile: start_s=6.63 sandbox={"active":false,"reason":"the sandbox is too loose: network-outbound=allowed network-bind=allowed network-inbound=allowed"} transport=unix
+allow-all-profile: process=USER_DIRS/T/d16mgr-26nKio/Resources/bin/llama-server.app/Contents/MacOS/llama-server-darwin-arm64
+allow-all-profile: macos-sandbox-check sandboxed=no network-outbound(no filter)=allowed network-bind(no filter)=allowed network-inbound(no filter)=allowed mach-lookup(no filter)=allowed file-read-data(no filter)=allowed
+allow-all-profile: inet_sockets=0
+allow-all-profile: answer="Paris"

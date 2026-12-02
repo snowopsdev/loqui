@@ -76,6 +76,9 @@ jobs:
   platforms:
     needs: changes
     if: needs.changes.outputs.platform == 'true'
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/platform.yml
   gate:
     name: CI

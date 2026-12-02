@@ -3,6 +3,8 @@ on:
   workflow_call:
 permissions:
   contents: read
+  # Engine build reuse: read main's caches and a pull request run's artifacts.
+  actions: read
 jobs:
   build:
     strategy:
@@ -53,27 +55,67 @@ jobs:
             native/meeting-aec-helper/build
             native/meeting-aec-helper/third_party
           key: native-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('native/**', 'scripts/build-*.js', 'scripts/lib/meeting-aec-build.js', 'runtime-assets.json', '.node-version') }}
+      # The engines this platform compiles, by id: see scripts/ci-engine-builds.cjs.
+      - name: Engine build cache keys
+        id: engine_keys
+        env:
+          PLATFORM_KEY: ${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}
+          SHERPA_INPUTS: ${{ hashFiles('resources/patches/sherpa-onnx-*.patch', 'scripts/build-sherpa-websocket.js', 'runtime-assets.json') }}
+          WHISPER_INPUTS: ${{ hashFiles('resources/patches/whisper-server-unix-socket.patch', 'scripts/build-whisper-server.js', 'src/helpers/whisperCppRelease.js', 'runtime-assets.json') }}
+          QDRANT_INPUTS: ${{ hashFiles('resources/patches/qdrant-unix-socket.patch', 'scripts/build-qdrant.js', 'src/helpers/qdrantRelease.js', 'runtime-assets.json') }}
+        run: |
+          echo "sherpa=sherpa-websocket-$PLATFORM_KEY-$SHERPA_INPUTS" >> "$GITHUB_OUTPUT"
+          if [ "$RUNNER_OS" = macOS ]; then
+            echo "whisper=whisper-server-$PLATFORM_KEY-$WHISPER_INPUTS" >> "$GITHUB_OUTPUT"
+            echo "qdrant=qdrant-$PLATFORM_KEY-$QDRANT_INPUTS" >> "$GITHUB_OUTPUT"
+          fi
       - name: Loopback sherpa-onnx server build cache
+        id: sherpa_build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/sherpa-websocket
-          key: sherpa-websocket-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/sherpa-onnx-*.patch', 'scripts/build-sherpa-websocket.js', 'runtime-assets.json') }}
+          key: ${{ steps.engine_keys.outputs.sherpa }}
       - name: whisper-server build cache
+        id: whisper_build
         if: runner.os == 'macOS'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/whisper-server
-          key: whisper-server-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/whisper-server-unix-socket.patch', 'scripts/build-whisper-server.js', 'src/helpers/whisperCppRelease.js', 'runtime-assets.json') }}
+          key: ${{ steps.engine_keys.outputs.whisper }}
       - name: Qdrant build cache
+        id: qdrant_build
         if: runner.os == 'macOS'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/qdrant/darwin-arm64/out
-          key: qdrant-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('resources/patches/qdrant-unix-socket.patch', 'scripts/build-qdrant.js', 'src/helpers/qdrantRelease.js', 'runtime-assets.json') }}
+          key: ${{ steps.engine_keys.outputs.qdrant }}
+      # A pull request's caches stay with it, so the push that merges one would
+      # compile its engines again; it reuses the pull request's builds instead.
+      - name: Reuse the engines the merged pull request built
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_KEYS: ${{ toJSON(steps.engine_keys.outputs) }}
+          ENGINE_HITS: '{"sherpa":"${{ steps.sherpa_build.outputs.cache-hit }}","whisper":"${{ steps.whisper_build.outputs.cache-hit }}","qdrant":"${{ steps.qdrant_build.outputs.cache-hit }}"}'
+        run: node scripts/ci-engine-builds.cjs fetch
       - run: npm ci --ignore-scripts
       - name: Install platform runtime dependencies
         run: node scripts/install-platform-deps.cjs
       - run: npm run prepare:platform
+      - name: Pack the engine builds main has no cache for
+        id: engine_pack
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_KEYS: ${{ toJSON(steps.engine_keys.outputs) }}
+        run: node scripts/ci-engine-builds.cjs pack "$RUNNER_TEMP/engine-builds"
+      - if: steps.engine_pack.outputs.count > 0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-builds-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/engine-builds/*.tgz
+          if-no-files-found: error
+          retention-days: 7
       - name: Parakeet servers listen on loopback or a Unix socket only
         run: node --test test/native/sherpaLoopback.test.js
         env:

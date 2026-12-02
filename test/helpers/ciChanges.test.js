@@ -50,6 +50,8 @@ test("[change-driving] pull requests touching only app logic skip the native pla
     "test/helpers/ciChanges.test.js",
     "src/helpers/sherpaLoopbackStatus.js",
     ".github/workflows/release.yml",
+    "scripts/spike/isolation/handshake/test-engine-managers-macos.cjs",
+    "scripts/spike/isolation/handshake/results/engines-packaged-macos-27.2.1-arm64/managers.txt",
   ]) {
     assert.deepEqual(classifyPaths([file]), { code: true, platform: false }, file);
   }

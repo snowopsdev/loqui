@@ -16,6 +16,13 @@ const { BIN_SUBDIR: CUDA_BIN_SUBDIR } = require("./whisperCudaManager");
 const { BIN_SUBDIR: VULKAN_BIN_SUBDIR } = require("./whisperVulkanManager");
 const { sanitizeWhisperVadConfig, DEFAULT_WHISPER_VAD_CONFIG } = require("./whisperVadConfig");
 const { macEngineBundleExecutable } = require("./macEngineBundles");
+const { isUnixSocketWhisperBinary } = require("./whisperCppRelease");
+const {
+  createEngineSocket,
+  engineSocketsSupported,
+  removeEngineSocket,
+} = require("./engineSocket");
+const { planEngineSandbox, runHandshake, spawnEngine, startInSandbox } = require("./engineSandbox");
 const {
   computeTranscriptionTimeoutMs,
   PCM16_MONO_16K_BYTES_PER_SECOND,
@@ -153,6 +160,7 @@ function getGpuSignature(options = {}) {
 function buildWhisperServerArgs({
   modelPath,
   port,
+  socketPath = null,
   language,
   threads,
   vadEnabled = false,
@@ -160,7 +168,11 @@ function buildWhisperServerArgs({
   vadConfig,
   gpuDeviceIndex = null,
 }) {
-  const args = ["--model", modelPath, "--host", "127.0.0.1", "--port", String(port)];
+  // Our macOS build listens on a Unix socket when --host ends in ".sock".
+  const listen = socketPath
+    ? ["--host", socketPath]
+    : ["--host", "127.0.0.1", "--port", String(port)];
+  const args = ["--model", modelPath, ...listen];
 
   if (threads) args.push("--threads", String(threads));
 
@@ -290,6 +302,14 @@ class WhisperServerManager extends EventEmitter {
     this.process = null;
     this.hostname = "127.0.0.1";
     this.port = null;
+    // On macOS the local server listens on a Unix socket in a private
+    // per-launch directory instead of a port; see engineSocket.js.
+    this.socketDir = null;
+    this.socketPath = null;
+    // { active: true } inside its sandbox, or { active: false, reason }; null
+    // when no local server is running.
+    this.sandbox = null;
+    this.socketBinaryPaths = new Map();
     this.ready = false;
     this.isRemote = false;
     this.modelPath = null;
@@ -493,6 +513,7 @@ class WhisperServerManager extends EventEmitter {
     if (this.process) {
       await this.stop();
     }
+    this._closeSocket();
 
     this.hostname = hostname;
     this.port = port;
@@ -503,6 +524,43 @@ class WhisperServerManager extends EventEmitter {
     this.startHealthCheck();
 
     debugLogger.info("Connected to remote whisper-server", { hostname, port });
+  }
+
+  // Our macOS build can listen on a Unix socket; an older or OpenWhispr
+  // build in a development checkout cannot.
+  _supportsSocket(binaryPath) {
+    if (!this.socketBinaryPaths.has(binaryPath)) {
+      this.socketBinaryPaths.set(binaryPath, isUnixSocketWhisperBinary(binaryPath));
+    }
+    return this.socketBinaryPaths.get(binaryPath);
+  }
+
+  // A fresh per-launch socket directory, or a loopback port.
+  async _openListener(useSocket) {
+    this._closeSocket();
+    if (useSocket) {
+      const socket = createEngineSocket("whisper");
+      if (socket) {
+        this.socketDir = socket.dir;
+        this.socketPath = socket.socketPath;
+      } else {
+        debugLogger.warn("whisper-server socket unavailable, using a loopback port");
+      }
+    }
+    this.port = this.socketPath ? null : await this.findAvailablePort();
+  }
+
+  _closeSocket() {
+    removeEngineSocket(this.socketDir);
+    this.socketDir = null;
+    this.socketPath = null;
+  }
+
+  // Null when there is neither a socket nor a port: a request then must not go
+  // anywhere, least of all to the default port 80.
+  _requestTarget() {
+    if (this.socketPath) return { socketPath: this.socketPath };
+    return this.port ? { hostname: this.hostname, port: this.port } : null;
   }
 
   async findAvailablePort() {
@@ -568,7 +626,9 @@ class WhisperServerManager extends EventEmitter {
     if (!serverBinary) throw new Error("whisper-server binary not found");
     if (!fs.existsSync(modelPath)) throw new Error(`Model file not found: ${modelPath}`);
 
-    this.port = await this.findAvailablePort();
+    const useSocket =
+      !usingCuda && !usingVulkan && engineSocketsSupported() && this._supportsSocket(serverBinary);
+    await this._openListener(useSocket);
     this.modelPath = modelPath;
     this.useCuda = usingCuda;
     this.useVulkan = usingVulkan;
@@ -610,16 +670,18 @@ class WhisperServerManager extends EventEmitter {
       }
     }
 
-    const args = buildWhisperServerArgs({
-      modelPath,
-      port: this.port,
-      language: options.language,
-      threads: threadResolution.threads,
-      vadEnabled: options.vadEnabled === true,
-      vadModelPath: options.vadModelPath || null,
-      vadConfig: options.vadConfig,
-      gpuDeviceIndex: vulkanDeviceIndex,
-    });
+    const args = () =>
+      buildWhisperServerArgs({
+        modelPath,
+        port: this.port,
+        socketPath: this.socketPath,
+        language: options.language,
+        threads: threadResolution.threads,
+        vadEnabled: options.vadEnabled === true,
+        vadModelPath: options.vadModelPath || null,
+        vadConfig: options.vadConfig,
+        gpuDeviceIndex: vulkanDeviceIndex,
+      });
 
     // FFmpeg is required for pre-converting audio to 16kHz mono WAV
     this.canConvert = !!ffmpegPath;
@@ -632,8 +694,9 @@ class WhisperServerManager extends EventEmitter {
 
     debugLogger.debug("Starting whisper-server", {
       port: this.port,
+      transport: this.socketPath ? "unix" : "tcp",
       modelPath,
-      args,
+      args: args(),
       cwd: serverBinaryDir,
       cuda: usingCuda,
       vulkan: usingVulkan,
@@ -642,50 +705,94 @@ class WhisperServerManager extends EventEmitter {
     });
 
     const startTime = Date.now();
-
-    this.process = spawn(serverBinary, args, {
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      env: spawnEnv,
-      cwd: serverBinaryDir,
-      detached: process.platform !== "win32",
-    });
-    sidecarPidFile.write("whisper", this.process.pid);
-
     const stderrOutput = new BoundedOutput();
     let exitCode = null;
+    const timeoutMs = usingVulkan ? VULKAN_STARTUP_TIMEOUT_MS : STARTUP_TIMEOUT_MS;
+    // `sandbox` is a plan from planEngineSandbox: the launcher is spawned in
+    // the engine's place and becomes it after the handshake.
+    const launch = async (sandbox) => {
+      exitCode = null;
+      const child = spawnEngine(sandbox, serverBinary, args(), {
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+        env: spawnEnv,
+        cwd: serverBinaryDir,
+        detached: process.platform !== "win32",
+      });
+      this.process = child;
+      sidecarPidFile.write("whisper", child.pid);
 
-    this.process.stdout.on("data", (data) => {
-      debugLogger.debug("whisper-server stdout", { data: data.toString().trim() });
-    });
+      child.stdout.on("data", (data) => {
+        debugLogger.debug("whisper-server stdout", { data: data.toString().trim() });
+      });
 
-    this.process.stderr.on("data", (data) => {
-      stderrOutput.append(data);
-      debugLogger.debug("whisper-server stderr", { data: data.toString().trim() });
-    });
+      child.stderr.on("data", (data) => {
+        stderrOutput.append(data);
+        debugLogger.debug("whisper-server stderr", { data: data.toString().trim() });
+      });
 
-    this.process.on("error", (error) => {
-      debugLogger.error("whisper-server process error", { error: error.message });
-      this.ready = false;
-    });
+      child.on("error", (error) => {
+        debugLogger.error("whisper-server process error", { error: error.message });
+        this.ready = false;
+      });
 
-    this.process.on("close", (code) => {
-      exitCode = code;
-      debugLogger.debug("whisper-server process exited", { code });
-      this.ready = false;
-      this.process = null;
-      this.stopHealthCheck();
-      sidecarPidFile.clear("whisper");
-    });
+      const launchSocketDir = this.socketDir;
+      child.on("close", (code) => {
+        exitCode = code;
+        debugLogger.debug("whisper-server process exited", { code });
+        // A replaced child must not clobber the state of its replacement.
+        if (this.process !== child) return;
+        this.ready = false;
+        this.process = null;
+        this.sandbox = null;
+        this.stopHealthCheck();
+        sidecarPidFile.clear("whisper");
+        // Only this launch's directory, and only while no newer launch replaced it.
+        if (launchSocketDir && this.socketDir === launchSocketDir) this._closeSocket();
+      });
+
+      if (sandbox) {
+        await runHandshake(child, sandbox, { output: () => stderrOutput.toString() });
+        debugLogger.debug("whisper-server running inside its sandbox");
+      }
+      await this.waitForReady(() => ({ stderr: stderrOutput.toString(), exitCode }), timeoutMs);
+    };
 
     try {
-      await this.waitForReady(
-        () => ({ stderr: stderrOutput.toString(), exitCode }),
-        usingVulkan ? VULKAN_STARTUP_TIMEOUT_MS : STARTUP_TIMEOUT_MS
-      );
+      if (this.socketPath) {
+        const plan = planEngineSandbox({
+          engine: "whisper-server",
+          binaryPath: serverBinary,
+          files: {
+            DATA: modelPath,
+            VAD: isVadActive({
+              vadEnabled: options.vadEnabled === true,
+              vadModelPath: options.vadModelPath,
+            })
+              ? options.vadModelPath
+              : modelPath,
+          },
+          bundled: true,
+          workDir: this.socketDir,
+          socketPath: this.socketPath,
+        });
+        this.sandbox = await startInSandbox("whisper-server", plan, {
+          launch,
+          relaunch: async () => {
+            // The refused launch's directory went with it.
+            await this._openListener(true);
+            await launch(null);
+          },
+          // A stop() during the handshake kills the launcher; that is not a refusal.
+          stopped: () => this._stopRequested,
+        });
+      } else {
+        await launch(null);
+      }
     } catch (err) {
-      // An intentional stop() during startup is not a GPU/thread failure
-      if (err.isStopped) throw err;
+      // An intentional stop() during startup is not a GPU/thread failure, and
+      // a refused sandbox only gets here when a stop() caused it.
+      if (err.isStopped || err.code === "ENGINE_SANDBOX_REFUSED") throw err;
       if (usingCuda || usingVulkan) {
         // Fall back on ANY startup rejection — a GPU server can exit early
         // (missing kernels), die late (VRAM OOM mid-model-load), or hang, and
@@ -814,11 +921,12 @@ class WhisperServerManager extends EventEmitter {
   }
 
   checkHealth() {
+    const target = this._requestTarget();
+    if (!target) return Promise.resolve(false);
     return new Promise((resolve) => {
       const req = http.request(
         {
-          hostname: this.hostname,
-          port: this.port,
+          ...target,
           path: "/",
           method: "GET",
           timeout: HEALTH_CHECK_TIMEOUT_MS,
@@ -961,12 +1069,19 @@ class WhisperServerManager extends EventEmitter {
         return;
       }
 
+      const target = this._requestTarget();
+      if (!target) {
+        const err = new Error("whisper-server request failed: the server is not running");
+        err.isConnectionError = true;
+        reject(err);
+        return;
+      }
+
       const startTime = Date.now();
 
       const req = http.request(
         {
-          hostname: this.hostname,
-          port: this.port,
+          ...target,
           path: "/inference",
           method: "POST",
           headers: {
@@ -1180,7 +1295,9 @@ class WhisperServerManager extends EventEmitter {
 
     this.process = null;
     this.ready = false;
+    this.sandbox = null;
     this.port = null;
+    this._closeSocket();
     this.modelPath = null;
   }
 
@@ -1192,6 +1309,8 @@ class WhisperServerManager extends EventEmitter {
       running,
       port: this.port,
       hostname: this.hostname,
+      transport: this.socketPath ? "unix" : "tcp",
+      sandbox: this.sandbox,
       isRemote: this.isRemote,
       modelPath: this.modelPath,
       modelName: this.modelPath ? path.basename(this.modelPath, ".bin").replace("ggml-", "") : null,

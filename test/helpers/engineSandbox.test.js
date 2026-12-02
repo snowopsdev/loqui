@@ -12,6 +12,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const engineSandbox = require("../../src/helpers/engineSandbox");
+const { CHECK, LAUNCHER, launchParams } = require("./harness/fakeEngineSandbox");
 const LlamaServerManager = require("../../src/helpers/llamaServer.js");
 
 test("the sandbox check must show the engine sandboxed with no network", () => {
@@ -38,32 +39,8 @@ test("the sandbox check must show the engine sandboxed with no network", () => {
 });
 
 // A packaged macOS Resources folder with stand-ins for the launcher, the check
-// and llama-server. The stand-in launcher follows the real one's protocol on
-// fd 3; FAKE_LAUNCHER, FAKE_CHECK and FAKE_ENGINE pick how each misbehaves.
-const LAUNCHER = `#!/bin/sh
-printf '%s\\n' "$*" >> "$FAKE_LOG.launcher"
-cd "$2" || exit 70
-shift 3
-while [ "$1" != "--" ]; do shift; done
-shift
-case "$FAKE_LAUNCHER" in
-  no-sandbox) echo "launcher: sandbox_init_with_parameters failed: denied" >&2; exit 70 ;;
-  wrong-pid) echo "sandboxed 1" >&3 ;;
-  *) echo "sandboxed $$" >&3 ;;
-esac
-read -r line <&3 || exit 71
-[ "$line" = exec ] || exit 71
-if [ "$FAKE_LAUNCHER" = exec-fail ]; then echo "exec-failed No such file or directory" >&3; exit 72; fi
-exec 3>&-
-exec "$@"
-`;
-const CHECK = `#!/bin/sh
-if [ "$FAKE_CHECK" = slow ]; then sleep 1; fi
-echo "sandboxed=yes"
-if [ "$FAKE_CHECK" = loose ]; then echo "network-outbound(no filter)=allowed"; else echo "network-outbound(no filter)=denied"; fi
-echo "network-bind(no filter)=denied"
-echo "network-inbound(no filter)=denied"
-`;
+// (see harness/fakeEngineSandbox.js) and llama-server. FAKE_ENGINE picks how
+// the engine misbehaves.
 const ENGINE = `#!${process.execPath}
 const fs = require("fs");
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ cwd: process.cwd() }) + "\\n");
@@ -127,13 +104,7 @@ test("llama-server runs through the launcher once main has checked its sandbox",
   assert.deepEqual(env.manager.getStatus().sandbox, { active: true });
   assert.equal(env.manager.getStatus().transport, "unix");
   const [launch] = env.launches();
-  const params = Object.fromEntries(
-    launch
-      .split(" -- ")[0]
-      .split(" ")
-      .filter((arg) => /^[A-Z]+=/.test(arg))
-      .map((arg) => arg.split(/=(.*)/s).slice(0, 2))
-  );
+  const params = launchParams(launch);
   const work = env.manager.socketDir;
   assert.deepEqual(params, {
     ENGINE: env.macos,

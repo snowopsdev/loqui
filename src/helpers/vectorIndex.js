@@ -1,4 +1,4 @@
-const { QdrantClient } = require("@qdrant/js-client-rest");
+const { QdrantRestClient } = require("./qdrantRestClient");
 const localEmbeddings = require("./localEmbeddings");
 const { LocalEmbeddings } = localEmbeddings;
 const debugLogger = require("./debugLogger");
@@ -11,8 +11,9 @@ class VectorIndex {
     this.conversationChunksCollection = "conversation_chunks";
   }
 
-  init(port) {
-    this.client = new QdrantClient({ host: "127.0.0.1", port });
+  // `endpoint` is QdrantManager's: { socketPath } or { port }.
+  init(endpoint) {
+    this.client = new QdrantRestClient(endpoint);
   }
 
   async ensureCollection() {

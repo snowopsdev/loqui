@@ -863,10 +863,10 @@ async function startApp() {
   // Must not throw: this also runs inside the unhealthy-restart path, whose
   // catch would stop the replacement sidecar. Resolves once the collection
   // setup settles.
-  const wireVectorIndex = (port) => {
+  const wireVectorIndex = (endpoint) => {
     try {
       const vectorIndex = require("./src/helpers/vectorIndex");
-      vectorIndex.init(port);
+      vectorIndex.init(endpoint);
       return vectorIndex
         .ensureCollection()
         .then(() => ipcHandlers?.drainPendingVectorPurges())
@@ -877,7 +877,7 @@ async function startApp() {
       debugLogger.debug("Qdrant rewire error (non-fatal)", { error: err.message });
     }
   };
-  // A successful unhealthy-restart can bring the sidecar back on a new port.
+  // A successful unhealthy-restart brings the sidecar back on a new socket or port.
   qdrantManager.on("restarted", wireVectorIndex);
   sidecarRegistry.register("qdrant", () => qdrantManager.stop());
   // Vectors need the local embedding model; without it the sidecar would only
@@ -894,7 +894,7 @@ async function startApp() {
     vectorIndexStart = qdrantManager
       .start()
       .then(() => {
-        if (qdrantManager.isReady()) return wireVectorIndex(qdrantManager.getPort());
+        if (qdrantManager.isReady()) return wireVectorIndex(qdrantManager.getEndpoint());
       })
       .catch((err) => {
         debugLogger.debug("Qdrant startup error (non-fatal)", { error: err.message });

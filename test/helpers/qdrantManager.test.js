@@ -30,7 +30,13 @@ function makeChild(pid) {
 // bookkeeping, and process teardown all stubbed, so tests can wedge and
 // recover the sidecar without real processes or sockets.
 function loadManager({ gracefulStop } = {}) {
-  delete require.cache[managerModulePath];
+  // engineSandbox spawns the child; reload it too so it sees this test's spawn.
+  for (const modulePath of [
+    managerModulePath,
+    require.resolve("../../src/helpers/engineSandbox"),
+  ]) {
+    delete require.cache[modulePath];
+  }
 
   const state = {
     healthy: true,
@@ -154,7 +160,7 @@ test("start disables qdrant telemetry, writes the pid entry, and stop clears it"
   assert.equal(manager.isReady(), true);
   assert.deepEqual(state.spawnArgs[0].slice(0, 2), ["--disable-telemetry", "--config-path"]);
   assert.match(state.spawnArgs[0][2], /config\.yaml$/);
-  assert.equal(manager.getPort(), 6333);
+  assert.deepEqual(manager.getEndpoint(), { port: 6333 });
   assert.deepEqual(state.pidFileOps, [["write", "qdrant", 1001]]);
 
   await manager.stop();
@@ -191,7 +197,7 @@ test("restarts the sidecar after sustained health-check failures", async (t) => 
 
   assert.equal(await waitForReady(manager), true);
   assert.equal(state.spawnCalls.length, 2);
-  assert.equal(manager.getPort(), 6333);
+  assert.deepEqual(manager.getEndpoint(), { port: 6333 });
   assert.deepEqual(state.pidFileOps, [
     ["write", "qdrant", 1001],
     ["clear", "qdrant"],
@@ -306,10 +312,10 @@ test("a stop during the restart's pre-spawn port scan aborts without spawning", 
 
   assert.equal(state.spawnCalls.length, 1, "no replacement may spawn after quit");
   assert.equal(manager.getStatus().running, false);
-  assert.equal(manager.getPort(), null);
+  assert.equal(manager.getEndpoint(), null);
 });
 
-test("a successful unhealthy-restart emits 'restarted' with the new port", async (t) => {
+test("a successful unhealthy-restart emits 'restarted' with the new endpoint", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const { QdrantManager, manager, state } = loadManager();
   const restartedPorts = [];
@@ -322,7 +328,7 @@ test("a successful unhealthy-restart emits 'restarted' with the new port", async
 
   assert.equal(await waitForReady(manager), true);
   await flushPromises();
-  assert.deepEqual(restartedPorts, [6333]);
+  assert.deepEqual(restartedPorts, [{ port: 6333 }]);
 });
 
 test("does not respawn over a process that survived SIGKILL", async (t) => {

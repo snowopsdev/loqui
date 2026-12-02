@@ -295,7 +295,7 @@ Every one of these happens before the engine has read the model or any input. On
 
 The warm starts round up to the manager's 500 ms health-poll interval; the engine itself was healthy in 0.25 s in the bundle measurements above. `package-smoke.cjs` also runs the packaged `llama-server --version` through the handshake on every macOS platform build.
 
-Only `llama-server` is launched this way. The app still starts `whisper-server`, sherpa-onnx and Qdrant on TCP, which the deny-default profile blocks, so they start as before. Their shipped builds can now listen on a Unix socket (see below); the app does not yet use it.
+`whisper-server`, the sherpa-onnx servers and Qdrant are now launched the same way, on the Unix sockets their patched builds add; see [Launching the other engines through the handshake](#launching-the-other-engines-through-the-handshake).
 
 ### Shipping the patched engines
 
@@ -337,6 +337,36 @@ Head to head on the same Mac, unsandboxed over TCP with the same model and a 12.
 | Sandboxed, told to use TCP for REST or gRPC             | REST refused: `Operation not permitted` | both refused                                                 |
 | An existing socket or file at the socket path           | —                                       | refused at startup; both left untouched                      |
 
+### Launching the other engines through the handshake
+
+On macOS the app now starts `whisper-server`, both sherpa-onnx servers and Qdrant as it starts `llama-server`: each listens on a Unix socket in a fresh private directory per launch, and runs through the launcher once main has checked its sandbox. The fallback is `llama-server`'s: a sandbox refused before `exec` starts the engine unsandboxed on a fresh socket, `getStatus().sandbox` records why, and nothing after `exec` leads to an unsandboxed retry.
+
+Each engine has its own profile in [`resources/sandbox`](../../resources/sandbox/), shipped in `Contents/Resources/sandbox`:
+
+- [`whisper-server.sb`](../../resources/sandbox/whisper-server.sb) is `llama-server.sb` with whisper's parameters: `DATA` (the model) and `VAD` (the voice activity model, or the model again). Like `llama-server`, it runs from its own bundle with its own Metal shader cache.
+- [`sherpa-onnx.sb`](../../resources/sandbox/sherpa-onnx.sb), for both servers, and [`qdrant.sb`](../../resources/sandbox/qdrant.sb) are deny-default without the GPU rules: both run on the CPU, so they get no IOKit, no `MTLCompilerService` and no shader cache. They run from `Resources/bin`, not a bundle of their own, so `ENGINE` is that folder, which they may read and map libraries from (sherpa loads `libonnxruntime.dylib` there), and a new `BINARY` parameter is the one file they may run. sherpa reads its model folder (`DATA`); Qdrant reads and writes its storage folder (`STORAGE`) and nothing else outside its launch directory.
+
+Transport:
+
+- `whisper-server` gets `--host` set to the socket path; main's requests use Node's `socketPath`.
+- The sherpa-onnx servers get `--unix-socket=PATH`, and main connects with `ws`'s `ws+unix:` form. Main accepts only the startup line for the socket it gave.
+- Qdrant's config, written into the launch directory, sets `service.unix_socket_path` and `grpc_port: null`, with the storage and snapshot paths it had before. `@qdrant/js-client-rest` can only reach Qdrant over TCP (it builds its own HTTP agent), so `vectorIndex` now uses [`qdrantRestClient.js`](../../src/helpers/qdrantRestClient.js), a small `http` client for the five calls it makes. The dependency is gone.
+
+Each manager uses the socket only when the binary it found is a build with the socket patch, which is what the app ships; an older build in a development checkout keeps its loopback port, unsandboxed. Platform CI runs both sherpa-onnx servers and Qdrant on their sockets inside their profiles, through the real launcher and check, and `package-smoke.cjs` runs the packaged `whisper-server --help` and `qdrant --version` through the handshake with their shipped profiles, as it does `llama-server --version`.
+
+**Measured** on this Mac, on AC power, with [`test-engine-managers-macos.cjs`](../../scripts/spike/isolation/handshake/test-engine-managers-macos.cjs): Loqui's own managers, loaded from a Loqui.app built the way platform CI builds it and run by that app's Electron, with Qdrant's storage in a temporary folder ([results](../../scripts/spike/isolation/handshake/results/engines-packaged-macos-27.2.1-arm64/managers.txt)). Each engine was checked from outside while it ran, then did its real work: `whisper-server` (`ggml-base.en`) and the sherpa servers (orukeet offline, nemotron streaming online) transcribed whisper.cpp's 11 s `jfk.wav`, and Qdrant created a collection, upserted, queried with and without a filter, and deleted a point.
+
+| Launch                                   | Start, to ready | Sandbox                                 | Check from outside              | IP sockets | Result                                            |
+| ---------------------------------------- | --------------- | --------------------------------------- | ------------------------------- | ---------- | ------------------------------------------------- |
+| `whisper-server`, first (empty cache)    | 6.19 s          | active                                  | `sandboxed=yes`, network denied | 0          | correct transcript, 0.42 s                        |
+| `whisper-server`, next two               | 0.21 s each     | active                                  | `sandboxed=yes`, network denied | 0          | correct transcript, 0.07 s                        |
+| sherpa-onnx offline                      | 0.69 s          | active                                  | `sandboxed=yes`, network denied | 0          | correct transcript, 0.18 s                        |
+| sherpa-onnx online                       | 0.81 s          | active                                  | `sandboxed=yes`, network denied | 0          | correct transcript, 0.68 s                        |
+| Qdrant, twice                            | 0.12 s, 0.15 s  | active                                  | `sandboxed=yes`, network denied | 0          | expected query, filtered query and delete results |
+| Each, with its profile `(allow default)` | 0.64–6.41 s     | refused: too loose, started unsandboxed | `sandboxed=no`                  | 0          | the same results                                  |
+
+The check also reported `mach-lookup` and `file-read-data` denied for every sandboxed engine. Each start includes the manager's own readiness wait, and both sherpa starts include a warm-up decode. The packaged `package-smoke.cjs` passed with all three sandboxed runs.
+
 ### Residual risks and open items
 
 - **Deprecated and private interfaces.** `sandbox-exec` is marked deprecated in its man page, though it works on 27.2.1. `sandbox_check` is private, and so is `sandbox_init_with_parameters`, which the handshake's launcher calls. A macOS update could change or remove any of them. Each release needs a re-check on the new macOS.
@@ -350,6 +380,7 @@ Head to head on the same Mac, unsandboxed over TCP with the same model and a 12.
   The sherpa patch passes a Unix socket to websocketpp as its TCP socket type. That only works because the pinned websocketpp never sets TCP options on the socket.
 
 - **Socket permissions.** Each socket file gets the process umask, so its directory being private is what restricts access.
+- **The CPU engines' folder.** sherpa-onnx and Qdrant may read everything in `Resources/bin`, the app's other helpers and engines included, because they run from that shared folder rather than a bundle of their own. They may run only their own binary.
 - **Not covered by these measurements:** under deny-default, services and IOKit classes beyond those the probe named were not enumerated; they are denied by the profile's default, but only the listed ones were observed. Also not covered: TCC and microphone behaviour for helpers. The notarized build was tested only with the stock `llama-server`. The patched engines were local builds.
 
 ### Verdict
@@ -364,10 +395,8 @@ Head to head on the same Mac, unsandboxed over TCP with the same model and a 12.
 - **This is not proof of complete containment.** It covers the checks listed here. The remaining allowances (Metal's compiler service, file metadata, system library reads) were not tested for misuse.
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
 - **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.
-- **`llama-server` runs sandboxed in the app.** The packaged app starts it through the handshake, checked before it runs, and falls back to an unsandboxed start only when the refusal comes before `exec`.
+- **Every engine runs sandboxed in the app.** The packaged app starts `llama-server`, `whisper-server`, both sherpa-onnx servers and Qdrant on Unix sockets through the handshake, checked before they run, and falls back to an unsandboxed start only when the refusal comes before `exec`.
 - **D16 is still not met.** These outstanding items keep it open:
-  - launching whisper-server, sherpa and Qdrant through the handshake (all three now ship with Unix socket support on macOS);
-  - the main-side transport for whisper-server, sherpa and Qdrant (llama-server on macOS already uses a socket);
   - deciding whether a refused sandbox should stop the engine instead of starting it unsandboxed;
   - an independent review.
 

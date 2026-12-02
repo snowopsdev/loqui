@@ -1,0 +1,51 @@
+(version 1)
+; Qdrant's sandbox on macOS (D16).
+; Main applies it through macos-engine-launcher and checks it with
+; macos-sandbox-check before the engine runs. Deny everything, then allow only
+; what the engine needs: Mach services, IOKit, IPC, files and the network are
+; closed unless listed here. From scripts/spike/isolation/deny-default.sb,
+; without its GPU rules: this engine runs on the CPU. See
+; docs/security/native-isolation-spike.md.
+;
+; Parameters (all real paths; Seatbelt matches resolved paths):
+;   ENGINE  directory holding the engine binary and its dylibs (read, map)
+;   BINARY  the engine binary, the one file it may run
+;   STORAGE Qdrant's storage directory (read and write)
+;   WORK    per-launch directory owned by main (read and write; holds the socket)
+;   SOCK    the one Unix socket the engine listens on, inside WORK
+(deny default)
+
+; --- Process ---------------------------------------------------------------
+(allow process-exec (literal (param "BINARY")))
+(allow process-info* (target self))
+(allow signal (target self))
+(allow sysctl-read)
+
+; --- Files -------------------------------------------------------------------
+; System libraries and frameworks (dyld shared cache).
+(allow file-read* file-test-existence
+  (literal "/")
+  (subpath "/System")
+  (subpath "/usr/lib")
+  (subpath "/usr/share")
+  (subpath "/Library/Apple")
+  (subpath "/private/var/db/timezone")
+  (literal "/private/etc/localtime")
+  (literal "/dev/random")
+  (literal "/dev/urandom"))
+(allow file-map-executable
+  (subpath "/System/Library/Frameworks")
+  (subpath "/System/Library/PrivateFrameworks")
+  (subpath "/System/Library/SubFrameworks")
+  (subpath "/usr/lib")
+  (subpath (param "ENGINE")))
+; Path traversal only: lets realpath() and stat() walk to the allowed paths.
+(allow file-read-metadata)
+(allow file-read* file-write-data (literal "/dev/null") (literal "/dev/zero"))
+(allow file-read-data file-write-data (subpath "/dev/fd"))
+(allow file-read* (subpath (param "ENGINE")))
+(allow file-read* file-write* (subpath (param "STORAGE")) (subpath (param "WORK")))
+
+; --- Network: one Unix socket, nothing else ------------------------------------
+(allow network-bind network-inbound (local unix-socket (path-literal (param "SOCK"))))
+(allow network-outbound (remote unix-socket (path-literal (param "SOCK"))))

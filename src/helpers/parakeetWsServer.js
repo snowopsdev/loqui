@@ -1,4 +1,3 @@
-const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const WebSocket = require("ws");
@@ -16,7 +15,18 @@ const sidecarPidFile = require("./sidecarPidFile");
 const { parseOfflineMessage, createOnlineAccumulator } = require("./parakeetWsResult");
 const { getModelType, getSherpaModelType } = require("./parakeetModelInfo");
 const { pcm16ToFloat32 } = require("../utils/audioUtils");
-const { LOOPBACK_LISTEN_MARKER, isLoopbackSherpaBinary } = require("./sherpaLoopback");
+const {
+  LOOPBACK_LISTEN_MARKER,
+  UNIX_SOCKET_LISTEN_MARKER,
+  isLoopbackSherpaBinary,
+  isUnixSocketSherpaBinary,
+} = require("./sherpaLoopback");
+const {
+  createEngineSocket,
+  engineSocketsSupported,
+  removeEngineSocket,
+} = require("./engineSocket");
+const { planEngineSandbox, runHandshake, spawnEngine, startInSandbox } = require("./engineSandbox");
 const {
   computeTranscriptionTimeoutMs,
   TRANSCRIPTION_TIMEOUT_FLOOR_MS,
@@ -51,6 +61,14 @@ class ParakeetWsServer {
   constructor() {
     this.process = null;
     this.port = null;
+    // On macOS the server listens on a Unix socket in a private per-launch
+    // directory instead of a port; see engineSocket.js.
+    this.socketDir = null;
+    this.socketPath = null;
+    // { active: true } inside its sandbox, or { active: false, reason }; null
+    // when no server is running.
+    this.sandbox = null;
+    this.stopCount = 0;
     this.ready = false;
     this.modelName = null;
     this.modelDir = null;
@@ -64,6 +82,7 @@ class ParakeetWsServer {
     this.healthCheckInterval = null;
     this.cachedBinaryPaths = {};
     this.loopbackBinaryPaths = new Set();
+    this.socketBinaryPaths = new Map();
   }
 
   getWsBinaryPath(runtime = "offline") {
@@ -93,6 +112,41 @@ class ParakeetWsServer {
       );
     }
     this.loopbackBinaryPaths.add(wsBinary);
+  }
+
+  // Our builds can listen on a Unix socket; an older build in a development
+  // checkout cannot.
+  _supportsSocket(wsBinary) {
+    if (!this.socketBinaryPaths.has(wsBinary)) {
+      this.socketBinaryPaths.set(wsBinary, isUnixSocketSherpaBinary(wsBinary));
+    }
+    return this.socketBinaryPaths.get(wsBinary);
+  }
+
+  // A fresh per-launch socket directory, or a loopback port.
+  async _openListener(useSocket) {
+    this._closeSocket();
+    if (useSocket) {
+      const socket = createEngineSocket("sherpa");
+      if (socket) {
+        this.socketDir = socket.dir;
+        this.socketPath = socket.socketPath;
+      } else {
+        debugLogger.warn("parakeet-ws socket unavailable, using a loopback port");
+      }
+    }
+    this.port = this.socketPath ? null : await findAvailablePort(PORT_RANGE_START, PORT_RANGE_END);
+  }
+
+  _closeSocket() {
+    removeEngineSocket(this.socketDir);
+    this.socketDir = null;
+    this.socketPath = null;
+  }
+
+  // ws's form for a Unix socket is ws+unix:SOCKET:REQUEST_PATH.
+  _wsUrl() {
+    return this.socketPath ? `ws+unix:${this.socketPath}:/` : `ws://127.0.0.1:${this.port}`;
   }
 
   hasAnyWsBinary() {
@@ -131,7 +185,7 @@ class ParakeetWsServer {
     this._assertLoopbackBinary(wsBinary, runtime);
     if (!fs.existsSync(modelDir)) throw new Error(`Model directory not found: ${modelDir}`);
 
-    this.port = await findAvailablePort(PORT_RANGE_START, PORT_RANGE_END);
+    await this._openListener(engineSocketsSupported() && this._supportsSocket(wsBinary));
     this.modelName = modelName;
     this.modelDir = modelDir;
     this.modelRuntime = runtime;
@@ -150,11 +204,13 @@ class ParakeetWsServer {
             `--joiner=${path.join(modelDir, "joiner.int8.onnx")}`,
           ];
     const sherpaModelType = getSherpaModelType(modelName);
-    const args = [
+    const listenArgs = () =>
+      this.socketPath ? [`--unix-socket=${this.socketPath}`] : [`--port=${this.port}`];
+    const args = () => [
       `--tokens=${path.join(modelDir, "tokens.txt")}`,
       ...modelArgs,
       ...(runtime === "offline" && sherpaModelType ? [`--model-type=${sherpaModelType}`] : []),
-      `--port=${this.port}`,
+      ...listenArgs(),
       ...(runtime === "online"
         ? [
             // --num-threads is ONNX intra-op parallelism for the single dictation
@@ -171,9 +227,56 @@ class ParakeetWsServer {
         : [`--num-threads=${INTRA_OP_THREADS}`, `--num-work-threads=${OFFLINE_WORK_THREADS}`]),
     ];
 
-    debugLogger.debug("Starting parakeet WS server", { port: this.port, modelName, runtime, args });
+    // `sandbox` is a plan from planEngineSandbox: the launcher is spawned in
+    // the engine's place and becomes it after the handshake.
+    const launch = async (sandbox) => {
+      debugLogger.debug("Starting parakeet WS server", {
+        port: this.port,
+        transport: this.socketPath ? "unix" : "tcp",
+        modelName,
+        runtime,
+        args: args(),
+        sandboxed: Boolean(sandbox),
+      });
+      await this._launch(wsBinary, args(), runtime, sandbox);
+    };
+    if (this.socketPath) {
+      const plan = planEngineSandbox({
+        engine: "sherpa-onnx",
+        binaryPath: wsBinary,
+        files: { DATA: modelDir },
+        workDir: this.socketDir,
+        socketPath: this.socketPath,
+      });
+      const stops = this.stopCount;
+      this.sandbox = await startInSandbox(`sherpa-onnx ${runtime} server`, plan, {
+        launch,
+        relaunch: async () => {
+          // The refused launch's directory went with it.
+          await this._openListener(true);
+          await launch(null);
+        },
+        // A stop() during the handshake kills the launcher; that is not a refusal.
+        stopped: () => this.stopCount !== stops,
+      });
+    } else {
+      await launch(null);
+    }
+    this._startHealthCheck();
 
-    const child = spawn(wsBinary, args, {
+    debugLogger.info("parakeet-ws server started successfully", {
+      port: this.port,
+      model: modelName,
+      runtime,
+    });
+
+    await this._warmUp();
+  }
+
+  // Spawns the server (through the launcher when `sandbox` is a plan) and waits
+  // until it reports its listener: 127.0.0.1, or the Unix socket main gave it.
+  async _launch(wsBinary, args, runtime, sandbox) {
+    const child = spawnEngine(sandbox, wsBinary, args, {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
       cwd: getSafeTempDir(),
@@ -182,11 +285,14 @@ class ParakeetWsServer {
     this.process = child;
     sidecarPidFile.write("parakeet", child.pid);
 
+    const expectedListener = this.socketPath
+      ? `${UNIX_SOCKET_LISTEN_MARKER}${this.socketPath}`
+      : LOOPBACK_LISTEN_MARKER;
     const stderrOutput = new BoundedOutput();
     let listenerJudged = false;
     let pendingLine = "";
     let exitCode = null;
-    let listenedBeyondLoopback = false;
+    let listenedElsewhere = false;
     let readyResolve = null;
     const readyFromStderr = new Promise((resolve) => {
       readyResolve = resolve;
@@ -215,10 +321,10 @@ class ParakeetWsServer {
       if (listenAt === -1) return;
       listenerJudged = true;
       pendingLine = "";
-      if (completeLines.startsWith(LOOPBACK_LISTEN_MARKER, listenAt)) {
+      if (completeLines.startsWith(expectedListener, listenAt)) {
         readyResolve(true);
       } else {
-        listenedBeyondLoopback = true;
+        listenedElsewhere = true;
         readyResolve(false);
       }
     });
@@ -229,6 +335,7 @@ class ParakeetWsServer {
       readyResolve(false);
     });
 
+    const launchSocketDir = this.socketDir;
     child.on("close", (code) => {
       exitCode = code;
       debugLogger.debug("parakeet-ws process exited", { code });
@@ -236,33 +343,34 @@ class ParakeetWsServer {
       if (this.process === child) {
         this.ready = false;
         this.process = null;
+        this.sandbox = null;
         this.stopHealthCheck();
         sidecarPidFile.clear("parakeet");
+        // Only this launch's directory, and only while no newer launch replaced it.
+        if (launchSocketDir && this.socketDir === launchSocketDir) this._closeSocket();
       }
       readyResolve(false);
     });
 
+    if (sandbox) {
+      await runHandshake(child, sandbox, { output: () => stderrOutput.toString() });
+      debugLogger.debug("parakeet-ws running inside its sandbox");
+    }
     try {
       await this._waitForReady(readyFromStderr, () => ({
         stderr: stderrOutput.toString(),
         exitCode,
       }));
     } catch (error) {
-      if (!listenedBeyondLoopback) throw error;
+      if (!listenedElsewhere) throw error;
+      const onSocket = Boolean(this.socketPath); // stop() clears it
       await this.stop();
       throw new Error(
-        `sherpa-onnx ${runtime} WS server did not report a 127.0.0.1-only listener; stopped it`
+        onSocket
+          ? `sherpa-onnx ${runtime} WS server did not report its Unix socket listener; stopped it`
+          : `sherpa-onnx ${runtime} WS server did not report a 127.0.0.1-only listener; stopped it`
       );
     }
-    this._startHealthCheck();
-
-    debugLogger.info("parakeet-ws server started successfully", {
-      port: this.port,
-      model: modelName,
-      runtime,
-    });
-
-    await this._warmUp();
   }
 
   async _warmUp() {
@@ -374,7 +482,7 @@ class ParakeetWsServer {
         reject(new Error("parakeet-ws transcription timed out"));
       }, timeoutMs);
 
-      const ws = new WebSocket(`ws://127.0.0.1:${this.port}`);
+      const ws = new WebSocket(this._wsUrl());
 
       // Closing the socket drops this request; the server finishes its
       // in-flight decode of the segment on its own (bounded by the 15s cap).
@@ -518,7 +626,7 @@ class ParakeetWsServer {
     let truncated = false;
     let lastEmitted = "";
 
-    const ws = new WebSocket(`ws://127.0.0.1:${this.port}`);
+    const ws = new WebSocket(this._wsUrl());
 
     const clearIdleTimer = () => {
       if (idleTimer) {
@@ -641,10 +749,12 @@ class ParakeetWsServer {
   }
 
   async stop() {
+    this.stopCount += 1;
     this.stopHealthCheck();
 
     if (!this.process) {
       this.ready = false;
+      this._closeSocket();
       return;
     }
 
@@ -658,7 +768,9 @@ class ParakeetWsServer {
 
     this.process = null;
     this.ready = false;
+    this.sandbox = null;
     this.port = null;
+    this._closeSocket();
     this.modelName = null;
     this.modelDir = null;
     this.modelRuntime = "offline";
@@ -671,6 +783,8 @@ class ParakeetWsServer {
       running: this.ready && this.process !== null,
       starting: this.startupPromise !== null,
       port: this.port,
+      transport: this.socketPath ? "unix" : "tcp",
+      sandbox: this.sandbox,
       modelName: this.modelName || this.startingModelName,
     };
   }

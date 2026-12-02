@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const Module = require("node:module");
-const { QdrantClient } = require("@qdrant/js-client-rest");
 
 function loadIndex() {
   const modulePath = require.resolve("../../src/helpers/vectorIndex");
@@ -47,10 +46,7 @@ async function setup(t, { points = [], status = 200 } = {}) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const loaded = loadIndex();
-  loaded.index.client = new QdrantClient({
-    url: `http://127.0.0.1:${server.address().port}`,
-    checkCompatibility: false,
-  });
+  loaded.index.init({ port: server.address().port });
   return { ...loaded, requests };
 }
 

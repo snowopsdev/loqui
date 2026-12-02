@@ -2,7 +2,10 @@
 // with service.unix_socket_path set and gRPC off, and checks that it holds no
 // TCP listener and stores and finds vectors through the socket. It also checks
 // that Qdrant refuses a socket path that already exists and leaves it alone.
-// It checks where the server listens, not egress isolation.
+// It checks where the server listens, not egress isolation. It also runs
+// Qdrant inside its sandbox (resources/sandbox/qdrant.sb), started through the
+// handshake as the app does, which needs the launcher and check that
+// prepare-platform builds.
 //
 // macOS only. Opt in with LOQUI_QDRANT_SOCKET_TEST=1 after the build.
 const test = require("node:test");
@@ -11,7 +14,8 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync, spawn } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
+const { planEngineSandbox, runHandshake, spawnEngine } = require("../../src/helpers/engineSandbox");
 
 const ENABLED = process.env.LOQUI_QDRANT_SOCKET_TEST === "1";
 const ROOT = path.join(__dirname, "..", "..");
@@ -63,15 +67,16 @@ function tcpListeners(pid) {
 
 // A config like the one qdrantManager writes, with the REST API on a socket
 // and gRPC off. The TCP port is set so a binary that ignores the socket
-// option would visibly listen on it.
-function startQdrant(t, dir, socketPath) {
+// option would visibly listen on it. `sandbox` is a plan from
+// planEngineSandbox, or null to start Qdrant directly.
+function startQdrant(t, dir, socketPath, { storageDir = dir, sandbox = null } = {}) {
   const configPath = path.join(dir, "config.yaml");
   fs.writeFileSync(
     configPath,
     [
       "storage:",
-      `  storage_path: ${JSON.stringify(path.join(dir, "storage"))}`,
-      `  snapshots_path: ${JSON.stringify(path.join(dir, "snapshots"))}`,
+      `  storage_path: ${JSON.stringify(path.join(storageDir, "storage"))}`,
+      `  snapshots_path: ${JSON.stringify(path.join(storageDir, "snapshots"))}`,
       "service:",
       "  host: 127.0.0.1",
       "  http_port: 6399",
@@ -82,7 +87,7 @@ function startQdrant(t, dir, socketPath) {
       "",
     ].join("\n")
   );
-  const child = spawn(BINARY, ["--disable-telemetry", "--config-path", configPath], {
+  const child = spawnEngine(sandbox, BINARY, ["--disable-telemetry", "--config-path", configPath], {
     cwd: dir,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -163,13 +168,64 @@ test(
     const existing = path.join(dir, "taken.sock");
     fs.writeFileSync(existing, "not Qdrant's");
     const state = startQdrant(t, dir, existing);
+    let timer;
     const code = await Promise.race([
       state.exited,
-      new Promise((resolve) => setTimeout(() => resolve("still running"), 30000)),
+      new Promise((resolve) => (timer = setTimeout(() => resolve("still running"), 30000))),
     ]);
+    clearTimeout(timer);
     t.diagnostic(`exit: ${code}`);
     assert.notEqual(code, "still running");
     assert.match(state.output, /already exists; refusing to replace it/);
     assert.equal(fs.readFileSync(existing, "utf8"), "not Qdrant's");
+  }
+);
+
+test(
+  "the built Qdrant works on its Unix socket inside its sandbox",
+  {
+    skip: SKIP,
+    timeout: 120000,
+  },
+  async (t) => {
+    const dir = tempDir(t);
+    const storageDir = tempDir(t);
+    const socket = path.join(dir, "q.sock");
+    const plan = planEngineSandbox({
+      engine: "qdrant",
+      binaryPath: BINARY,
+      files: { STORAGE: storageDir },
+      workDir: dir,
+      socketPath: socket,
+    });
+    assert.equal(plan.reason, undefined, plan.reason);
+    const state = startQdrant(t, dir, socket, { storageDir, sandbox: plan });
+
+    // Main checked the sandbox before Qdrant ran.
+    await runHandshake(state.child, plan, { output: () => state.output });
+    await waitForReady(socket, state);
+    const report = execFileSync(plan.check, [String(state.child.pid)], { encoding: "utf8" });
+    t.diagnostic(`macos-sandbox-check: ${report.trim().split("\n").join(" ")}`);
+    assert.match(report, /^sandboxed=yes$/m);
+    assert.deepEqual(tcpListeners(state.child.pid), []);
+
+    await call(socket, "PUT", "/collections/notes", {
+      vectors: { size: 4, distance: "Cosine" },
+    });
+    await call(socket, "PUT", "/collections/notes/points?wait=true", {
+      points: [
+        { id: 1, vector: [1, 0, 0, 0], payload: { space_id: 1 } },
+        { id: 2, vector: [0, 1, 0, 0], payload: { space_id: 2 } },
+      ],
+    });
+    const { points } = await call(socket, "POST", "/collections/notes/points/query", {
+      query: [0.9, 0.1, 0, 0],
+      limit: 1,
+      filter: { must: [{ key: "space_id", match: { value: 2 } }] },
+    });
+    assert.equal(points[0].id, 2);
+    await call(socket, "POST", "/collections/notes/points/delete?wait=true", { points: [2] });
+    // What Qdrant wrote is in the storage the sandbox gave it.
+    assert.ok(fs.existsSync(path.join(storageDir, "storage", "collections", "notes")));
   }
 );

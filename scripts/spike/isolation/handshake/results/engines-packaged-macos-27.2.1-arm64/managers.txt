@@ -1,0 +1,52 @@
+macos=27.2.1 electron_node=24.22.3
+whisper-cold: start_s=6.19 sandbox={"active":true} transport=unix port=null
+whisper-cold: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/whisper-server.app/Contents/MacOS/whisper-server-darwin-arm64
+whisper-cold: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+whisper-cold: inet_sockets=0
+whisper-cold: result="And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country." work_s=0.42
+whisper-warm1: start_s=0.21 sandbox={"active":true} transport=unix port=null
+whisper-warm1: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/whisper-server.app/Contents/MacOS/whisper-server-darwin-arm64
+whisper-warm1: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+whisper-warm1: inet_sockets=0
+whisper-warm1: result="And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country." work_s=0.07
+whisper-warm2: start_s=0.21 sandbox={"active":true} transport=unix port=null
+whisper-warm2: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/whisper-server.app/Contents/MacOS/whisper-server-darwin-arm64
+whisper-warm2: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+whisper-warm2: inet_sockets=0
+whisper-warm2: result="And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country." work_s=0.07
+sherpa-offline: start_s=0.69 sandbox={"active":true} transport=unix port=null
+sherpa-offline: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/sherpa-onnx-ws-darwin-arm64
+sherpa-offline: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+sherpa-offline: inet_sockets=0
+sherpa-offline: result="And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country." work_s=0.18
+sherpa-online: start_s=0.81 sandbox={"active":true} transport=unix port=null
+sherpa-online: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/sherpa-onnx-online-ws-darwin-arm64
+sherpa-online: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+sherpa-online: inet_sockets=0
+sherpa-online: result="And so, my fellow Americans Ask not what your country can do for you. Ask what you can do for your country" work_s=0.68
+qdrant: start_s=0.12 sandbox={"active":true} transport=unix port=null
+qdrant: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/qdrant-darwin-arm64
+qdrant: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+qdrant: inet_sockets=0
+qdrant: result={"query":[2,3],"filtered":[3],"after_delete":[2,1]} work_s=0.35
+qdrant-again: start_s=0.15 sandbox={"active":true} transport=unix port=null
+qdrant-again: process=HOME/Projects/d16-spike/bundles/repo/dist/mac-arm64/Loqui.app/Contents/Resources/bin/qdrant-darwin-arm64
+qdrant-again: macos-sandbox-check sandboxed=yes network-outbound(no filter)=denied network-bind(no filter)=denied network-inbound(no filter)=denied mach-lookup(no filter)=denied file-read-data(no filter)=denied
+qdrant-again: inet_sockets=0
+qdrant-again: result={"query":[2,3],"filtered":[3],"after_delete":[2,1]} work_s=0.36
+qdrant storage: snapshots storage
+whisper-allow-all-profile: start_s=6.41 sandbox={"active":false,"reason":"the sandbox is too loose: network-outbound=allowed network-bind=allowed network-inbound=allowed"} transport=unix port=null
+whisper-allow-all-profile: process=USER_DIRS/T/d16eng-9ZRQ26/Resources/bin/whisper-server.app/Contents/MacOS/whisper-server-darwin-arm64
+whisper-allow-all-profile: macos-sandbox-check sandboxed=no network-outbound(no filter)=allowed network-bind(no filter)=allowed network-inbound(no filter)=allowed mach-lookup(no filter)=allowed file-read-data(no filter)=allowed
+whisper-allow-all-profile: inet_sockets=0
+whisper-allow-all-profile: result="And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country." work_s=0.07
+sherpa-offline-allow-all-profile: start_s=1.19 sandbox={"active":false,"reason":"the sandbox is too loose: network-outbound=allowed network-bind=allowed network-inbound=allowed"} transport=unix port=null
+sherpa-offline-allow-all-profile: process=USER_DIRS/T/d16eng-9ZRQ26/Resources/bin/sherpa-onnx-ws-darwin-arm64
+sherpa-offline-allow-all-profile: macos-sandbox-check sandboxed=no network-outbound(no filter)=allowed network-bind(no filter)=allowed network-inbound(no filter)=allowed mach-lookup(no filter)=allowed file-read-data(no filter)=allowed
+sherpa-offline-allow-all-profile: inet_sockets=0
+sherpa-offline-allow-all-profile: result="And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country." work_s=0.20
+qdrant-allow-all-profile: start_s=0.64 sandbox={"active":false,"reason":"the sandbox is too loose: network-outbound=allowed network-bind=allowed network-inbound=allowed"} transport=unix port=null
+qdrant-allow-all-profile: process=USER_DIRS/T/d16eng-9ZRQ26/Resources/bin/qdrant-darwin-arm64
+qdrant-allow-all-profile: macos-sandbox-check sandboxed=no network-outbound(no filter)=allowed network-bind(no filter)=allowed network-inbound(no filter)=allowed mach-lookup(no filter)=allowed file-read-data(no filter)=allowed
+qdrant-allow-all-profile: inet_sockets=0
+qdrant-allow-all-profile: result={"query":[2,3],"filtered":[3],"after_delete":[2,1]} work_s=0.36

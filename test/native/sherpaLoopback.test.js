@@ -1,7 +1,10 @@
 // Starts the patched sherpa-onnx WebSocket servers from resources/bin with
 // two small pinned models and checks where they listen: 127.0.0.1 by default,
 // or only a Unix socket with --unix-socket. This covers the
-// binaries' bind address only; it is not evidence of egress isolation.
+// binaries' bind address only; it is not evidence of egress isolation. On
+// macOS it also runs them on a Unix socket inside their sandbox
+// (resources/sandbox/sherpa-onnx.sb), started through the handshake as the app
+// does, which needs the launcher and check that prepare-platform builds.
 //
 // Opt in with LOQUI_SHERPA_LOOPBACK_TEST=1 after scripts/build-sherpa-websocket.js.
 // Models are fetched (SHA-256 checked) into LOQUI_SHERPA_TEST_MODEL_DIR, or
@@ -13,7 +16,7 @@ const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync, spawn } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const WebSocket = require("ws");
 const { BINARIES, BIN_DIR } = require("../../scripts/download-sherpa-onnx");
 const {
@@ -21,6 +24,7 @@ const {
   UNIX_SOCKET_LISTEN_MARKER,
   isLoopbackSherpaBinary,
 } = require("../../src/helpers/sherpaLoopback");
+const { planEngineSandbox, runHandshake, spawnEngine } = require("../../src/helpers/engineSandbox");
 
 const ENABLED = process.env.LOQUI_SHERPA_LOOPBACK_TEST === "1";
 const PLATFORM_ARCH = `${process.platform}-${process.arch}`;
@@ -78,9 +82,10 @@ function freeLoopbackPort() {
   });
 }
 
-function startServer(binary, args, cwd) {
+// `sandbox` is a plan from planEngineSandbox, or null to start the server directly.
+function startServer(binary, args, cwd, sandbox = null) {
   // The servers append a websocketpp access log to ./log.txt.
-  const child = spawn(binary, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawnEngine(sandbox, binary, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
   let stderr = "";
   const ready = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no startup line: ${stderr}`)), 60000);
@@ -329,6 +334,58 @@ for (const runtime of ["offline", "online"]) {
       const listeners = listListeners(child.pid);
       t.diagnostic(`pid ${child.pid} TCP listeners: ${JSON.stringify(listeners)}`);
       assert.deepEqual(listeners, []);
+
+      const messages = await PROTOCOLS[runtime](`ws+unix://${socket}`);
+      assert.ok(messages.length > 0);
+    }
+  );
+}
+
+for (const runtime of ["offline", "online"]) {
+  test(
+    `the patched ${runtime} sherpa-onnx server works on its Unix socket inside its sandbox`,
+    {
+      skip:
+        (!ENABLED && "set LOQUI_SHERPA_LOOPBACK_TEST=1 to start the native servers") ||
+        (process.platform !== "darwin" && "the engine sandbox is macOS only"),
+      timeout: 180000,
+    },
+    async (t) => {
+      const config = BINARIES[PLATFORM_ARCH];
+      const binary = path.join(
+        BIN_DIR,
+        runtime === "online" ? config.onlineOutputName : config.outputName
+      );
+      const modelDir = await ensureModel(MODELS[runtime]);
+      const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "sherpa-sandbox-")));
+      const socket = path.join(cwd, "s.sock");
+      const plan = planEngineSandbox({
+        engine: "sherpa-onnx",
+        binaryPath: binary,
+        files: { DATA: modelDir },
+        workDir: cwd,
+        socketPath: socket,
+      });
+      assert.equal(plan.reason, undefined, plan.reason);
+      const { child, ready } = startServer(
+        binary,
+        [...MODELS[runtime].args(modelDir), `--unix-socket=${socket}`, "--num-threads=1"],
+        cwd,
+        plan
+      );
+      ready.catch(() => {});
+      t.after(async () => {
+        await stopServer(child);
+        fs.rmSync(cwd, { recursive: true, force: true });
+      });
+
+      // Main checked the sandbox before the server ran.
+      await runHandshake(child, plan);
+      assert.equal(await ready, `${UNIX_SOCKET_LISTEN_MARKER}${socket}`);
+      const report = execFileSync(plan.check, [String(child.pid)], { encoding: "utf8" });
+      t.diagnostic(`macos-sandbox-check: ${report.trim().split("\n").join(" ")}`);
+      assert.match(report, /^sandboxed=yes$/m);
+      assert.deepEqual(listListeners(child.pid), []);
 
       const messages = await PROTOCOLS[runtime](`ws+unix://${socket}`);
       assert.ok(messages.length > 0);

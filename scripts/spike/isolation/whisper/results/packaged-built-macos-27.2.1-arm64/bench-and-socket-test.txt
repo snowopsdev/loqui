@@ -1,0 +1,35 @@
+# Head-to-head, unsandboxed over TCP 127.0.0.1, on AC power: OpenWhispr's
+# 0.0.10 darwin-arm64 release ("theirs") against the whisper-server from a
+# Loqui.app built the way platform CI builds it ("ours"). Same ggml-base.en
+# model, -t 4, the same 12.1 s clip spoken by `say`, temperature 0. After one
+# warm-up request, five /inference requests per server; two rounds.
+# Then test/native/whisperServerSocket.test.js on the same build.
+audio_s=12.113563 power='AC Power'
+round1 theirs: times_s= 0.089062 0.089024 0.090278 0.089109 0.089154 median_s=0.089109 gpu="GPU name:   MTL0 (Apple M5 Pro)" text=Local transcription keeps every word on this computer.
+ The quick brown fox jumps over the lazy dog, and the five
+ boxing wizards jump quickly
+ while the patient listener writes down each sentence
+ exactly as it was spoken.
+round1 ours: times_s= 0.083196 0.082548 0.082515 0.082715 0.082472 median_s=0.082548 gpu="GPU name:   MTL0 (Apple M5 Pro)" text=Local transcription keeps every word on this computer.
+ The quick brown fox jumps over the lazy dog, and the five
+ boxing wizards jump quickly
+ while the patient listener writes down each sentence
+ exactly as it was spoken.
+round2 theirs: times_s= 0.090068 0.089360 0.089264 0.088856 0.090161 median_s=0.089360 gpu="GPU name:   MTL0 (Apple M5 Pro)" text=Local transcription keeps every word on this computer.
+ The quick brown fox jumps over the lazy dog, and the five
+ boxing wizards jump quickly
+ while the patient listener writes down each sentence
+ exactly as it was spoken.
+round2 ours: times_s= 0.082923 0.083137 0.082646 0.082207 0.082218 median_s=0.082646 gpu="GPU name:   MTL0 (Apple M5 Pro)" text=Local transcription keeps every word on this computer.
+ The quick brown fox jumps over the lazy dog, and the five
+ boxing wizards jump quickly
+ while the patient listener writes down each sentence
+ exactly as it was spoken.
+
+== native test
+✔ the built whisper-server can listen on a Unix socket alone (6652.179459ms)
+ℹ pid 96779 TCP listeners: []
+ℹ /inference 200: {"text":""}
+ℹ pass 1
+ℹ fail 0
+native_s=7

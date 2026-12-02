@@ -58,6 +58,10 @@ jobs:
           I18N_STRICT: "1"
   build:
     needs: validate
+    # platform.yml asks for actions: read; a release run neither packs nor reuses engine builds.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/platform.yml
   sign:
     needs: [validate, build]

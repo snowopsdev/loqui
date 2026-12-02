@@ -9,11 +9,12 @@ const { execFileSync } = require("node:child_process");
 // reads product.json; package-smoke.cjs compares the shipped artwork). The three
 // helpers are required by the runtime download, afterPack and sherpa loopback
 // build scripts, test/native holds the loopback check platform.yml runs, and
-// quality.yml decides when platform.yml runs at all.
+// quality.yml decides when platform.yml runs at all. scripts/spike holds
+// measurements and Mac-only harnesses that no build or CI step runs.
 const PLATFORM_HELPERS = ["parakeetCapability", "sherpaLoopback", "whisperCppRelease"];
 const PLATFORM_PATHS = new RegExp(
   [
-    "^(?:native/|resources/|scripts/|test/native/|src/(?:assets|config)/",
+    "^(?:native/|resources/|scripts/(?!spike/)|test/native/|src/(?:assets|config)/",
     `src/helpers/(?:${PLATFORM_HELPERS.join("|")})\\.js$`,
     "package(?:-lock)?\\.json$|electron-builder\\.(?:json|cjs)$|runtime-assets\\.json$",
     "\\.node-version$|\\.github/workflows/(?:platform|quality)\\.yml$)",

@@ -29,7 +29,15 @@ function builtCheckout(t) {
   return root;
 }
 
-function fakeGh({ caches = [], pulls = [], runs = [], artifacts = {}, downloads = {} }) {
+function fakeGh({
+  caches = [],
+  pulls = [],
+  runs = [],
+  commits = {},
+  compares = {},
+  artifacts = {},
+  downloads = {},
+}) {
   const calls = [];
   const gh = (args) => {
     calls.push(args);
@@ -58,6 +66,10 @@ function fakeGh({ caches = [], pulls = [], runs = [], artifacts = {}, downloads 
     }
     const runById = /actions\/runs\/(\d+)$/.exec(url);
     if (runById) return JSON.stringify(runs.find((run) => String(run.id) === runById[1]));
+    const commit = /commits\/(\w+)$/.exec(url);
+    if (commit) return JSON.stringify({ parents: commits[commit[1]].map((sha) => ({ sha })) });
+    const compare = /compare\/(\w+)\.\.\.(\w+)$/.exec(url);
+    if (compare) return JSON.stringify({ status: compares[compare[1]] || "diverged" });
     const run = /actions\/runs\/(\d+)\/artifacts/.exec(url);
     if (run) return JSON.stringify({ artifacts: artifacts[run[1]] || [] });
     throw new Error(`unexpected gh ${args.join(" ")}`);
@@ -81,11 +93,24 @@ test("a pull request packs only the engine builds main has no cache for", (t) =>
   assert.match(entries, /^\.cache\/qdrant\/darwin-arm64\/out\/qdrant$/m);
 });
 
+const HEAD = "h".repeat(40);
+const MERGE = "m".repeat(40);
+// The commit a pull request run checked out: GitHub's merge of the head into a base.
+const builtOn = (number, sha) => ({
+  ...ciRun,
+  referenced_workflows: [
+    {
+      path: `${REPO}/.github/workflows/platform.yml@${sha}`,
+      ref: `refs/pull/${number}/merge`,
+      sha,
+    },
+  ],
+});
 const ciRun = {
   event: "pull_request",
   path: ".github/workflows/quality.yml",
   conclusion: "success",
-  head_sha: "h".repeat(40),
+  head_sha: HEAD,
   head_repository: { full_name: REPO },
 };
 
@@ -95,27 +120,31 @@ function mergedSetup(t, { headRepo = REPO } = {}) {
   pack({ keys: KEYS, repo: REPO, outDir: archives, root: built, gh: fakeGh({}).gh, log: () => {} });
   const files = fs.readdirSync(archives).map((file) => path.join(archives, file));
   const name = "engine-builds-macOS-ARM64";
+  // Each run but #2 is newer and has the same artifact, so taking any of them fails the test.
+  const runs = [
+    { ...builtOn(7, "c".repeat(40)), id: 2 },
+    { ...builtOn(7, "c".repeat(40)), id: 3, conclusion: "failure" },
+    // The same head merged into a base main never had.
+    { ...builtOn(7, "e".repeat(40)), id: 4 },
+    // A fork can push the same commit.
+    { ...builtOn(7, "c".repeat(40)), id: 5, head_repository: { full_name: "fork/loqui" } },
+    // Another pull request with the same head.
+    { ...builtOn(8, "c".repeat(40)), id: 6 },
+  ];
   return fakeGh({
     pulls: [
       {
         number: 7,
         merged_at: "2026-12-02T00:00:00Z",
-        merge_commit_sha: "m".repeat(40),
-        head: { sha: "h".repeat(40), repo: { full_name: headRepo } },
+        merge_commit_sha: MERGE,
+        head: { sha: HEAD, repo: { full_name: headRepo } },
       },
     ],
-    runs: [
-      // A fork can push the same commit; its run must not be used.
-      { ...ciRun, id: 1, head_repository: { full_name: "fork/loqui" } },
-      { ...ciRun, id: 2 },
-      { ...ciRun, id: 3, conclusion: "failure" },
-    ],
-    artifacts: {
-      1: [{ name, expired: false }],
-      2: [{ name, expired: false }],
-      3: [{ name, expired: false }],
-    },
-    downloads: { 1: [], 2: files, 3: [] },
+    runs,
+    commits: { ["c".repeat(40)]: ["b".repeat(40), HEAD], ["e".repeat(40)]: ["x".repeat(40), HEAD] },
+    compares: { ["b".repeat(40)]: "ahead" },
+    artifacts: Object.fromEntries(runs.map((run) => [run.id, [{ name, expired: false }]])),
+    downloads: Object.fromEntries(runs.map((run) => [run.id, files])),
   });
 }
 
@@ -126,7 +155,7 @@ test("the push that merges a pull request restores the builds its cache missed",
     keys: KEYS,
     hits: { sherpa: "true", qdrant: "" },
     repo: REPO,
-    sha: "m".repeat(40),
+    sha: MERGE,
     name: "engine-builds-macOS-ARM64",
     root,
     gh,
@@ -146,7 +175,7 @@ test("the push that merges a pull request restores the builds its cache missed",
 test("nothing is fetched when every cache hit or the merge came from a fork", (t) => {
   const root = tempDir(t, "engine-main-");
   const hit = mergedSetup(t);
-  const options = { keys: KEYS, repo: REPO, sha: "m".repeat(40), root, log: () => {} };
+  const options = { keys: KEYS, repo: REPO, sha: MERGE, root, log: () => {} };
   assert.deepEqual(fetch({ ...options, hits: { sherpa: "true", qdrant: "true" }, gh: hit.gh }), []);
   assert.deepEqual(hit.calls, []);
   const fork = mergedSetup(t, { headRepo: "fork/loqui" });

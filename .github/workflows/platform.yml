@@ -110,6 +110,8 @@ jobs:
           ENGINE_KEYS: ${{ toJSON(steps.engine_keys.outputs) }}
         run: node scripts/ci-engine-builds.cjs pack "$RUNNER_TEMP/engine-builds"
       - if: steps.engine_pack.outputs.count > 0
+        # Only saves main a rebuild, so a failed upload does not fail the build.
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: engine-builds-${{ runner.os }}-${{ runner.arch }}

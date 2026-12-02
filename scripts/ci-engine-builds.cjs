@@ -85,11 +85,28 @@ function mergedPullRequest(gh, repo, sha) {
   );
 }
 
-// Successful CI runs of that pull request's merged head, newest first. They
-// are found through the commit's check runs: the run list's filters lag
-// behind new runs. A fork can open a pull request with the same commit, so
-// only runs from this repository count.
-function pullRequestRuns(gh, repo, headSha) {
+// Whether this run built the merged pull request on a base already in main.
+// A pull_request run builds GitHub's merge of the head into the base as the
+// base was then; GitHub records that commit as the run's platform.yml ref. A
+// run for the same head against another base, or for another pull request,
+// built a tree main never had, so it does not count.
+function builtFromMain(gh, repo, run, pull, mergeSha) {
+  const workflow = (run.referenced_workflows || []).find((ref) =>
+    ref.path?.startsWith(`${repo}/.github/workflows/platform.yml@`)
+  );
+  if (workflow?.ref !== `refs/pull/${pull.number}/merge` || !workflow.sha) return false;
+  const parents = ghJson(gh, [`repos/${repo}/commits/${workflow.sha}`]).parents.map((p) => p.sha);
+  if (parents.length !== 2 || parents[1] !== pull.head.sha) return false;
+  const compare = ghJson(gh, [`repos/${repo}/compare/${parents[0]}...${mergeSha}`]);
+  return compare.status === "ahead" || compare.status === "identical";
+}
+
+// Successful CI runs of the merged pull request's head that built it on main,
+// newest first. They are found through the commit's check runs: the run list's
+// filters lag behind new runs. A fork can open a pull request with the same
+// commit, so only runs from this repository count.
+function pullRequestRuns(gh, repo, pull, mergeSha) {
+  const headSha = pull.head.sha;
   const checks = ghJson(gh, [`repos/${repo}/commits/${headSha}/check-runs?per_page=100`]);
   const ids = new Set(
     checks.check_runs
@@ -105,7 +122,8 @@ function pullRequestRuns(gh, repo, headSha) {
         run.path === `.github/workflows/${WORKFLOW}` &&
         run.conclusion === "success" &&
         run.head_sha === headSha &&
-        run.head_repository?.full_name === repo
+        run.head_repository?.full_name === repo &&
+        builtFromMain(gh, repo, run, pull, mergeSha)
     )
     .sort((a, b) => b.id - a.id);
 }
@@ -135,7 +153,13 @@ function restore({ keys, ids, downloaded, root = ROOT, log = console.log }) {
     const dir = engineDir(id);
     assertArchiveWithin(file, dir);
     fs.rmSync(path.join(root, dir), { recursive: true, force: true });
-    execFileSync("tar", ["-xzf", file, "-C", root]);
+    try {
+      execFileSync("tar", ["-xzf", file, "-C", root]);
+    } catch (error) {
+      // A partial directory could hold a stamp without its binaries.
+      fs.rmSync(path.join(root, dir), { recursive: true, force: true });
+      throw error;
+    }
     log(`Restored ${dir} from the pull request's build`);
     restored.push(id);
   }
@@ -159,7 +183,7 @@ function fetch({
     log(`${sha} did not merge a pull request from ${repo}; nothing to reuse`);
     return [];
   }
-  for (const run of pullRequestRuns(gh, repo, pull.head.sha)) {
+  for (const run of pullRequestRuns(gh, repo, pull, sha)) {
     const artifacts = ghJson(gh, [
       `repos/${repo}/actions/runs/${run.id}/artifacts?name=${encodeURIComponent(name)}`,
     ]).artifacts.filter((artifact) => artifact.name === name && !artifact.expired);
@@ -173,7 +197,7 @@ function fetch({
       fs.rmSync(downloaded, { recursive: true, force: true });
     }
   }
-  log(`#${pull.number} uploaded no engine builds; compiling`);
+  log(`No run of #${pull.number} that built it on main uploaded engine builds; compiling`);
   return [];
 }
 
@@ -203,6 +227,7 @@ module.exports = {
   ENGINE_DIRS,
   artifactName,
   assertArchiveWithin,
+  builtFromMain,
   fetch,
   mainHasCache,
   mergedPullRequest,

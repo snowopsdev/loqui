@@ -17,7 +17,8 @@ const path = require("node:path");
 
 const { CHECK, LAUNCHER, launchParams } = require("./harness/fakeEngineSandbox");
 
-const cacheRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loqui-engine-cache-"));
+// Real path: the sandbox plan resolves STORAGE, and macOS /var is /private/var.
+const cacheRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "loqui-engine-cache-")));
 process.env.LOQUI_CACHE_ROOT = cacheRoot;
 test.after(() => fs.rmSync(cacheRoot, { recursive: true, force: true }));
 

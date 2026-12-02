@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const Module = require("node:module");
-const { QdrantRestClient } = require("../../src/helpers/qdrantRestClient");
 
 function loadIndex() {
   const modulePath = require.resolve("../../src/helpers/vectorIndex");

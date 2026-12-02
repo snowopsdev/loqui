@@ -363,9 +363,10 @@ class ParakeetWsServer {
       }));
     } catch (error) {
       if (!listenedElsewhere) throw error;
+      const onSocket = Boolean(this.socketPath); // stop() clears it
       await this.stop();
       throw new Error(
-        this.socketPath
+        onSocket
           ? `sherpa-onnx ${runtime} WS server did not report its Unix socket listener; stopped it`
           : `sherpa-onnx ${runtime} WS server did not report a 127.0.0.1-only listener; stopped it`
       );

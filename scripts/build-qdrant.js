@@ -161,8 +161,9 @@ async function buildQdrant({
   const toolsDir = path.join(workDir, "tools");
   const cargoHome = path.join(workDir, "cargo");
   const rustupHome = path.join(toolsDir, "rustup");
-  // Only the result and its stamp are kept between builds (and cached by CI);
-  // the source and target trees, several gigabytes, are removed after each build.
+  // The source and target trees, several gigabytes, are removed after each
+  // build. The toolchain, crate registry and protoc stay for the next local
+  // build; CI caches only the result and its stamp.
   const outDir = path.join(workDir, "out");
   const stampPath = path.join(outDir, "stamp.json");
   const builtPath = path.join(outDir, "qdrant");
@@ -189,6 +190,8 @@ async function buildQdrant({
     const protoc = await prepareProtoc(toolsDir);
     const rustup = findRustup();
     const toolEnv = { ...process.env, RUSTUP_HOME: rustupHome, CARGO_HOME: cargoHome };
+    // Not even from the caller's shell: it breaks the proc-macro builds (see above).
+    delete toolEnv.MACOSX_DEPLOYMENT_TARGET;
     // rustup checks each component against the release manifest's SHA-256.
     run(
       rustup,

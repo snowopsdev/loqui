@@ -1,0 +1,17 @@
+   9 deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo
+   9 deny(1) file-read-data /private/etc/passwd
+   4 deny(1) mach-lookup com.apple.lsd.modifydb
+   2 deny(1) mach-lookup com.apple.windowserver.active
+   2 deny(1) mach-lookup com.apple.tccd.system
+   2 deny(1) mach-lookup com.apple.lsd.mapdb
+   2 deny(1) mach-lookup com.apple.DiskArbitration.diskarbitrationd
+   1 deny(1) network-outbound /private/var/run/syslog
+   1 deny(1) mach-lookup com.apple.system.notification_center
+   1 deny(1) mach-lookup com.apple.logd
+   1 deny(1) mach-lookup com.apple.analyticsd
+   1 deny(1) mach-lookup com.apple.CoreServices.coreservicesd
+   1 deny(1) file-read-data /dev/dtracehelper
+   1 deny(1) file-read-data /Library/Preferences/.GlobalPreferences.plist
+   1 deny(1) file-issue-extension target:USER_DIRS/C/io.github.snowopsdev.loqui.whisper-server/com.apple.metalfe extension-class:com.apple.app-sandbox.read-write
+   1 deny(1) file-issue-extension target:USER_DIRS/C/io.github.snowopsdev.loqui.whisper-server/com.apple.gpuarchiver extension-class:com.apple.app-sandbox.read-write
+   1 deny(1) file-issue-extension target:/private/tmp/d16pkg.cvrVHY/whisper-server.app/Contents/Resources extension-class:com.apple.app-sandbox.read

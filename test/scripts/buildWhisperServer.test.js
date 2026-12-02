@@ -9,9 +9,9 @@ const {
   SOURCE_URL,
   cmakeConfigureArgs,
   computeBuildStamp,
-  verifyImage,
 } = require("../../scripts/build-whisper-server");
 const { verifyMacWhisperServer } = require("../../scripts/afterPack");
+const { verifyStandaloneMacImage: verifyImage } = require("../../scripts/lib/native-image");
 const {
   WHISPER_CPP_TAG,
   WHISPER_UNIX_SOCKET_MARKER,

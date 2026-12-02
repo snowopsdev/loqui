@@ -1,0 +1,57 @@
+<jemalloc>: option background_thread currently supports pthread only
+           _                 _    
+  __ _  __| |_ __ __ _ _ __ | |_  
+ / _` |/ _` | '__/ _` | '_ \| __| 
+| (_| | (_| | | | (_| | | | | |_  
+ \__, |\__,_|_|  \__,_|_| |_|\__| 
+    |_|                           
+
+Version: 1.19.1
+Access web UI at http://localhost:19305/dashboard
+Agentic Skills: https://skills.qdrant.tech/
+
+2026-12-02T14:34:38.062052Z  WARN qdrant::settings: Config file not found: config/config
+2026-12-02T14:34:38.062066Z  WARN qdrant::settings: Config file not found: config/development
+2026-12-02T14:34:38.062137Z  INFO storage::content_manager::consensus::persistent: Initializing new raft state at RUNDIR/control-tcp/storage/raft_state.json
+2026-12-02T14:34:38.083739Z  INFO qdrant: Distributed mode disabled
+2026-12-02T14:34:38.083765Z  INFO qdrant: Telemetry reporting disabled
+2026-12-02T14:34:38.083865Z  INFO qdrant: gRPC endpoint disabled
+2026-12-02T14:34:38.084082Z  WARN qdrant::actix::web_ui: Static content folder for Web UI './static' does not exist
+2026-12-02T14:34:38.084099Z  INFO qdrant::actix: REST transport settings: keep_alive=5s, client_request_timeout=5s, client_disconnect_timeout=5s
+2026-12-02T14:34:38.084105Z  INFO qdrant::actix: TLS disabled for REST API
+2026-12-02T14:34:38.084147Z  INFO qdrant::actix: Qdrant HTTP listening on 19305
+2026-12-02T14:34:38.084155Z  INFO actix_server::builder: starting 17 workers
+2026-12-02T14:34:38.084162Z  INFO actix_server::server: Actix runtime found; starting in Actix runtime
+2026-12-02T14:34:38.084166Z  INFO actix_server::server: starting service: "actix-web-service-127.0.0.1:19305", workers: 17, listening on: 127.0.0.1:19305
+2026-12-02T14:34:38.306675Z  INFO storage::content_manager::toc::collection_meta_ops: Creating collection notes
+2026-12-02T14:34:38.624298Z  INFO actix_web::middleware::logger: 127.0.0.1 "PUT /collections/notes HTTP/1.1" 200 48 "-" "curl/8.7.1" 0.317727
+2026-12-02T14:34:38.659068Z  INFO actix_web::middleware::logger: 127.0.0.1 "PUT /collections/notes/points?wait=true HTTP/1.1" 200 83 "-" "curl/8.7.1" 0.007421
+2026-12-02T14:34:38.672743Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/count HTTP/1.1" 200 57 "-" "curl/8.7.1" 0.000223
+2026-12-02T14:34:38.685970Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 304 "-" "curl/8.7.1" 0.000549
+2026-12-02T14:34:38.744517Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/search HTTP/1.1" 200 293 "-" "curl/8.7.1" 0.000245
+2026-12-02T14:34:38.776304Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 181 "-" "curl/8.7.1" 0.000442
+2026-12-02T14:34:38.807650Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 303 "-" "curl/8.7.1" 0.000255
+2026-12-02T14:34:38.816783Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 304 "-" "curl/8.7.1" 0.000291
+2026-12-02T14:34:38.825781Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 304 "-" "curl/8.7.1" 0.000294
+2026-12-02T14:34:38.834961Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 304 "-" "curl/8.7.1" 0.000305
+2026-12-02T14:34:38.843527Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 304 "-" "curl/8.7.1" 0.000296
+2026-12-02T14:34:38.852165Z  INFO actix_web::middleware::logger: 127.0.0.1 "POST /collections/notes/points/query HTTP/1.1" 200 304 "-" "curl/8.7.1" 0.000274
+2026-12-02T14:34:38.887027Z  INFO actix_server::server: SIGTERM received; starting graceful shutdown
+2026-12-02T14:34:38.887054Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887054Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887073Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887061Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887064Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887067Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887069Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887077Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887069Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887080Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887088Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887054Z  INFO actix_server::accept: accept thread stopped
+2026-12-02T14:34:38.887090Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887092Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887091Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887094Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887110Z  INFO actix_server::worker: shutting down idle worker
+2026-12-02T14:34:38.887097Z  INFO actix_server::worker: shutting down idle worker

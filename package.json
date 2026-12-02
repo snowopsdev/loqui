@@ -41,6 +41,7 @@
     "download:sherpa-onnx:all": "node scripts/download-sherpa-onnx.js --all",
     "build:sherpa-websocket": "node scripts/build-sherpa-websocket.js",
     "build:whisper-server": "node scripts/build-whisper-server.js",
+    "build:qdrant": "node scripts/build-qdrant.js",
     "download:yt-dlp": "node scripts/download-yt-dlp.js --current",
     "download:yt-dlp:all": "node scripts/download-yt-dlp.js --all",
     "download:meeting-aec-helper": "node scripts/download-meeting-aec-helper.js --current",

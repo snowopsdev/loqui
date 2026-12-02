@@ -72,12 +72,12 @@ test("every download keeps --force so no stale binary skips SHA-256 verification
   for (const [file, , only] of DOWNLOADS) {
     if (!only || only === "darwin") assert.ok(args[file].includes("--force"), file);
   }
-  for (const file of ["download-sherpa-onnx", "download-qdrant"])
-    assert.deepEqual(args[file], ["--current", "--force"], file);
+  assert.deepEqual(args["download-sherpa-onnx"], ["--current", "--force"]);
   assert.deepEqual(args["download-minilm"], ["--for-build", "--force"]);
   assert.ok("build-macos-audio-tap" in args && !("build-linux-key-listener" in args));
-  // macOS builds whisper-server from source; Linux downloads OpenWhispr's build.
+  // macOS builds whisper-server and Qdrant from source; Linux downloads the upstream builds.
   assert.ok("build-whisper-server" in args && !("download-whisper-cpp" in args));
+  assert.ok("build-qdrant" in args && !("download-qdrant" in args));
 });
 
 test("a failed step fails the run only after its siblings settle, naming every failure", async () => {

@@ -29,6 +29,7 @@ const {
   isUnixSocketSherpaBinary,
 } = require("../src/helpers/sherpaLoopback");
 const { isUnixSocketWhisperBinary } = require("../src/helpers/whisperCppRelease");
+const { isUnixSocketQdrantBinary } = require("../src/helpers/qdrantRelease");
 const { readNativeImage } = require("./lib/native-image");
 const { enforceGlibcFloor, findBundleSearchPathEscapes } = require("./lib/bundle-native-checks");
 const { buildMacEngineBundle, sealMacEngineBundle } = require("./lib/mac-engine-bundles");
@@ -370,11 +371,21 @@ function verifyMacWhisperServer(binDir, platformArch) {
   }
 }
 
+function verifyMacQdrant(binDir, platformArch) {
+  const binaryPath = path.join(binDir, `qdrant-${platformArch}`);
+  if (!isUnixSocketQdrantBinary(binaryPath)) {
+    throw new Error(
+      `afterPack: ${binaryPath} is missing or not the Unix socket build; run scripts/build-qdrant.js`
+    );
+  }
+}
+
 function bundleMacMetalEngines(context) {
   if (context.electronPlatformName !== "darwin") return;
   const binDir = path.join(resolveResourcesDir(context), "bin");
   const platformArch = `darwin-${Arch[context.arch]}`;
   verifyMacWhisperServer(binDir, platformArch);
+  verifyMacQdrant(binDir, platformArch);
   for (const engine of Object.keys(MAC_ENGINE_BUNDLES)) {
     const built = buildMacEngineBundle(binDir, {
       engine,
@@ -407,3 +418,4 @@ exports.default = async function (context) {
 exports.verifyBundledSearchPaths = verifyBundledSearchPaths;
 exports.verifyLoopbackSherpaServers = verifyLoopbackSherpaServers;
 exports.verifyMacWhisperServer = verifyMacWhisperServer;
+exports.verifyMacQdrant = verifyMacQdrant;

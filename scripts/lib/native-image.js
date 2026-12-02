@@ -296,6 +296,24 @@ function readNativeImage(image) {
   return null;
 }
 
+// A macOS executable that must stand alone: one arm64 image that loads only the
+// OS's own libraries and frameworks, nothing beside it and nothing from the
+// build machine.
+function verifyStandaloneMacImage(buffer) {
+  const image = readNativeImage(buffer);
+  if (image?.format !== "macho") throw new Error("is not a Mach-O image");
+  if (image.slices.length !== 1 || image.slices[0].arch !== "arm64") {
+    throw new Error(`has architectures ${image.slices.map((slice) => slice.arch).join(", ")}`);
+  }
+  const [slice] = image.slices;
+  for (const { name } of slice.dylibs) {
+    if (!name.startsWith("/usr/lib/") && !name.startsWith("/System/Library/")) {
+      throw new Error(`loads ${name}, which is not part of macOS`);
+    }
+  }
+  if (slice.rpath.length > 0) throw new Error(`has search paths ${slice.rpath.join(":")}`);
+}
+
 // ---------------------------------------------------------------------------
 // Search-path policy
 // ---------------------------------------------------------------------------
@@ -403,4 +421,5 @@ module.exports = {
   findSearchPathEscapes,
   highestSymbolVersions,
   readNativeImage,
+  verifyStandaloneMacImage,
 };

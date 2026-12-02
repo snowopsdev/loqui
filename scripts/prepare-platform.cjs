@@ -62,6 +62,8 @@ function nativeBuilds(platform) {
         "build-macos-engine-sandbox",
         // CMake, like the AEC helper: whisper-server with Unix socket support.
         "build-whisper-server",
+        // Cargo: Qdrant with Unix socket support.
+        "build-qdrant",
       ]
     : [
         "build-linux-key-listener",
@@ -75,11 +77,11 @@ function nativeBuilds(platform) {
 // each one is re-verified against its pinned SHA-256. Network cost stays low
 // because download-utils serves pinned assets from the verified archive cache.
 // A third entry limits a download to one platform: macOS builds whisper-server
-// from source instead (nativeBuilds).
+// and Qdrant from source instead (nativeBuilds).
 const DOWNLOADS = [
   ["download-whisper-cpp", ["--current", "--force"], "linux"],
   ["download-sherpa-onnx", ["--current", "--force"]],
-  ["download-qdrant", ["--current", "--force"]],
+  ["download-qdrant", ["--current", "--force"], "linux"],
   ["download-llama-server", ["--current", "--force"]],
   ["download-yt-dlp", ["--current", "--force"]],
   ["download-whisper-vad-model", ["--current", "--force"]],

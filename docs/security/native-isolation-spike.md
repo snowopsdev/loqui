@@ -312,14 +312,18 @@ The sherpa-onnx WebSocket servers are the first patched engines Loqui ships. Pla
 
 **whisper-server** on macOS is now built by Loqui from the same pinned OpenWhispr source, with [`whisper-server-unix-socket.patch`](../../resources/patches/whisper-server-unix-socket.patch) ([`build-whisper-server.js`](../../scripts/build-whisper-server.js)), in place of OpenWhispr's TCP-only release build. It uses OpenWhispr's darwin-arm64 release flags, except that it is built for any Apple silicon Mac rather than tuned to the build machine's CPU (`GGML_NATIVE=OFF`, since their runner was an M1 and ours may be newer), and without OpenMP, as theirs was. Linux keeps OpenWhispr's build. Platform CI builds it and starts it on a Unix socket with whisper.cpp's own test model; on the hosted macOS runner it held no TCP listener and answered a transcription through the socket.
 
-**Measured** on this Mac from a Loqui.app built the way platform CI builds it, with [`test-packaged-macos.sh`](../../scripts/spike/isolation/metal/test-packaged-macos.sh) (the bundle as packaged, unsandboxed over TCP; then the same executable sealed into a copy of the bundle under `deny-default.sb` + `metal-cache.sb` over a Unix socket). Our build loads the same macOS libraries and frameworks as OpenWhispr's. Every launch gave the same transcript as OpenWhispr's build:
+**Measured** on this Mac, on AC power, from a Loqui.app built the way platform CI builds it, with [`test-packaged-macos.sh`](../../scripts/spike/isolation/metal/test-packaged-macos.sh) (the bundle as packaged, unsandboxed over TCP; then the same executable sealed into a copy of the bundle under `deny-default.sb` + `metal-cache.sb` over a Unix socket) ([results](../../scripts/spike/isolation/whisper/results/packaged-built-macos-27.2.1-arm64/packaged.txt)). Our build loads the same macOS libraries and frameworks as OpenWhispr's. Every launch gave the same transcript as OpenWhispr's build:
 
-| whisper-server, warm private cache, to the first transcript | OpenWhispr build ([#114](#packaging-the-metal-engines)) | Our build              |
-| ----------------------------------------------------------- | ------------------------------------------------------- | ---------------------- |
-| Unsandboxed, TCP                                            | 0.20 s, 0.20 s, 0.20 s                                  | 0.20 s, 0.18 s, 0.20 s |
-| Sandboxed, Unix socket                                      | — (TCP only)                                            | 0.33 s, 0.34 s, 0.32 s |
+| whisper-server, to the first transcript    | OpenWhispr build ([#114](#packaging-the-metal-engines)) | Our build              |
+| ------------------------------------------ | ------------------------------------------------------- | ---------------------- |
+| Unsandboxed, TCP, first launch             | 6.90 s                                                  | 6.59 s                 |
+| Unsandboxed, TCP, warm private cache       | 0.20 s, 0.20 s, 0.20 s                                  | 0.19 s, 0.19 s, 0.18 s |
+| Sandboxed, Unix socket, first launch       | — (TCP only)                                            | 6.69 s                 |
+| Sandboxed, Unix socket, warm private cache | — (TCP only)                                            | 0.19 s, 0.19 s, 0.19 s |
 
-The Mac slept during this run, so its first-launch times are not comparable and are left out. The sandboxed launches reached health in 0.25–0.27 s, against 0.13 s for the spike's patched build in #114; the time from health to the first transcript was the same, 0.07 s. The app does not run whisper-server sandboxed yet, so that launch time is to be measured again when it does.
+The sandboxed launches reached health in 0.13 s, the same as the spike's patched build in #114, and logged the same 13 denials. An earlier run, made while the Mac kept sleeping, had shown 0.25 s; on AC power it did not recur.
+
+Head to head on the same Mac, unsandboxed over TCP with the same model and a 12.1 s spoken clip, our build transcribed it in a median of 0.083 s in both rounds, against 0.089 s for OpenWhispr's release, with identical text and both on the GPU ([results](../../scripts/spike/isolation/whisper/results/packaged-built-macos-27.2.1-arm64/bench-and-socket-test.txt)). The socket test that platform CI runs also passed on this Mac.
 
 Not shipped yet:
 

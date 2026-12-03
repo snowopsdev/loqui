@@ -281,6 +281,13 @@ async function main() {
       () => sherpaServer.start("orukeet-v0.1.0", offlineModel, "offline"),
       bin
     );
+    const onlineServer = new ParakeetWsServer();
+    await refused(
+      `sherpa-online-allow-all-profile-${suffix}`,
+      onlineServer,
+      () => onlineServer.start("nemotron-speech-streaming-en-0.6b", onlineModel, "online"),
+      bin
+    );
     const qdrantManager = new QdrantManager();
     await refused(
       `qdrant-allow-all-profile-${suffix}`,
@@ -293,11 +300,12 @@ async function main() {
   sandboxedEngines.clear(); // as in a new run of the app
   await whisper("whisper-allow-all-profile");
   await sherpa("sherpa-offline-allow-all-profile", "offline");
+  await sherpa("sherpa-online-allow-all-profile", "online");
   await qdrant("qdrant-allow-all-profile");
   const notices = sandboxNotices.list();
   say(`allow-all-profile: notices=${JSON.stringify(notices)}`);
   const engines = notices.map((notice) => notice.engine).join(" ");
-  if (engines !== "whisper-server sherpa-onnx-offline qdrant") {
+  if (engines !== "whisper-server sherpa-onnx-offline sherpa-onnx-online qdrant") {
     throw new Error(`allow-all-profile: unexpected notices: ${engines}`);
   }
 

@@ -67,7 +67,12 @@ class SandboxNotices extends EventEmitter {
     if (this.#byEngine.has(engine)) return;
     const notice = { engine, reason };
     this.#byEngine.set(engine, notice);
-    this.emit("notice", notice);
+    // A listener that fails must not decide whether the engine starts.
+    try {
+      this.emit("notice", notice);
+    } catch (error) {
+      debugLogger.warn("engine sandbox notice not delivered", { engine, error: error.message });
+    }
   }
 
   list() {
@@ -81,10 +86,11 @@ class SandboxNotices extends EventEmitter {
 }
 const sandboxNotices = new SandboxNotices();
 
-// The engines that have run inside their sandbox during this run, whether or
-// not they then came up. For those the sandbox is known to work here, so a
-// later refusal means something got in its way, perhaps the engine itself (a
-// full disk, a starved check), and is no reason to run the engine without one.
+// The engines whose handshake completed during this run, whether or not they
+// then came up (a launcher killed between the go-ahead and its exec counts
+// too). For those the sandbox is known to work here, so a later refusal means
+// something got in its way, perhaps the engine itself (a full disk, a starved
+// check), and is no reason to run the engine without one.
 const sandboxedEngines = new Set();
 
 function resolveSandboxProfile(name) {

@@ -186,7 +186,8 @@ class ParakeetWsServer {
     if (!fs.existsSync(modelDir)) throw new Error(`Model directory not found: ${modelDir}`);
     // On macOS the sandbox may read all of this folder, so it has to be the
     // model's own folder, not a link to another.
-    if (process.platform === "darwin" && fs.lstatSync(modelDir).isSymbolicLink()) {
+    // (resolve drops a trailing slash, which would make lstat follow the link.)
+    if (process.platform === "darwin" && fs.lstatSync(path.resolve(modelDir)).isSymbolicLink()) {
       throw new Error(`Model directory is a link: ${modelDir}`);
     }
 

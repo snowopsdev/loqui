@@ -26,17 +26,19 @@ function engineSocketsSupported(platform = process.platform) {
 /**
  * A fresh 0700 directory per launch, holding the socket path. The path is the
  * resolved one (macOS temp lives under /private), since that is what a
- * sandbox profile has to name. Returns null if the directory can't be made or
- * the path would be too long; the caller then falls back to a loopback port.
+ * sandbox profile has to name. Returns null if the path would be too long; the
+ * caller then falls back to a loopback port, which the sandbox can't allow.
+ * Throws if the directory can't be made: a full disk is something an engine
+ * can cause, so it must not lead to a start without the sandbox.
  */
 function createEngineSocket(name, baseDir = os.tmpdir()) {
   let dir;
   try {
     dir = fs.realpathSync(fs.mkdtempSync(path.join(baseDir, `loqui-${name}-`)));
     fs.chmodSync(dir, 0o700);
-  } catch {
+  } catch (error) {
     removeEngineSocket(dir);
-    return null;
+    throw new Error(`The engine's socket folder could not be made: ${error.message}`);
   }
   const socketPath = path.join(dir, `${name}.sock`);
   if (Buffer.byteLength(socketPath) > MAX_SOCKET_PATH_BYTES) {

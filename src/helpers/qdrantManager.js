@@ -120,6 +120,12 @@ class QdrantManager extends EventEmitter {
     }
 
     fs.mkdirSync(STORAGE_DIR, { recursive: true });
+    // Qdrant can write its storage folder, and the sandbox is given the folder
+    // a link there leads to. Qdrant must not choose that folder.
+    if (process.platform === "darwin" && fs.lstatSync(STORAGE_DIR).isSymbolicLink()) {
+      this._closeSocket();
+      throw new Error(`qdrant storage directory is a link: ${STORAGE_DIR}`);
+    }
 
     // Without a socket the plan says why there is no sandbox.
     const plan = planEngineSandbox({

@@ -135,11 +135,15 @@ class EnvironmentManager {
     // App config (.env in userData) takes precedence over system env vars,
     // so keys saved by the user in Settings always win.
     const userDataEnv = path.join(app.getPath("userData"), ".env");
+    // Except the engine sandbox requirement Loqui was started with: a file
+    // must not turn that off.
+    const sandboxRequired = process.env.LOQUI_ENGINE_SANDBOX === "required";
     try {
       if (fs.existsSync(userDataEnv)) {
         dotenv.config({ path: userDataEnv, override: true, quiet: true });
       }
     } catch {}
+    if (sandboxRequired) process.env.LOQUI_ENGINE_SANDBOX = "required";
 
     const fallbackPaths = [
       path.join(__dirname, "..", "..", ".env"), // Development

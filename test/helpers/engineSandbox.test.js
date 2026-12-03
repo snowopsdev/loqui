@@ -316,6 +316,17 @@ test("an unsandboxed start is announced before the engine is ready, so a failed 
   assert.deepEqual(engineSandbox.sandboxNotices.list(), [notice]);
 });
 
+test("a notice listener that throws does not stop the unsandboxed start", async (t) => {
+  const env = macResources(t, { launcher: false });
+  engineSandbox.sandboxNotices.on("notice", () => {
+    throw new Error("no window");
+  });
+  t.after(() => engineSandbox.sandboxNotices.removeAllListeners("notice"));
+  await env.manager.start(env.model);
+  assert.equal(env.manager.getStatus().sandbox.active, false);
+  assert.equal(engineSandbox.sandboxNotices.list().length, 1);
+});
+
 test("an engine started unsandboxed again keeps its one notice", async (t) => {
   const env = macResources(t);
   process.env.FAKE_CHECK = "loose";

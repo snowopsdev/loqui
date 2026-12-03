@@ -355,6 +355,7 @@ test("a model folder that is a link is not handed to the sherpa-onnx sandbox", a
   const link = path.join(env.root, "linked-model");
   fs.symlinkSync(os.homedir(), link);
   await assert.rejects(server.start("parakeet-tdt-0.6b-v3", link, "offline"), /is a link/);
+  await assert.rejects(server.start("parakeet-tdt-0.6b-v3", `${link}/`, "offline"), /is a link/);
   assert.deepEqual(env.launches(), []);
   assert.deepEqual(env.engineRuns(), []);
 });
@@ -497,6 +498,19 @@ test("stopping Qdrant during the handshake does not start it without its sandbox
   await manager.stop();
   await assert.rejects(starting, { code: "ENGINE_SANDBOX_REFUSED" });
   assert.equal(manager.getStatus().running, false);
+  assert.deepEqual(env.engineRuns(), []);
+});
+
+test("a storage folder that is a link is not handed to the Qdrant sandbox", async (t) => {
+  const env = macResources(t);
+  const storage = path.join(cacheRoot, "qdrant-data");
+  fs.rmSync(storage, { recursive: true, force: true });
+  fs.symlinkSync(env.root, storage);
+  t.after(() => fs.rmSync(storage, { force: true }));
+  const manager = env.manage(new QdrantManager());
+  await assert.rejects(manager.start(), /is a link/);
+  assert.equal(manager.socketDir, null);
+  assert.deepEqual(env.launches(), []);
   assert.deepEqual(env.engineRuns(), []);
 });
 

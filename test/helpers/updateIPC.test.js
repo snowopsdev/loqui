@@ -57,3 +57,29 @@ test("[change-driving] update IPC accepts packaged and Vite dev origins only", (
   ])
     assert.equal(isAppUrl(url), false, String(url));
 });
+test("[change-driving] the app reads updates from published releases only", (t) => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { attachUpdateIPC } = require("../../src/helpers/updateIPC");
+  const { PublishedReleasesProvider } = require("../../src/helpers/publishedReleasesProvider");
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "loqui-update-ipc-"));
+  t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
+  let feed;
+  const updater = { setFeedURL: (options) => (feed = options), on() {} };
+  attachUpdateIPC({
+    app: { getPath: () => profile, getVersion: () => "0.1.0-beta.4", isPackaged: false },
+    ipcMain: { handle() {}, on() {} },
+    BrowserWindow: { getAllWindows: () => [] },
+    updater,
+    busy: () => false,
+    activity: { lock() {} },
+    teardown: async () => {},
+  });
+  assert.deepEqual(feed, {
+    provider: "custom",
+    updateProvider: PublishedReleasesProvider,
+    owner: "snowopsdev",
+    repo: "loqui",
+  });
+});

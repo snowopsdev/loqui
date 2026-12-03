@@ -2,7 +2,9 @@
 // a packaged Loqui.app's app.asar and run by that app's Electron as Node, each
 // starting its packaged engine through the handshake on a Unix socket. Checks
 // each running engine from outside and has it do its real work, then shows
-// that a sandbox that is too loose is refused.
+// that a sandbox that is too loose is refused: each engine starts unsandboxed
+// with a notice by default, and does not start in required mode. The
+// sandboxed runs use required mode, so a silent fallback fails the run.
 //
 //   ELECTRON_RUN_AS_NODE=1 Loqui.app/Contents/MacOS/Loqui \
 //     scripts/spike/isolation/handshake/test-engine-managers-macos.cjs OUT_DIR APP \
@@ -70,6 +72,7 @@ const WhisperServerManager = fromAsar("src/helpers/whisperServer.js");
 const ParakeetWsServer = fromAsar("src/helpers/parakeetWsServer.js");
 const QdrantManager = fromAsar("src/helpers/qdrantManager.js");
 const { QdrantRestClient } = fromAsar("src/helpers/qdrantRestClient.js");
+const { sandboxNotices } = fromAsar("src/helpers/engineSandbox.js");
 const { macEngineBundleId } = fromAsar("src/helpers/macEngineBundles.js");
 const product = fromAsar("src/config/product.json");
 const cacheRoot = fs.realpathSync(
@@ -100,7 +103,16 @@ const networkSockets = (pid) => {
     return 0; // lsof exits 1 when nothing matches
   }
 };
+// Processes whose command line names a file under `dir`.
+const processesUnder = (dir) => {
+  try {
+    return execFileSync("pgrep", ["-f", dir], { encoding: "utf8" }).trim().split("\n").length;
+  } catch {
+    return 0; // pgrep exits 1 when nothing matches
+  }
+};
 const seconds = (since) => ((Date.now() - since) / 1000).toFixed(2);
+const required = () => process.env.LOQUI_ENGINE_SANDBOX === "required";
 
 const wav = fs.readFileSync(speech);
 // The PCM16 samples of a WAV's data chunk, as float32.
@@ -132,6 +144,26 @@ async function inspect(label, started, manager, work) {
   const t = Date.now();
   say(`${label}: result=${JSON.stringify(await work())} work_s=${seconds(t)}`);
   await manager.stop();
+  // Sandboxed in required mode; the allow-all runs in default mode are not.
+  if (status.sandbox?.active !== required()) {
+    throw new Error(`${label}: expected sandbox.active=${required()}`);
+  }
+}
+
+// In required mode the start must fail before the engine runs, leaving no
+// launcher or engine from `bin` running.
+async function refused(label, manager, start, bin) {
+  try {
+    await start();
+  } catch (error) {
+    if (error.code !== "ENGINE_SANDBOX_REQUIRED") throw error;
+    const left = processesUnder(bin);
+    say(`${label}: refused code=${error.code} reason=${error.reason} processes_left=${left}`);
+    if (manager.process || left > 0) throw new Error(`${label}: a process was left running`);
+    return;
+  }
+  await manager.stop();
+  throw new Error(`${label}: started without its sandbox in required mode`);
 }
 
 async function whisper(label) {
@@ -186,6 +218,7 @@ async function main() {
   say(
     `macos=${execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).trim()} electron_node=${process.versions.node}`
   );
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
   await whisper("whisper-cold");
   for (let i = 1; i <= 2; i++) await whisper(`whisper-warm${i}`);
   await sherpa("sherpa-offline", "offline");
@@ -196,7 +229,8 @@ async function main() {
   say(`qdrant storage: ${fs.readdirSync(storage).sort().join(" ")}`);
 
   // The same engines with profiles that allow everything: the check must
-  // refuse them before they run, and each then starts without a sandbox.
+  // refuse them before they run. By default each then starts without a
+  // sandbox and a notice is recorded; in required mode none starts.
   const loose = path.join(run, "Resources");
   fs.mkdirSync(path.join(loose, "bin"), { recursive: true });
   for (const name of [
@@ -215,9 +249,40 @@ async function main() {
     fs.writeFileSync(path.join(loose, "sandbox", `${engine}.sb`), "(version 1)\n(allow default)\n");
   }
   setResources(loose);
+  delete process.env.LOQUI_ENGINE_SANDBOX;
   await whisper("whisper-allow-all-profile");
   await sherpa("sherpa-offline-allow-all-profile", "offline");
   await qdrant("qdrant-allow-all-profile");
+  const notices = sandboxNotices.list();
+  say(`allow-all-profile: notices=${JSON.stringify(notices)}`);
+  const engines = notices.map((notice) => notice.engine).join(" ");
+  if (engines !== "whisper-server sherpa-onnx-offline qdrant") {
+    throw new Error(`allow-all-profile: unexpected notices: ${engines}`);
+  }
+
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  const bin = path.join(loose, "bin");
+  const whisperManager = new WhisperServerManager();
+  await refused(
+    "whisper-allow-all-profile-required",
+    whisperManager,
+    () => whisperManager.start(whisperModel, { language: "en" }),
+    bin
+  );
+  const sherpaServer = new ParakeetWsServer();
+  await refused(
+    "sherpa-offline-allow-all-profile-required",
+    sherpaServer,
+    () => sherpaServer.start("orukeet-v0.1.0", offlineModel, "offline"),
+    bin
+  );
+  const qdrantManager = new QdrantManager();
+  await refused(
+    "qdrant-allow-all-profile-required",
+    qdrantManager,
+    () => qdrantManager.start(),
+    bin
+  );
 }
 
 main()

@@ -308,8 +308,9 @@ class LlamaServerManager {
 
   // The Metal server, inside its sandbox when it can have one. A sandbox refused
   // before the engine ran (launcher missing, sandbox not applied or too loose)
-  // falls back to an unsandboxed start; anything after that is a startup failure
-  // like any other, so no model can talk its way out of the sandbox.
+  // falls back to an unsandboxed start, or in required mode to no start;
+  // anything after that is a startup failure like any other, so no model can
+  // talk its way out of the sandbox.
   async _startMetal(binary, modelPath, options, draftArgs) {
     // The metal binary is always the bundled pin, so it never rejects the draft flags.
     const args = () => [
@@ -330,16 +331,22 @@ class LlamaServerManager {
     const stops = this.stopRequests;
     const start = (sandbox) =>
       this._startWithBinary(binary, args(), env, STARTUP_TIMEOUT_MS, options.signal, sandbox);
-    this.sandbox = await startInSandbox("llama-server", plan, {
-      launch: start,
-      relaunch: async () => {
-        // The refused launch's directory went with it.
-        await this._openListener();
-        await start(null);
-      },
-      // A stop() during the handshake kills the launcher; that is not a refusal.
-      stopped: () => this.stopRequests !== stops,
-    });
+    try {
+      this.sandbox = await startInSandbox("llama-server", plan, {
+        launch: start,
+        relaunch: async () => {
+          // The refused launch's directory went with it.
+          await this._openListener();
+          await start(null);
+        },
+        // A stop() during the handshake kills the launcher; that is not a refusal.
+        stopped: () => this.stopRequests !== stops,
+      });
+    } catch (error) {
+      // Required mode refused before anything ran, so nothing else removes it.
+      if (error.code === "ENGINE_SANDBOX_REQUIRED") this._closeSocket();
+      throw error;
+    }
   }
 
   // A fresh per-launch socket directory on macOS, or a loopback port.

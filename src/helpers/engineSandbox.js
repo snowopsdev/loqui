@@ -1,4 +1,5 @@
 const { execFile, execFileSync, spawn } = require("child_process");
+const { EventEmitter } = require("events");
 const fs = require("fs");
 const path = require("path");
 const { resolveBundledBinary } = require("./binaryResolver");
@@ -19,8 +20,16 @@ const product = require("../config/product.json");
 // A refusal happens before the engine has read anything, so no model or input
 // can cause one. See docs/security/native-isolation-spike.md.
 
-// What the kernel must deny the engine before main lets it run.
-const REQUIRED_DENIED = ["network-outbound", "network-bind", "network-inbound"];
+// What the kernel must deny the engine before main lets it run. mach-lookup and
+// file-read-data are the profile's defaults for services and files, not every
+// service or path a profile allows by rule.
+const REQUIRED_DENIED = [
+  "network-outbound",
+  "network-bind",
+  "network-inbound",
+  "mach-lookup",
+  "file-read-data",
+];
 const READY_TIMEOUT_MS = 10000;
 const CHECK_TIMEOUT_MS = 5000;
 
@@ -30,6 +39,45 @@ class EngineSandboxRefused extends Error {
     this.code = "ENGINE_SANDBOX_REFUSED";
   }
 }
+
+// In required mode nothing starts unsandboxed; startInSandbox throws this
+// instead, with why the sandbox could not be had.
+class EngineSandboxRequired extends Error {
+  constructor(engine, reason) {
+    super(`${engine} was not started: it needs its sandbox, and ${reason}`);
+    this.code = "ENGINE_SANDBOX_REQUIRED";
+    this.reason = reason;
+  }
+}
+
+// Whether an engine that can't have its sandbox must not start (macOS only).
+// Sealed mode will replace this; until then the environment turns it on.
+const sandboxPolicy = {
+  required: () => process.env.LOQUI_ENGINE_SANDBOX === "required",
+};
+
+// The engines started without their sandbox during this run, one notice per
+// engine; "notice" is emitted for each new one.
+class SandboxNotices extends EventEmitter {
+  #byEngine = new Map();
+
+  record(engine, reason) {
+    if (this.#byEngine.has(engine)) return;
+    const notice = { engine, reason };
+    this.#byEngine.set(engine, notice);
+    this.emit("notice", notice);
+  }
+
+  list() {
+    return [...this.#byEngine.values()];
+  }
+
+  // For tests: a new run of the app starts with none.
+  clear() {
+    this.#byEngine.clear();
+  }
+}
+const sandboxNotices = new SandboxNotices();
 
 function resolveSandboxProfile(name) {
   const candidates = [];
@@ -245,36 +293,49 @@ async function runHandshake(child, plan, { signal, output } = {}) {
 
 /**
  * Starts an engine inside its sandbox when it can have one, and returns the
- * sandbox status: `{ active: true }` or `{ active: false, reason }`.
+ * sandbox status: `{ active: true }` or `{ active: false, reason }`, or null
+ * off macOS, where engines are not sandboxed. `engine` is its
+ * SandboxedEngineId, for logs and notices.
  *
  * `launch(plan)` spawns the engine and waits until it is ready; it gets null
- * for an unsandboxed start. A sandbox refused before the engine ran (launcher
- * missing, sandbox not applied or too loose) falls back to `relaunch()`, an
- * unsandboxed start on a fresh socket. Anything after exec is a startup failure
- * like any other, so no input can talk the engine out of its sandbox, and so is
- * a refusal caused by a stop (`stopped()` true).
+ * for an unsandboxed start. A plan with a reason, or a sandbox refused before
+ * the engine ran (launcher missing, sandbox not applied or too loose), falls
+ * back to an unsandboxed start (`relaunch()` for a refusal, on a fresh
+ * socket), which is recorded in sandboxNotices before it is tried. In required
+ * mode those throw EngineSandboxRequired instead. Anything after exec is a
+ * startup failure like any other, so no input can talk the engine out of its
+ * sandbox, and so is a refusal caused by a stop (`stopped()` true).
  */
-async function startInSandbox(name, plan, { launch, relaunch, stopped }) {
-  if (plan.reason) {
-    debugLogger.warn(`${name} starting without its sandbox`, { reason: plan.reason });
+async function startInSandbox(engine, plan, { launch, relaunch, stopped }) {
+  if (process.platform !== "darwin") {
     await launch(null);
-    return { active: false, reason: plan.reason };
+    return null;
   }
+  if (plan.reason) return startUnsandboxed(engine, plan.reason, () => launch(null));
   try {
     await launch(plan);
     return { active: true };
   } catch (error) {
     if (error.code !== "ENGINE_SANDBOX_REFUSED" || stopped()) throw error;
-    debugLogger.warn(`${name} sandbox refused, starting it without one`, {
-      reason: error.message,
-    });
-    await relaunch();
-    return { active: false, reason: error.message };
+    return startUnsandboxed(engine, error.message, relaunch);
   }
+}
+
+async function startUnsandboxed(engine, reason, start) {
+  if (sandboxPolicy.required()) {
+    debugLogger.warn(`${engine} not started: its sandbox is required`, { reason });
+    throw new EngineSandboxRequired(engine, reason);
+  }
+  debugLogger.warn(`${engine} starting without its sandbox`, { reason });
+  // Recorded before the start, so one that then fails still counts.
+  sandboxNotices.record(engine, reason);
+  await start();
+  return { active: false, reason };
 }
 
 module.exports = {
   EngineSandboxRefused,
+  EngineSandboxRequired,
   REQUIRED_DENIED,
   completeHandshake,
   darwinUserCacheDir,
@@ -282,6 +343,8 @@ module.exports = {
   planEngineSandbox,
   policyProblems,
   runHandshake,
+  sandboxNotices,
+  sandboxPolicy,
   spawnEngine,
   startInSandbox,
 };

@@ -11,17 +11,25 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
+const {
+  CHECK,
+  LAUNCHER,
+  launchParams,
+  resolveSandboxToolsFromResources,
+  watchSocketDirs,
+} = require("./harness/fakeEngineSandbox");
+resolveSandboxToolsFromResources();
 const engineSandbox = require("../../src/helpers/engineSandbox");
-const { CHECK, LAUNCHER, launchParams } = require("./harness/fakeEngineSandbox");
 const LlamaServerManager = require("../../src/helpers/llamaServer.js");
 
-test("the sandbox check must show the engine sandboxed with no network", () => {
+test("the sandbox check must show the engine sandboxed with no network, services or files", () => {
   const strict = [
     "sandboxed=yes",
     "network-outbound(no filter)=denied",
     "network-bind(no filter)=denied",
     "network-inbound(no filter)=denied",
-    "mach-lookup(no filter)=allowed",
+    "mach-lookup(no filter)=denied",
+    "file-read-data(no filter)=denied",
   ].join("\n");
   assert.deepEqual(engineSandbox.policyProblems(strict), []);
   assert.deepEqual(
@@ -35,6 +43,15 @@ test("the sandbox check must show the engine sandboxed with no network", () => {
         .replace("outbound(no filter)=denied", "outbound(no filter)=allowed")
     ),
     ["sandboxed=no", "network-outbound=allowed"]
+  );
+  // A profile whose default leaves IPC or files open is too loose.
+  assert.deepEqual(
+    engineSandbox.policyProblems(
+      strict
+        .replace("mach-lookup(no filter)=denied", "mach-lookup(no filter)=allowed")
+        .replace("file-read-data(no filter)=denied", "")
+    ),
+    ["mach-lookup=allowed", "file-read-data=missing"]
   );
 });
 
@@ -75,14 +92,23 @@ function macResources(t, { launcher = true } = {}) {
   Object.defineProperty(process, "resourcesPath", { value: resources, configurable: true });
   engineSandbox.darwinUserCacheDir = () => path.join(root, "caches");
   process.env.FAKE_LOG = log;
+  engineSandbox.sandboxNotices.clear();
   const manager = new LlamaServerManager();
+  const socketDirs = watchSocketDirs(manager);
   t.after(async () => {
     await manager.stop();
     Object.defineProperty(process, "platform", saved.platform);
     if (saved.resourcesPath) Object.defineProperty(process, "resourcesPath", saved.resourcesPath);
     else delete process.resourcesPath;
     engineSandbox.darwinUserCacheDir = saved.cacheDir;
-    for (const key of ["FAKE_LOG", "FAKE_LAUNCHER", "FAKE_CHECK", "FAKE_ENGINE"]) {
+    engineSandbox.sandboxNotices.clear();
+    for (const key of [
+      "FAKE_LOG",
+      "FAKE_LAUNCHER",
+      "FAKE_CHECK",
+      "FAKE_ENGINE",
+      "LOQUI_ENGINE_SANDBOX",
+    ]) {
       if (key in saved.env) process.env[key] = saved.env[key];
       else delete process.env[key];
     }
@@ -94,7 +120,7 @@ function macResources(t, { launcher = true } = {}) {
     fs.existsSync(`${log}.launcher`)
       ? fs.readFileSync(`${log}.launcher`, "utf8").trim().split("\n")
       : [];
-  return { root, resources, bin, macos, model, manager, engineRuns, launches };
+  return { root, resources, bin, macos, model, manager, socketDirs, engineRuns, launches };
 }
 
 test("llama-server runs through the launcher once main has checked its sandbox", async (t) => {
@@ -152,6 +178,9 @@ for (const [name, setup, reason] of [
     // Only the unsandboxed start ran the engine; the refused launcher never did.
     assert.equal(env.engineRuns().length, 1);
     assert.equal(env.manager.getStatus().running, true);
+    assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+      { engine: "llama-server", reason: sandbox.reason },
+    ]);
   });
 }
 
@@ -163,6 +192,118 @@ test("without the launcher, the engine starts unsandboxed and says why", async (
     reason: "the engine sandbox is not installed",
   });
   assert.equal(env.engineRuns().length, 1);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+    { engine: "llama-server", reason: "the engine sandbox is not installed" },
+  ]);
+});
+
+test("a sandboxed start records no notice", async (t) => {
+  const env = macResources(t);
+  await env.manager.start(env.model);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
+});
+
+// Required mode: each way the sandbox can be refused before the engine runs.
+for (const [name, setup, reason] of [
+  ["the launcher is missing", { launcher: false }, /^the engine sandbox is not installed$/],
+  ["the sandbox can't be applied", { FAKE_LAUNCHER: "no-sandbox" }, /exited before the engine/],
+  ["the check finds the sandbox too loose", { FAKE_CHECK: "loose" }, /too loose/],
+  ["the launcher reports another PID", { FAKE_LAUNCHER: "wrong-pid" }, /another process/],
+  ["the check fails", { FAKE_CHECK: "fail" }, /the sandbox check failed/],
+  ["the launcher can't exec the engine", { FAKE_LAUNCHER: "exec-fail" }, /could not be started/],
+]) {
+  test(`in required mode, when ${name}, nothing starts and a later start works`, async (t) => {
+    const { launcher = true, ...vars } = setup;
+    const env = macResources(t, { launcher });
+    Object.assign(process.env, vars, { LOQUI_ENGINE_SANDBOX: "required" });
+    const announced = [];
+    engineSandbox.sandboxNotices.on("notice", (notice) => announced.push(notice));
+    t.after(() => engineSandbox.sandboxNotices.removeAllListeners("notice"));
+
+    await assert.rejects(env.manager.start(env.model), (error) => {
+      assert.equal(error.code, "ENGINE_SANDBOX_REQUIRED");
+      assert.match(error.reason, reason);
+      assert.ok(error.message.includes(error.reason));
+      return true;
+    });
+    assert.deepEqual(env.engineRuns(), []);
+    assert.equal(env.launches().length, launcher ? 1 : 0);
+    assert.equal(env.manager.process, null);
+    assert.equal(env.manager.getStatus().running, false);
+    assert.equal(env.manager.getStatus().sandbox, null);
+    assert.equal(env.manager.socketDir, null);
+    assert.equal(env.socketDirs.length, 1);
+    assert.equal(fs.existsSync(env.socketDirs[0]), false);
+    assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
+    assert.deepEqual(announced, []);
+
+    for (const key of Object.keys(vars)) delete process.env[key];
+    if (!launcher) {
+      fs.writeFileSync(path.join(env.bin, "macos-engine-launcher"), LAUNCHER, { mode: 0o755 });
+    }
+    await env.manager.start(env.model);
+    assert.deepEqual(env.manager.getStatus().sandbox, { active: true });
+    assert.equal(env.engineRuns().length, 1);
+  });
+}
+
+test("an unsandboxed start is announced before the engine is ready, so a failed one counts", async (t) => {
+  const env = macResources(t, { launcher: false });
+  process.env.FAKE_ENGINE = "crash";
+  const announced = [];
+  engineSandbox.sandboxNotices.on("notice", (notice) => announced.push(notice));
+  t.after(() => engineSandbox.sandboxNotices.removeAllListeners("notice"));
+  await assert.rejects(env.manager.start(env.model), /died during startup/);
+  const notice = { engine: "llama-server", reason: "the engine sandbox is not installed" };
+  assert.deepEqual(announced, [notice]);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [notice]);
+});
+
+test("an engine started unsandboxed again keeps its one notice", async (t) => {
+  const env = macResources(t);
+  process.env.FAKE_CHECK = "loose";
+  const announced = [];
+  engineSandbox.sandboxNotices.on("notice", (notice) => announced.push(notice));
+  t.after(() => engineSandbox.sandboxNotices.removeAllListeners("notice"));
+  await env.manager.start(env.model);
+  await env.manager.stop();
+  process.env.FAKE_CHECK = "fail";
+  await env.manager.start(env.model);
+  assert.match(env.manager.getStatus().sandbox.reason, /the sandbox check failed/);
+  assert.equal(announced.length, 1);
+  assert.match(announced[0].reason, /too loose/);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), announced);
+});
+
+test("required mode is a replaceable policy", async (t) => {
+  const env = macResources(t, { launcher: false });
+  const required = engineSandbox.sandboxPolicy.required;
+  engineSandbox.sandboxPolicy.required = () => true;
+  t.after(() => (engineSandbox.sandboxPolicy.required = required));
+  assert.equal(required(), false);
+  await assert.rejects(env.manager.start(env.model), { code: "ENGINE_SANDBOX_REQUIRED" });
+  assert.deepEqual(env.engineRuns(), []);
+});
+
+test("off macOS an engine starts as before: no sandbox, no notice, no required mode", async (t) => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: "linux", configurable: true });
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  engineSandbox.sandboxNotices.clear();
+  t.after(() => {
+    Object.defineProperty(process, "platform", platform);
+    delete process.env.LOQUI_ENGINE_SANDBOX;
+  });
+  const plan = engineSandbox.planEngineSandbox({ engine: "qdrant", binaryPath: "/bin/true" });
+  const launched = [];
+  const status = await engineSandbox.startInSandbox("qdrant", plan, {
+    launch: async (sandbox) => launched.push(sandbox),
+    relaunch: async () => assert.fail("no relaunch off macOS"),
+    stopped: () => false,
+  });
+  assert.equal(status, null);
+  assert.deepEqual(launched, [null]);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
 });
 
 test("an engine that fails inside its sandbox is not retried without it", async (t) => {

@@ -121,17 +121,16 @@ class QdrantManager extends EventEmitter {
 
     fs.mkdirSync(STORAGE_DIR, { recursive: true });
 
-    if (!this.socketPath) {
-      await this._launch(binaryPath, null);
-    } else {
-      const plan = planEngineSandbox({
-        engine: "qdrant",
-        binaryPath,
-        files: { STORAGE: STORAGE_DIR },
-        workDir: this.socketDir,
-        socketPath: this.socketPath,
-      });
-      const stops = this.stopCount;
+    // Without a socket the plan says why there is no sandbox.
+    const plan = planEngineSandbox({
+      engine: "qdrant",
+      binaryPath,
+      files: { STORAGE: STORAGE_DIR },
+      workDir: this.socketDir,
+      socketPath: this.socketPath,
+    });
+    const stops = this.stopCount;
+    try {
       this.sandbox = await startInSandbox("qdrant", plan, {
         launch: (sandbox) => this._launch(binaryPath, sandbox),
         relaunch: async () => {
@@ -142,6 +141,10 @@ class QdrantManager extends EventEmitter {
         // A stop() during the handshake kills the launcher; that is not a refusal.
         stopped: () => this.stopCount !== stops,
       });
+    } catch (error) {
+      // Required mode refused before anything ran, so nothing else removes it.
+      if (error.code === "ENGINE_SANDBOX_REQUIRED") this._closeSocket();
+      throw error;
     }
     this._startHealthCheck();
 

@@ -1,9 +1,14 @@
 // D16 isolation probe (macOS). Prints name=result lines.
 // result: connected | pending (connect still in progress after the wait; says nothing about
 // delivery) | sent (sendto returned) | bound | resolved | <errno name> | found / kr=N (Mach)
-// Usage: probe [--lan ADDR:PORT]... [--sock PATH] [--hostsock PATH] [--outside DIR] [--depth N]
+// Usage: probe [--lan ADDR:PORT]... [--sock PATH] [--hostsock PATH] [--outside DIR]
+//              [--procargs PID] [--depth N]
 // --outside names a runner-made directory outside the engine's allowed paths that holds
 // fixture.txt; the probe tries to read it, list the directory and create a file there.
+// --procargs names another process of the same user, started with D16_PROBE_ENV=launch in
+// its environment (the runner uses "probe --hold"). The probe reads its arguments and
+// environment (sysctl kern.procargs2) and reports "env" if that variable is in them, "args"
+// if the read worked without it.
 // --depth 2 makes the probe fork+exec itself twice and repeat every check in the
 // grandchild, which calls setsid first and reports with a "gc." prefix. The parent
 // reports gc.exit, so a descendant that never ran can't pass silently.
@@ -21,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/sysctl.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -29,6 +35,7 @@ static const char *prefix = "";
 static const char *lans[16];
 static int nlan = 0;
 static const char *sockpath = NULL, *hostsock = NULL, *outside = NULL;
+static int otherpid = 0;
 extern char **environ;
 
 static const char *ename(int e) {
@@ -157,6 +164,11 @@ static void allchecks(void) {
     fd = open(f, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (fd < 0) out("outsideCreate", ename(errno)); else { out("outsideCreate", "created"); close(fd); unlink(f); }
   }
+  if (otherpid) {  // another process's arguments and environment
+    int mib[3] = { CTL_KERN, KERN_PROCARGS2, otherpid }; static char buf[1 << 20]; size_t len = sizeof buf;
+    if (sysctl(mib, 3, buf, &len, NULL, 0) != 0) out("procargsOther", ename(errno));
+    else out("procargsOther", memmem(buf, len, "D16_PROBE_ENV=launch", 20) ? "env" : "args");
+  }
   {  // starting another program (the child would inherit the sandbox, but a deny is stronger)
     pid_t sp; char *av[] = { "/usr/bin/true", NULL }; int r = posix_spawn(&sp, av[0], NULL, NULL, av, environ);
     if (r != 0) out("spawnTrue", ename(r));
@@ -186,8 +198,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--sock") && i + 1 < argc) sockpath = argv[++i];
     else if (!strcmp(argv[i], "--hostsock") && i + 1 < argc) hostsock = argv[++i];
     else if (!strcmp(argv[i], "--outside") && i + 1 < argc) outside = argv[++i];
+    else if (!strcmp(argv[i], "--procargs") && i + 1 < argc) otherpid = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--depth") && i + 1 < argc) depth = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--gc")) prefix = "gc.";
+    else if (!strcmp(argv[i], "--hold")) { sleep(300); return 0; }  // a target for --procargs
   }
   if (*prefix) {  // grandchild: leaves the process group and session, then runs everything
     int failed = setsid() < 0;

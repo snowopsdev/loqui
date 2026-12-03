@@ -581,6 +581,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // One-time "GPU pack needs re-downloading" notice from the legacy-layout migration
   getGpuPackMigrationNotice: () => ipcRenderer.invoke("get-gpu-pack-migration-notice"),
   dismissGpuPackMigrationNotice: () => ipcRenderer.invoke("dismiss-gpu-pack-migration-notice"),
+  // Engines started outside their macOS sandbox during this run
+  getEngineSandboxNotices: () => ipcRenderer.invoke("get-engine-sandbox-notices"),
+  onEngineSandboxUnprotected: registerListener(
+    "engine-sandbox-unprotected",
+    (cb) => (_event, notice) => cb(notice)
+  ),
 
   // Local Parakeet (NVIDIA) functions
   transcribeLocalParakeet: (audioBlob, options) =>

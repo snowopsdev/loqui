@@ -759,37 +759,40 @@ class WhisperServerManager extends EventEmitter {
     };
 
     try {
-      if (this.socketPath) {
-        const plan = planEngineSandbox({
-          engine: "whisper-server",
-          binaryPath: serverBinary,
-          files: {
-            DATA: modelPath,
-            VAD: isVadActive({
-              vadEnabled: options.vadEnabled === true,
-              vadModelPath: options.vadModelPath,
-            })
-              ? options.vadModelPath
-              : modelPath,
-          },
-          bundled: true,
-          workDir: this.socketDir,
-          socketPath: this.socketPath,
-        });
-        this.sandbox = await startInSandbox("whisper-server", plan, {
-          launch,
-          relaunch: async () => {
-            // The refused launch's directory went with it.
-            await this._openListener(true);
-            await launch(null);
-          },
-          // A stop() during the handshake kills the launcher; that is not a refusal.
-          stopped: () => this._stopRequested,
-        });
-      } else {
-        await launch(null);
-      }
+      // Without a socket the plan says why there is no sandbox.
+      const plan = planEngineSandbox({
+        engine: "whisper-server",
+        binaryPath: serverBinary,
+        files: {
+          DATA: modelPath,
+          VAD: isVadActive({
+            vadEnabled: options.vadEnabled === true,
+            vadModelPath: options.vadModelPath,
+          })
+            ? options.vadModelPath
+            : modelPath,
+        },
+        bundled: true,
+        workDir: this.socketDir,
+        socketPath: this.socketPath,
+      });
+      this.sandbox = await startInSandbox("whisper-server", plan, {
+        launch,
+        relaunch: async () => {
+          // The refused launch's directory went with it.
+          await this._openListener(true);
+          await launch(null);
+        },
+        // A stop() during the handshake kills the launcher; that is not a refusal.
+        stopped: () => this._stopRequested,
+      });
     } catch (err) {
+      // Required mode refused before anything ran: no retry, and nothing else
+      // removes the socket directory.
+      if (err.code === "ENGINE_SANDBOX_REQUIRED") {
+        this._closeSocket();
+        throw err;
+      }
       // An intentional stop() during startup is not a GPU/thread failure, and
       // a refused sandbox only gets here when a stop() caused it.
       if (err.isStopped || err.code === "ENGINE_SANDBOX_REFUSED") throw err;

@@ -52,6 +52,11 @@ test("a socket path over the macOS limit is refused and leaves nothing behind", 
   }
 });
 
+test("a socket folder that can't be made is an error, not a reason for a loopback port", () => {
+  const missing = path.join(os.tmpdir(), "loqui-sock-missing", "nowhere");
+  assert.throws(() => createEngineSocket("llama", missing), /socket folder could not be made/);
+});
+
 // --- llama-server over a Unix socket ---------------------------------------
 
 async function withSocketServer(handler, fn) {

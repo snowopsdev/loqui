@@ -3041,6 +3041,29 @@ class IPCHandlers {
       return { success: true };
     });
 
+    // Engines started outside their macOS sandbox during this run: the control
+    // panel reads them when it loads and is sent each new one. The panel may be
+    // hidden or closed, so each one is also a system notification, whatever
+    // the notification preferences say.
+    const { sandboxNotices } = require("./engineSandbox");
+    ipcMain.handle("get-engine-sandbox-notices", () => sandboxNotices.list());
+    sandboxNotices.on("notice", (notice) => {
+      const panel = this.windowManager?.controlPanelWindow;
+      if (panel && !panel.isDestroyed()) {
+        panel.webContents.send("engine-sandbox-unprotected", notice);
+      }
+      showSystemNotification({
+        Notification,
+        payload: {
+          title: i18nMain.t("app.toasts.engineSandboxUnprotected.title", {
+            engine: notice.engine,
+          }),
+          body: i18nMain.t("app.toasts.engineSandboxUnprotected.description"),
+        },
+        onClick: () => this.windowManager?.createControlPanelWindow(),
+      });
+    });
+
     // Clears the remembered GPU failure and reloads the server with the GPU
     // backend re-enabled (Retry on the "GPU could not be activated" state)
     ipcMain.handle("whisper-gpu-retry", async () => {

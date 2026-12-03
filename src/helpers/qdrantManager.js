@@ -120,18 +120,23 @@ class QdrantManager extends EventEmitter {
     }
 
     fs.mkdirSync(STORAGE_DIR, { recursive: true });
+    // Qdrant can write its storage folder, and the sandbox is given the folder
+    // a link there leads to. Qdrant must not choose that folder.
+    if (process.platform === "darwin" && fs.lstatSync(STORAGE_DIR).isSymbolicLink()) {
+      this._closeSocket();
+      throw new Error(`qdrant storage directory is a link: ${STORAGE_DIR}`);
+    }
 
-    if (!this.socketPath) {
-      await this._launch(binaryPath, null);
-    } else {
-      const plan = planEngineSandbox({
-        engine: "qdrant",
-        binaryPath,
-        files: { STORAGE: STORAGE_DIR },
-        workDir: this.socketDir,
-        socketPath: this.socketPath,
-      });
-      const stops = this.stopCount;
+    // Without a socket the plan says why there is no sandbox.
+    const plan = planEngineSandbox({
+      engine: "qdrant",
+      binaryPath,
+      files: { STORAGE: STORAGE_DIR },
+      workDir: this.socketDir,
+      socketPath: this.socketPath,
+    });
+    const stops = this.stopCount;
+    try {
       this.sandbox = await startInSandbox("qdrant", plan, {
         launch: (sandbox) => this._launch(binaryPath, sandbox),
         relaunch: async () => {
@@ -142,6 +147,10 @@ class QdrantManager extends EventEmitter {
         // A stop() during the handshake kills the launcher; that is not a refusal.
         stopped: () => this.stopCount !== stops,
       });
+    } catch (error) {
+      // Required mode refused before anything ran, so nothing else removes it.
+      if (error.code === "ENGINE_SANDBOX_REQUIRED") this._closeSocket();
+      throw error;
     }
     this._startHealthCheck();
 

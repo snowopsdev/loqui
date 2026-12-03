@@ -3237,6 +3237,10 @@
         "title": "需要重新下載 GPU 加速包",
         "description": "更新移除了過時的 GPU 加速包安裝（{{packs}}）。請在設定中重新下載以恢復 GPU 加速。"
       },
+      "engineSandboxUnprotected": {
+        "title": "{{engine}} 已在沙箱外啟動",
+        "description": "macOS 未阻擋它存取網路或你的檔案。請重新啟動 Loqui。若再次看到此提示，請回報此問題。"
+      },
       "cleanupFailed": {
         "title": "清理失敗",
         "description": "你的聽寫已直接貼上，未經 AI 清理。"

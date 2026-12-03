@@ -1,0 +1,20 @@
+power: 'AC Power'
+macos: 27.2.1
+BUILD_SANDBOX=0
+macos-engine-launcher macos-sandbox-check 
+UNIT=0
+ℹ tests 67
+ℹ pass 67
+ℹ fail 0
+ℹ skipped 0
+BUILD=0
+PKG=0
+  afterPack: bundled llama-server as io.github.snowopsdev.loqui.llama-server with 10 libraries
+  afterPack: bundled whisper-server as io.github.snowopsdev.loqui.whisper-server with 0 libraries
+  afterPack: signed 20 file(s) of the engine sandbox
+  afterPack: registered 1 bundle(s) and 44 loose Mach-O file(s) under Contents/Resources for signing
+app-verify-ok
+LLAMA=0
+MANAGERS=0
+SMOKE=0
+Packaged sherpa-onnx-online-ws ran inside its sandbox: --unix-socket

@@ -45,7 +45,8 @@
 (allow file-read-metadata)
 (allow file-read* file-write-data (literal "/dev/null") (literal "/dev/zero"))
 (allow file-read-data file-write-data (subpath "/dev/fd"))
-(allow file-read* (subpath (param "ENGINE")) (subpath (param "DATA")) (subpath (param "VAD")))
+; DATA and VAD are single files: a literal rule opens nothing beside them.
+(allow file-read* (subpath (param "ENGINE")) (literal (param "DATA")) (literal (param "VAD")))
 (allow file-read* file-write* (subpath (param "WORK")))
 
 ; --- GPU (Metal) -------------------------------------------------------------

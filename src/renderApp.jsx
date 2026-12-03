@@ -6,6 +6,7 @@ import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import CleanupFailureNoticeListener from "./components/CleanupFailureNoticeListener.tsx";
 import TinfoilModelSwitchNoticeListener from "./components/TinfoilModelSwitchNoticeListener.tsx";
 import GpuPackMigrationNoticeListener from "./components/GpuPackMigrationNoticeListener.tsx";
+import EngineSandboxNoticeListener from "./components/EngineSandboxNoticeListener.tsx";
 import { I18nDirectionProvider } from "./components/I18nDirectionProvider.tsx";
 import { SettingsProvider } from "./hooks/useSettings";
 import { bindDocumentLanguage } from "./utils/i18nDocument";
@@ -36,6 +37,7 @@ root.render(
             <TinfoilModelSwitchNoticeListener />
             <CleanupFailureNoticeListener />
             <GpuPackMigrationNoticeListener />
+            <EngineSandboxNoticeListener />
             <AppRouter />
           </SettingsProvider>
         </I18nDirectionProvider>

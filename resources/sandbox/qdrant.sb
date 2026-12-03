@@ -8,8 +8,8 @@
 ; docs/security/native-isolation-spike.md.
 ;
 ; Parameters (all real paths; Seatbelt matches resolved paths):
-;   ENGINE  directory holding the engine binary and its dylibs (read, map)
-;   BINARY  the engine binary, the one file it may run
+;   BINARY  the engine binary, the one file it may read, map and run (it is
+;           statically linked, so it needs nothing else from its folder)
 ;   STORAGE Qdrant's storage directory (read and write)
 ;   WORK    per-launch directory owned by main (read and write; holds the socket)
 ;   SOCK    the one Unix socket the engine listens on, inside WORK
@@ -38,12 +38,12 @@
   (subpath "/System/Library/PrivateFrameworks")
   (subpath "/System/Library/SubFrameworks")
   (subpath "/usr/lib")
-  (subpath (param "ENGINE")))
+  (literal (param "BINARY")))
 ; Path traversal only: lets realpath() and stat() walk to the allowed paths.
 (allow file-read-metadata)
 (allow file-read* file-write-data (literal "/dev/null") (literal "/dev/zero"))
 (allow file-read-data file-write-data (subpath "/dev/fd"))
-(allow file-read* (subpath (param "ENGINE")))
+(allow file-read* (literal (param "BINARY")))
 (allow file-read* file-write* (subpath (param "STORAGE")) (subpath (param "WORK")))
 
 ; --- Network: one Unix socket, nothing else ------------------------------------

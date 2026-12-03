@@ -3238,6 +3238,10 @@
         "title": "O pacote GPU precisa ser baixado novamente",
         "description": "Uma atualização removeu uma instalação desatualizada do pacote GPU ({{packs}}). Baixe-o novamente nas Configurações para restaurar a aceleração GPU."
       },
+      "engineSandboxUnprotected": {
+        "title": "{{engine}} foi iniciado sem seu sandbox",
+        "description": "O macOS não está impedindo o acesso dele à rede ou aos seus arquivos. Reinicie o Loqui. Se você vir este aviso novamente, informe-nos."
+      },
       "cleanupFailed": {
         "title": "Falha na limpeza",
         "description": "Seu ditado foi colado sem limpeza por IA."

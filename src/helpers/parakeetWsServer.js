@@ -184,6 +184,12 @@ class ParakeetWsServer {
     if (!wsBinary) throw new Error(`sherpa-onnx ${runtime} WS server binary not found`);
     this._assertLoopbackBinary(wsBinary, runtime);
     if (!fs.existsSync(modelDir)) throw new Error(`Model directory not found: ${modelDir}`);
+    // On macOS the sandbox may read all of this folder, so it has to be the
+    // model's own folder, not a link to another.
+    // (resolve drops a trailing slash, which would make lstat follow the link.)
+    if (process.platform === "darwin" && fs.lstatSync(path.resolve(modelDir)).isSymbolicLink()) {
+      throw new Error(`Model directory is a link: ${modelDir}`);
+    }
 
     await this._openListener(engineSocketsSupported() && this._supportsSocket(wsBinary));
     this.modelName = modelName;
@@ -240,16 +246,17 @@ class ParakeetWsServer {
       });
       await this._launch(wsBinary, args(), runtime, sandbox);
     };
-    if (this.socketPath) {
-      const plan = planEngineSandbox({
-        engine: "sherpa-onnx",
-        binaryPath: wsBinary,
-        files: { DATA: modelDir },
-        workDir: this.socketDir,
-        socketPath: this.socketPath,
-      });
-      const stops = this.stopCount;
-      this.sandbox = await startInSandbox(`sherpa-onnx ${runtime} server`, plan, {
+    // Without a socket the plan says why there is no sandbox.
+    const plan = planEngineSandbox({
+      engine: "sherpa-onnx",
+      binaryPath: wsBinary,
+      files: { DATA: modelDir },
+      workDir: this.socketDir,
+      socketPath: this.socketPath,
+    });
+    const stops = this.stopCount;
+    try {
+      this.sandbox = await startInSandbox(`sherpa-onnx-${runtime}`, plan, {
         launch,
         relaunch: async () => {
           // The refused launch's directory went with it.
@@ -259,8 +266,10 @@ class ParakeetWsServer {
         // A stop() during the handshake kills the launcher; that is not a refusal.
         stopped: () => this.stopCount !== stops,
       });
-    } else {
-      await launch(null);
+    } catch (error) {
+      // Required mode refused before anything ran, so nothing else removes it.
+      if (error.code === "ENGINE_SANDBOX_REQUIRED") this._closeSocket();
+      throw error;
     }
     this._startHealthCheck();
 

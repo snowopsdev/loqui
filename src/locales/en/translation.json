@@ -3407,6 +3407,10 @@
         "title": "GPU pack needs re-downloading",
         "description": "An update removed an outdated GPU pack installation ({{packs}}). Re-download it in Settings to restore GPU acceleration."
       },
+      "engineSandboxUnprotected": {
+        "title": "{{engine}} was started without its sandbox",
+        "description": "macOS is not blocking it from the network or your files. Restart Loqui. If you see this again, please report it."
+      },
       "cleanupFailed": {
         "title": "Cleanup failed",
         "description": "Original dictation pasted without AI cleanup."

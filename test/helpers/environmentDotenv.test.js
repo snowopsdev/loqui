@@ -19,10 +19,11 @@ const fixture = String.raw`
   process.resourcesPath = resources;
   const profileEnv = path.join(profile, ".env");
   const expectedSecret = "fixture value # with=punctuation";
-  fs.writeFileSync(profileEnv, 'OPENAI_API_KEY="' + expectedSecret + '"\nDICTATION_KEY=F8\n');
+  fs.writeFileSync(profileEnv, 'OPENAI_API_KEY="' + expectedSecret + '"\nDICTATION_KEY=F8\nLOQUI_ENGINE_SANDBOX=off\n');
   fs.writeFileSync(path.join(resources, ".env"), "OPENAI_API_KEY=fixture-fallback\nDICTATION_KEY=F9\nUI_LANGUAGE=fr\n");
   process.env.OPENAI_API_KEY = "fixture-system";
   process.env.DICTATION_KEY = "F7";
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
   const logs = [];
   console.log = (...args) => logs.push(args);
   console.error = (...args) => logs.push(args);
@@ -55,6 +56,8 @@ const fixture = String.raw`
       assert.equal(process.env.OPENAI_API_KEY, expectedSecret);
       assert.equal(process.env.DICTATION_KEY, "F8");
       assert.equal(process.env.UI_LANGUAGE, "fr");
+      // The profile's .env wins, but cannot turn off a required engine sandbox.
+      assert.equal(process.env.LOQUI_ENGINE_SANDBOX, "required");
       await manager.init();
       const sentinel = path.join(profile, "secure-keys", ".migrated");
       if (process.argv[1] === "failure") {

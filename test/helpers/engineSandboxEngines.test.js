@@ -15,7 +15,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { CHECK, LAUNCHER, launchParams } = require("./harness/fakeEngineSandbox");
+const {
+  CHECK,
+  LAUNCHER,
+  launchParams,
+  passFakeSettings,
+  resolveSandboxToolsFromResources,
+  watchSocketDirs,
+} = require("./harness/fakeEngineSandbox");
+resolveSandboxToolsFromResources();
 
 // Real path: the sandbox plan resolves STORAGE, and macOS /var is /private/var.
 const cacheRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "loqui-engine-cache-")));
@@ -23,6 +31,7 @@ process.env.LOQUI_CACHE_ROOT = cacheRoot;
 test.after(() => fs.rmSync(cacheRoot, { recursive: true, force: true }));
 
 const engineSandbox = require("../../src/helpers/engineSandbox");
+passFakeSettings(engineSandbox);
 const WhisperServerManager = require("../../src/helpers/whisperServer");
 const ParakeetWsServer = require("../../src/helpers/parakeetWsServer");
 const QdrantManager = require("../../src/helpers/qdrantManager");
@@ -122,6 +131,8 @@ function macResources(t, { socketBuilds = true } = {}) {
   Object.defineProperty(process, "resourcesPath", { value: resources, configurable: true });
   engineSandbox.darwinUserCacheDir = () => path.join(root, "caches");
   process.env.FAKE_LOG = log;
+  engineSandbox.sandboxNotices.clear();
+  engineSandbox.sandboxedEngines.clear();
   const managers = [];
   t.after(async () => {
     for (const manager of managers) await manager.stop();
@@ -129,7 +140,9 @@ function macResources(t, { socketBuilds = true } = {}) {
     if (saved.resourcesPath) Object.defineProperty(process, "resourcesPath", saved.resourcesPath);
     else delete process.resourcesPath;
     engineSandbox.darwinUserCacheDir = saved.cacheDir;
-    for (const key of ["FAKE_LOG", "FAKE_LAUNCHER", "FAKE_CHECK"]) {
+    engineSandbox.sandboxNotices.clear();
+    engineSandbox.sandboxedEngines.clear();
+    for (const key of ["FAKE_LOG", "FAKE_LAUNCHER", "FAKE_CHECK", "LOQUI_ENGINE_SANDBOX"]) {
       if (key in saved.env) process.env[key] = saved.env[key];
       else delete process.env[key];
     }
@@ -173,6 +186,23 @@ function silentWav() {
 }
 
 const LOQUI = "io.github.snowopsdev.loqui";
+const NO_SOCKET = "the engine has no Unix socket to listen on";
+
+// Asserts that a start in required mode was refused before any engine ran,
+// leaving no process or socket directory behind.
+async function assertRequiredRefusal(env, manager, starting, reason) {
+  await assert.rejects(starting, (error) => {
+    assert.equal(error.code, "ENGINE_SANDBOX_REQUIRED");
+    assert.match(error.reason, reason);
+    return true;
+  });
+  assert.deepEqual(env.engineRuns(), []);
+  assert.equal(manager.process, null);
+  assert.equal(manager.getStatus().running, false);
+  assert.equal(manager.getStatus().sandbox, null);
+  assert.equal(manager.socketDir, null);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
+}
 
 test("whisper-server listens on a socket and runs inside its sandbox", async (t) => {
   const env = macResources(t);
@@ -205,6 +235,7 @@ test("whisper-server listens on a socket and runs inside its sandbox", async (t)
   await manager.stop();
   assert.equal(fs.existsSync(socketDir), false);
   assert.equal(manager.getStatus().sandbox, null);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
 });
 
 test("whisper-server's sandbox may read the voice activity model it was given", async (t) => {
@@ -233,6 +264,9 @@ test("a refused whisper-server sandbox starts the engine once, unsandboxed, on a
   // Only the unsandboxed start ran the engine.
   assert.equal(env.engineRuns().length, 1);
   assert.deepEqual(await manager.transcribe(silentWav()), { text: "over the socket" });
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+    { engine: "whisper-server", reason: sandbox.reason },
+  ]);
 });
 
 test("a whisper-server build without socket support keeps a loopback port", async (t) => {
@@ -242,8 +276,49 @@ test("a whisper-server build without socket support keeps a loopback port", asyn
   const status = manager.getStatus();
   assert.equal(status.transport, "tcp");
   assert.equal(typeof status.port, "number");
-  assert.equal(status.sandbox, null);
+  assert.deepEqual(status.sandbox, { active: false, reason: NO_SOCKET });
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+    { engine: "whisper-server", reason: NO_SOCKET },
+  ]);
   assert.deepEqual(env.launches(), []);
+});
+
+test("in required mode a whisper-server build without socket support does not start on a port", async (t) => {
+  const env = macResources(t, { socketBuilds: false });
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  const manager = env.manage(new WhisperServerManager());
+  await assertRequiredRefusal(env, manager, manager.start(env.model), new RegExp(NO_SOCKET));
+  assert.deepEqual(env.launches(), []);
+});
+
+test("a refused whisper-server sandbox in required mode is not retried, and a later start works", async (t) => {
+  const env = macResources(t);
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  process.env.FAKE_CHECK = "loose";
+  const manager = env.manage(new WhisperServerManager());
+  const socketDirs = watchSocketDirs(manager);
+  // Auto-tuned threads, so a thread retry would follow any other failure.
+  await assertRequiredRefusal(env, manager, manager.start(env.model), /too loose/);
+  assert.equal(env.launches().length, 1);
+  assert.equal(socketDirs.length, 1);
+  assert.equal(fs.existsSync(socketDirs[0]), false);
+
+  delete process.env.FAKE_CHECK;
+  await manager.start(env.model);
+  assert.deepEqual(manager.getStatus().sandbox, { active: true });
+  assert.equal(env.engineRuns().length, 1);
+});
+
+test("a remote whisper-server has no local sandbox", async (t) => {
+  const env = macResources(t);
+  const remote = require("node:http").createServer((req, res) => res.end("ok"));
+  await new Promise((resolve) => remote.listen(0, "127.0.0.1", resolve));
+  t.after(() => remote.close());
+  const manager = env.manage(new WhisperServerManager());
+  await manager.connectRemote(`http://127.0.0.1:${remote.address().port}`);
+  assert.equal(manager.getStatus().isRemote, true);
+  assert.equal(manager.getStatus().sandbox, null);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
 });
 
 test("the sherpa-onnx server listens on a socket and runs inside its sandbox", async (t) => {
@@ -274,6 +349,17 @@ test("the sherpa-onnx server listens on a socket and runs inside its sandbox", a
   assert.equal(fs.existsSync(socketDir), false);
 });
 
+test("a model folder that is a link is not handed to the sherpa-onnx sandbox", async (t) => {
+  const env = macResources(t);
+  const server = env.manage(new ParakeetWsServer());
+  const link = path.join(env.root, "linked-model");
+  fs.symlinkSync(os.homedir(), link);
+  await assert.rejects(server.start("parakeet-tdt-0.6b-v3", link, "offline"), /is a link/);
+  await assert.rejects(server.start("parakeet-tdt-0.6b-v3", `${link}/`, "offline"), /is a link/);
+  assert.deepEqual(env.launches(), []);
+  assert.deepEqual(env.engineRuns(), []);
+});
+
 test("a refused sherpa-onnx sandbox starts the server once, unsandboxed, on a fresh socket", async (t) => {
   const env = macResources(t);
   process.env.FAKE_LAUNCHER = "no-sandbox";
@@ -287,6 +373,25 @@ test("a refused sherpa-onnx sandbox starts the server once, unsandboxed, on a fr
   assert.equal(running, true);
   assert.equal(env.engineRuns().length, 1);
   assert.notEqual(server.socketDir, launchParams(env.launches()[0]).WORK);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+    { engine: "sherpa-onnx-offline", reason: sandbox.reason },
+  ]);
+});
+
+test("a refused sherpa-onnx sandbox in required mode starts nothing, and a later start works", async (t) => {
+  const env = macResources(t);
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  process.env.FAKE_LAUNCHER = "no-sandbox";
+  const server = env.manage(new ParakeetWsServer());
+  const socketDirs = watchSocketDirs(server);
+  const start = () => server.start("parakeet-tdt-0.6b-v3", env.modelDir, "offline");
+  await assertRequiredRefusal(env, server, start(), /sandbox_init_with_parameters failed/);
+  assert.equal(env.launches().length, 1);
+  assert.equal(fs.existsSync(socketDirs[0]), false);
+
+  delete process.env.FAKE_LAUNCHER;
+  await start();
+  assert.deepEqual(server.getStatus().sandbox, { active: true });
 });
 
 test("a sherpa-onnx build without socket support keeps its loopback port", async (t) => {
@@ -294,8 +399,19 @@ test("a sherpa-onnx build without socket support keeps its loopback port", async
   const server = env.manage(new ParakeetWsServer());
   await server.start("parakeet-tdt-0.6b-v3", env.modelDir, "offline");
   assert.equal(server.getStatus().transport, "tcp");
-  assert.equal(server.getStatus().sandbox, null);
+  assert.deepEqual(server.getStatus().sandbox, { active: false, reason: NO_SOCKET });
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+    { engine: "sherpa-onnx-offline", reason: NO_SOCKET },
+  ]);
   assert.deepEqual(env.launches(), []);
+});
+
+test("in required mode a sherpa-onnx build without socket support does not start on a port", async (t) => {
+  const env = macResources(t, { socketBuilds: false });
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  const server = env.manage(new ParakeetWsServer());
+  const starting = server.start("parakeet-tdt-0.6b-v3", env.modelDir, "offline");
+  await assertRequiredRefusal(env, server, starting, new RegExp(NO_SOCKET));
 });
 
 test("Qdrant serves REST on a socket, gRPC off, inside its sandbox", async (t) => {
@@ -353,6 +469,24 @@ test("a refused Qdrant sandbox starts Qdrant once, unsandboxed, with a fresh soc
   assert.equal(env.engineRuns().length, 1);
   assert.match(env.qdrantConfigs(), new RegExp(`unix_socket_path: "${manager.socketPath}"`));
   assert.ok(fs.existsSync(path.join(manager.socketDir, "config.yaml")));
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [
+    { engine: "qdrant", reason: sandbox.reason },
+  ]);
+});
+
+test("a refused Qdrant sandbox in required mode starts nothing, and a later start works", async (t) => {
+  const env = macResources(t);
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  process.env.FAKE_LAUNCHER = "wrong-pid";
+  const manager = env.manage(new QdrantManager());
+  const socketDirs = watchSocketDirs(manager);
+  await assertRequiredRefusal(env, manager, manager.start(), /reported another process/);
+  assert.equal(env.launches().length, 1);
+  assert.equal(fs.existsSync(socketDirs[0]), false);
+
+  delete process.env.FAKE_LAUNCHER;
+  await manager.start();
+  assert.deepEqual(manager.getStatus().sandbox, { active: true });
 });
 
 test("stopping Qdrant during the handshake does not start it without its sandbox", async (t) => {
@@ -367,11 +501,33 @@ test("stopping Qdrant during the handshake does not start it without its sandbox
   assert.deepEqual(env.engineRuns(), []);
 });
 
+test("a storage folder that is a link is not handed to the Qdrant sandbox", async (t) => {
+  const env = macResources(t);
+  const storage = path.join(cacheRoot, "qdrant-data");
+  fs.rmSync(storage, { recursive: true, force: true });
+  fs.symlinkSync(env.root, storage);
+  t.after(() => fs.rmSync(storage, { force: true }));
+  const manager = env.manage(new QdrantManager());
+  await assert.rejects(manager.start(), /is a link/);
+  assert.equal(manager.socketDir, null);
+  assert.deepEqual(env.launches(), []);
+  assert.deepEqual(env.engineRuns(), []);
+});
+
 test("an upstream Qdrant build keeps its loopback port", async (t) => {
   const env = macResources(t, { socketBuilds: false });
   const manager = env.manage(new QdrantManager());
   await manager.start();
   assert.equal(manager.getStatus().transport, "tcp");
   assert.equal(typeof manager.getEndpoint().port, "number");
+  assert.deepEqual(manager.getStatus().sandbox, { active: false, reason: NO_SOCKET });
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), [{ engine: "qdrant", reason: NO_SOCKET }]);
   assert.deepEqual(env.launches(), []);
+});
+
+test("in required mode an upstream Qdrant build does not start on a port", async (t) => {
+  const env = macResources(t, { socketBuilds: false });
+  process.env.LOQUI_ENGINE_SANDBOX = "required";
+  const manager = env.manage(new QdrantManager());
+  await assertRequiredRefusal(env, manager, manager.start(), new RegExp(NO_SOCKET));
 });

@@ -39,6 +39,9 @@ function loadServer({ loopbackBuild = true } = {}) {
     {
       // Unsandboxed, as on any platform but macOS: spawnEngine spawns directly.
       "./engineSandbox": {
+        // Off macOS: no sandbox plan, and the engine starts unsandboxed.
+        planEngineSandbox: () => ({ reason: "engines are sandboxed on macOS only" }),
+        startInSandbox: async (_engine, _plan, { launch }) => (await launch(null), null),
         spawnEngine: (_plan, binary, args) => {
           const child = new EventEmitter();
           child.pid = 4242;
@@ -54,6 +57,8 @@ function loadServer({ loopbackBuild = true } = {}) {
       "./sherpaLoopback": {
         LOOPBACK_LISTEN_MARKER: "Listening on: 127.0.0.1:",
         isLoopbackSherpaBinary: () => loopbackBuild,
+        // No socket support, so a Mac starts it on a port like everywhere else.
+        isUnixSocketSherpaBinary: () => false,
       },
       "../utils/serverUtils": {
         findAvailablePort: async () => 6006,
@@ -84,6 +89,9 @@ async function startupArgs(modelName, runtime = "offline", language = null, regi
   });
   const Server = loadHelper("parakeetWsServer", {
     "./engineSandbox": {
+      // Off macOS: no sandbox plan, and the engine starts unsandboxed.
+      planEngineSandbox: () => ({ reason: "engines are sandboxed on macOS only" }),
+      startInSandbox: async (_engine, _plan, { launch }) => (await launch(null), null),
       spawnEngine: (_plan, binary, args) => {
         calls.push({ binary, args: Array.from(args) });
         const child = new EventEmitter();
@@ -96,7 +104,10 @@ async function startupArgs(modelName, runtime = "offline", language = null, regi
     "./debugLogger": { debug() {}, info() {} },
     "./sidecarPidFile": { write() {} },
     "./safeTempDir": { getSafeTempDir: () => os.tmpdir() },
-    "./sherpaLoopback": { isLoopbackSherpaBinary: () => true },
+    "./sherpaLoopback": {
+      isLoopbackSherpaBinary: () => true,
+      isUnixSocketSherpaBinary: () => false,
+    },
     "../utils/serverUtils": {
       findAvailablePort: async () => 6006,
       getAvailableParallelism: () => 8,

@@ -3238,6 +3238,10 @@
         "title": "Il pacchetto GPU deve essere scaricato di nuovo",
         "description": "Un aggiornamento ha rimosso un'installazione obsoleta del pacchetto GPU ({{packs}}). Scaricalo di nuovo nelle Impostazioni per ripristinare l'accelerazione GPU."
       },
+      "engineSandboxUnprotected": {
+        "title": "{{engine}} è in esecuzione senza la sua sandbox",
+        "description": "macOS non gli impedisce di accedere alla rete o ai tuoi file. Riavvia Loqui. Se vedi di nuovo questo avviso, segnalacelo."
+      },
       "cleanupFailed": {
         "title": "Pulizia non riuscita",
         "description": "La dettatura è stata incollata senza pulizia IA."

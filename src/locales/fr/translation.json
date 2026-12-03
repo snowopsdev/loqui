@@ -3408,6 +3408,10 @@
         "title": "Le pack GPU doit être retéléchargé",
         "description": "Une mise à jour a supprimé une installation obsolète du pack GPU ({{packs}}). Retéléchargez-le dans les paramètres pour rétablir l'accélération GPU."
       },
+      "engineSandboxUnprotected": {
+        "title": "{{engine}} s'exécute sans son bac à sable",
+        "description": "macOS ne l'empêche pas d'accéder au réseau ni à vos fichiers. Redémarrez Loqui. Si ce message réapparaît, merci de nous le signaler."
+      },
       "cleanupFailed": {
         "title": "Échec du nettoyage",
         "description": "Votre dictée a été collée sans nettoyage par IA."

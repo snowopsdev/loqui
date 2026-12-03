@@ -231,4 +231,27 @@ All three found the handshake, the single start path, required mode, the socket 
 | The documents said the notice shows the reason, and three statements were out of date.                                       | All three    | Corrected.                                                                                                                                                                                    |
 | `sign-mac.sh` does not run the engine smoke before notarizing; small lifecycle points in `llamaServer.js` and `parakeet.js`. | Opus, Gemini | Not done. The release workflow runs the smoke after signing and before upload.                                                                                                                |
 
+**Second round, the same day**, on the fixes above. Each reviewer was given the first round's findings and what was done, and looked for anything the fixes broke or opened.
+
+| Reviewer        | Verdict          | Score |
+| --------------- | ---------------- | ----- |
+| GPT-6.2 Sol     | Sound            | 9/10  |
+| Claude Opus 5.5 | Sound with fixes | 8/10  |
+| Gemini 4 Neon   | Sound            | 8/10  |
+
+Sol's verdict is after the fixes below. Opus's and Gemini's are before them, and Opus names the first two as what had to change. All three still name the same open items: no notarized run of the patched engines, releases do not refuse by default, and the credentials in main's environment ([section 6](#6-outside-the-boundary-and-residual-risks)).
+
+| Finding                                                                                                                      | Raised by | Outcome                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| A compromised Qdrant could put a link in place of its storage folder; its next sandbox was given the folder the link led to. | Opus      | Fixed: claim 25.                                                                                                                             |
+| A full disk made the socket folder fail, so after a restart the same engine started unsandboxed on a loopback port.          | Opus      | Fixed: claim 24.                                                                                                                             |
+| A `.env` file in the profile could replace `LOQUI_ENGINE_SANDBOX=required`.                                                  | Sol       | Fixed: claim 26.                                                                                                                             |
+| The documents said the harnesses refused "every engine"; the online sherpa-onnx server was left out.                         | All three | Fixed: the harness covers it, and the results are from that run.                                                                             |
+| A notice listener that throws could stop the unsandboxed start it announces.                                                 | Sol       | Fixed: the failure is logged and the start goes on.                                                                                          |
+| PRIVACY.md read as if a server could not get the provider keys at all.                                                       | Opus      | Corrected: it names Loqui's own helper programs' starting environment.                                                                       |
+| A trailing slash would let a linked sherpa-onnx model folder past the check.                                                 | Gemini    | Fixed, though no caller passes one.                                                                                                          |
+| `DYLD_LIBRARY_PATH` is on the sandboxed allowlist.                                                                           | Opus      | Not done. It comes from whoever started Loqui, and the hardened runtime ignores it in packaged builds.                                       |
+| `macos-sandbox-check` and `getconf` run with main's environment.                                                             | Gemini    | Not done. Main's Electron helper processes carry the same environment for the whole run; this belongs with taking the credentials out of it. |
+| A failed start can leave an empty socket folder in the temporary folder.                                                     | Sol       | Not done. Nothing runs, and an empty folder there is harmless.                                                                               |
+
 Not reviewed by anyone on a Mac: the reviewers read the code and the recorded results; they ran nothing. Not covered by any review: a Developer ID signed, notarized build.

@@ -388,7 +388,7 @@ Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claud
 
 - **A refused sandbox is visible, and can be made fatal.** By default the engine still starts without its sandbox, and Loqui records it, shows a system notification and a notice in the control panel. With `LOQUI_ENGINE_SANDBOX=required` it does not start. An engine that has already run sandboxed during the run does not start without its sandbox either. With an `(allow default)` profile, every engine was refused after its sandboxed runs and in required mode, with no process left; in a fresh default run each started unsandboxed and one notice per engine was recorded.
 - **A sandboxed engine no longer gets main's environment.** Main keeps provider credentials in `process.env`, and every engine inherited them. A sandboxed engine now gets an allowlist. A credential put in main's environment was absent from every sandboxed engine and present in each unsandboxed one.
-- **Tighter profiles.** The model files of `llama-server` and `whisper-server` are literal rules, and Qdrant reads and maps only its own binary instead of all of `Resources/bin`. All five engines still did their work: the same transcripts, the answer "Paris", the same Qdrant queries, with start times unchanged (llama 6.55 s cold and 0.51 s after; whisper 6.04 s and 0.21 s; sherpa 0.71 s and 0.83 s; Qdrant 0.13 s).
+- **Tighter profiles.** The model files of `llama-server` and `whisper-server` are literal rules, and Qdrant reads and maps only its own binary instead of all of `Resources/bin`. All five engines still did their work: the same transcripts, the answer "Paris", the same Qdrant queries, with start times unchanged (llama 6.55 s cold and 0.51 s after; whisper 6.15 s and 0.21 s; sherpa 0.71 s and 0.81 s; Qdrant 0.13 s).
 - **The check requires seven operations denied**, adding `file-write-data` and `process-fork`. Every shipped profile reported all seven denied; the `(allow default)` profile reported all seven allowed.
 - **The probe ran under each shipped profile**, as the engine, with parameters shaped as main shapes them:
 
@@ -404,7 +404,8 @@ Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claud
 
   The last row is a finding. No rule we tried closes it: with no `sysctl-read` rule at all, with a deny for `kern.procargs2`, and without `process-info*`, the read still worked. A variable a process sets after it starts is not in that snapshot (checked with a Node process), so main's own snapshot does not hold the credentials it loads later. The processes main starts afterwards with its environment do.
 
-- **The sandbox tests pass on a Mac checkout** with the real launcher and check built in `resources/bin` (62 tests). Before, the stand-ins were not found there, and one test file assumed it was not on macOS.
+- **A second review round** found three more ways to a looser start, now closed: a `.env` file in the profile could turn required mode off; a compromised Qdrant could put a link in place of its storage folder and have its next sandbox given the folder the link led to; and a full disk made the socket folder fail, which led to a loopback port and an unsandboxed start after a restart. The first can no longer happen, and the other two are failed starts. The harness now also puts the online sherpa-onnx server through the refusal and fallback checks. These results are from the run after those changes.
+- **The sandbox tests pass on a Mac checkout** with the real launcher and check built in `resources/bin` (67 tests). Before, the stand-ins were not found there, and one test file assumed it was not on macOS.
 
 ### Residual risks and open items
 

@@ -3,8 +3,8 @@ macos: 27.2.1
 BUILD_SANDBOX=0
 macos-engine-launcher macos-sandbox-check 
 UNIT=0
-ℹ tests 62
-ℹ pass 62
+ℹ tests 67
+ℹ pass 67
 ℹ fail 0
 ℹ skipped 0
 BUILD=0

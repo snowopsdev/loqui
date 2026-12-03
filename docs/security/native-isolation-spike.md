@@ -1,8 +1,8 @@
 # Native child isolation spike (Plan 07, Task 0)
 
-Status: **macOS D16 candidates measured. All four engines work, with patches, inside both the deny-IP profile and the stricter deny-by-default profile. D16 is not yet met.** Linux (D15) and Windows were not measured in this run.
+Status: **macOS D16 candidates measured. All four engines work, with patches, inside both the deny-IP profile and the stricter deny-by-default profile. The design has been independently reviewed and hardened. D16 is not declared met: that is the owner's decision (see [Verdict](#verdict)).** Linux (D15) and Windows were not measured in this run.
 
-This report records measurements. It does not claim isolation for any shipped build. Plan 07's merge gate is unchanged: native models must work inside independently verified strict-loopback isolation on macOS arm64 (D16), and Linux must pass the D15 boundary proofs. An independent review of this evidence is still required.
+This report records measurements. It does not claim isolation for any shipped build. Plan 07's merge gate is unchanged: native models must work inside independently verified strict-loopback isolation on macOS arm64 (D16), and Linux must pass the D15 boundary proofs. The independent review is recorded in the [threat model](engine-sandbox-threat-model.md#8-review-record).
 
 Probe sources, profiles and the runner are in [`scripts/spike/isolation/`](../../scripts/spike/isolation/). Raw results are in [`results/macos-27.2.1-arm64/`](../../scripts/spike/isolation/results/macos-27.2.1-arm64/) (deny-IP profile), [`results/macos-27.2.1-arm64-deny-default/`](../../scripts/spike/isolation/results/macos-27.2.1-arm64-deny-default/) (deny-by-default profile) and [`handshake/results/`](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/) (pre-exec handshake). The runner redacts its own output: the host's addresses become `IP_1`… (here `IP_1` is the Tailscale IPv6 address, `IP_2` Tailscale IPv4 and `IP_3` the LAN address), and the user, host name and signing identity are replaced.
 
@@ -164,9 +164,9 @@ The PID main checked is the engine:
 
 - `exec` keeps the PID.
 - The sandbox carries across `exec` and cannot be removed.
-- Main is the parent, so the PID cannot be reused before main reaps it.
+- A launcher that exits before `exec` closes the channel, and main refuses the launch, so a reused PID never gets the go-ahead.
 
-After the go-ahead, the launcher reports every failure on fd 3 before it exits (`exec-failed REASON`, exit 72). So end-of-file with no such line tells main the exec happened, unless the launcher was killed first; main confirmed the exec separately (the server's PID now ran the `llama-server` image; the probe's output appeared and it exited 0). End-of-file on the socket pair also means no process holds the launcher's end any more, so a running engine kept no copy of the channel. Main requires the three network operations to be denied by default; for deny-default it was also given `mach-lookup` and `file-read-data`.
+After the go-ahead, the launcher reports every failure on fd 3 before it exits (`exec-failed REASON`, exit 72). So end-of-file with no such line tells main the exec happened, unless the launcher was killed first; main confirmed the exec separately (the server's PID now ran the `llama-server` image; the probe's output appeared and it exited 0). End-of-file on the socket pair also means no process holds the launcher's end any more, so a running engine kept no copy of the channel. Main required the three network operations to be denied by default; for deny-default it was also given `mach-lookup` and `file-read-data`. (The app now requires seven: see [Hardening after review](#hardening-after-review).)
 
 **Results** (one run of [`test-macos.sh`](../../scripts/spike/isolation/handshake/test-macos.sh), 33 of 33 checks passed, [summary](../../scripts/spike/isolation/handshake/results/macos-27.2.1-arm64/summary.txt)):
 
@@ -276,7 +276,7 @@ On macOS the app now starts `llama-server` the way the handshake spike did, with
 - [`llama-server.sb`](../../resources/sandbox/llama-server.sb) is the deny-default profile with the Metal cache rules, shipped in `Contents/Resources/sandbox`. Its parameters are `ENGINE` (the bundle's `MacOS` folder), `DATA` (the model), `DRAFT` (the draft model, or the model again), `WORK` and `SOCK` (the per-launch socket folder and socket), `BUNDLE` and `CACHE` (the engine's bundle and its own shader cache);
 - [`engineSandbox.js`](../../src/helpers/engineSandbox.js) plans those parameters from resolved paths and runs main's side of the handshake. `llamaServer.js` spawns the launcher instead of the engine and polls for health only after the engine has run.
 
-Main sends `exec` only when `macos-sandbox-check` reports `sandboxed=yes` and denies `network-outbound`, `network-bind` and `network-inbound` for the PID it spawned.
+Main sends `exec` only when `macos-sandbox-check` reports `sandboxed=yes` and denies `network-outbound`, `network-bind` and `network-inbound` for the PID it spawned (seven operations since [Hardening after review](#hardening-after-review)).
 
 **When the engine starts unsandboxed.** If the engine can't be sandboxed, it starts the way it did before (unsandboxed, still on its Unix socket), and `getStatus().sandbox` says why:
 
@@ -382,6 +382,30 @@ The code of the engine sandbox is now signed from one table, [`scripts/lib/mac-e
 
 Not measured: a Developer ID signature. There every file has the same Team ID, so `disable-library-validation` should not be needed either; that waits for a notarized run.
 
+### Hardening after review
+
+Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claude Opus 5.5; recorded in the [threat model](engine-sandbox-threat-model.md#8-review-record)) led to these changes, measured on macOS 27.2.1, on AC power, with a fresh ad hoc package ([results](../../scripts/spike/isolation/handshake/results/hardening-packaged-macos-27.2.1-arm64/), [probe results](../../scripts/spike/isolation/results/shipped-profiles-macos-27.2.1-arm64/)):
+
+- **A refused sandbox is visible, and can be made fatal.** By default the engine still starts without its sandbox, and Loqui records it, shows a system notification and a notice in the control panel. With `LOQUI_ENGINE_SANDBOX=required` it does not start. An engine that has already run sandboxed during the run does not start without its sandbox either. With an `(allow default)` profile, every engine was refused after its sandboxed runs and in required mode, with no process left; in a fresh default run each started unsandboxed and one notice per engine was recorded.
+- **A sandboxed engine no longer gets main's environment.** Main keeps provider credentials in `process.env`, and every engine inherited them. A sandboxed engine now gets an allowlist. A credential put in main's environment was absent from every sandboxed engine and present in each unsandboxed one.
+- **Tighter profiles.** The model files of `llama-server` and `whisper-server` are literal rules, and Qdrant reads and maps only its own binary instead of all of `Resources/bin`. All five engines still did their work: the same transcripts, the answer "Paris", the same Qdrant queries, with start times unchanged (llama 6.55 s cold and 0.51 s after; whisper 6.04 s and 0.21 s; sherpa 0.71 s and 0.83 s; Qdrant 0.13 s).
+- **The check requires seven operations denied**, adding `file-write-data` and `process-fork`. Every shipped profile reported all seven denied; the `(allow default)` profile reported all seven allowed.
+- **The probe ran under each shipped profile**, as the engine, with parameters shaped as main shapes them:
+
+  | Check                                                                 | All four shipped profiles |
+  | --------------------------------------------------------------------- | ------------------------- |
+  | Every IP connect, send and bind (loopback, the host's addresses, any) | `EPERM`                   |
+  | The allowed socket                                                    | bound and connected       |
+  | Another socket in `WORK`, the host's fixture socket, `mDNSResponder`  | `EPERM`                   |
+  | Read a file beside the model, list its folder, create a file there    | `EPERM`                   |
+  | `posix_spawn`, `fork`                                                 | `EPERM`                   |
+  | The thirteen named Mach services                                      | `kr=1100`                 |
+  | Another process's arguments and launch environment (`kern.procargs2`) | readable                  |
+
+  The last row is a finding. No rule we tried closes it: with no `sysctl-read` rule at all, with a deny for `kern.procargs2`, and without `process-info*`, the read still worked. A variable a process sets after it starts is not in that snapshot (checked with a Node process), so main's own snapshot does not hold the credentials it loads later. The processes main starts afterwards with its environment do.
+
+- **The sandbox tests pass on a Mac checkout** with the real launcher and check built in `resources/bin` (62 tests). Before, the stand-ins were not found there, and one test file assumed it was not on macOS.
+
 ### Residual risks and open items
 
 - **Deprecated and private interfaces.** `sandbox-exec` is marked deprecated in its man page, though it works on 27.2.1. `sandbox_check` is private, and so is `sandbox_init_with_parameters`, which the handshake's launcher calls. A macOS update could change or remove any of them. Each release needs a re-check on the new macOS.
@@ -395,7 +419,9 @@ Not measured: a Developer ID signature. There every file has the same Team ID, s
   The sherpa patch passes a Unix socket to websocketpp as its TCP socket type. That only works because the pinned websocketpp never sets TCP options on the socket.
 
 - **Socket permissions.** Each socket file gets the process umask, so its directory being private is what restricts access.
-- **The CPU engines' folder.** sherpa-onnx and Qdrant may read everything in `Resources/bin`, the app's other helpers and engines included, because they run from that shared folder rather than a bundle of their own. They may run only their own binary.
+- **The CPU engines' folder.** The sherpa-onnx servers may read everything in `Resources/bin`, the app's other helpers and engines included, because they run from that shared folder rather than a bundle of their own, and load their libraries from it. They may run only their own binary. Qdrant reads only its own binary.
+- **Other processes' arguments and launch environment.** Readable inside every profile through `kern.procargs2` (see [Hardening after review](#hardening-after-review)). Loqui's provider credentials are in the launch environment of every process main starts after loading them, unless that process is given an allowlist as the sandboxed engines are.
+- **Fallbacks a compromised engine can provoke.** In default mode, a full disk (no socket folder) or a starved check starts an engine unsandboxed if it has not yet run sandboxed in that run: after a restart, or another engine's first start.
 - **Not covered by these measurements:** under deny-default, services and IOKit classes beyond those the probe named were not enumerated; they are denied by the profile's default, but only the listed ones were observed. Also not covered: TCC and microphone behaviour for helpers. The notarized build was tested only with the stock `llama-server`. The patched engines were local builds.
 
 ### Verdict
@@ -411,9 +437,12 @@ Not measured: a Developer ID signature. There every file has the same Team ID, s
 - **The engines work inside both profiles.** With the three patches above, llama, whisper, Parakeet (offline and online) and Qdrant all do their real jobs inside the boundary. The 5-request samples show no material latency difference.
 - **Main can check the sandbox before the engine runs.** With the pre-exec handshake, main refused every launch that was unsandboxed, sandboxed too loosely, or missing a parameter, and the engine never ran. It added about 10 ms per launch.
 - **Every engine runs sandboxed in the app.** The packaged app starts `llama-server`, `whisper-server`, both sherpa-onnx servers and Qdrant on Unix sockets through the handshake, checked before they run, and falls back to an unsandboxed start only when the refusal comes before `exec`.
-- **D16 is still not met.** These outstanding items keep it open:
-  - deciding whether a refused sandbox should stop the engine instead of starting it unsandboxed;
-  - an independent review.
+- **A refused sandbox is no longer silent.** It is shown, it is fatal in required mode, and it is fatal for an engine that has already run sandboxed in the run. Releases do not refuse by default.
+- **The design has had an independent review.** Three reviewers read the code and these results; none ran anything. One judged it not sound and two sound with fixes. Their findings were fixed, or are listed above as residual risks.
+- **Whether D16 is met is the owner's decision.** What is still open:
+  - a Developer ID signed, notarized run of the patched engines;
+  - whether releases should refuse an engine that can't have its sandbox, which would close the fallbacks a compromised engine can provoke;
+  - provider credentials in main's environment, which other processes started by main inherit and a sandboxed engine can read from them.
 
 ## Linux (D15) and Windows
 

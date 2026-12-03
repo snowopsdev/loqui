@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Engines that load their own dylibs (llama-server, the sherpa-onnx
+         servers). An ad hoc dylib has no Team ID, so library validation
+         refuses it without this. See scripts/lib/mac-engine-code.cjs. -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>

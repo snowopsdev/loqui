@@ -45,12 +45,25 @@ if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -qF "\"$MAC_SIG
  exit 1
 fi
 APP=dist/mac-arm64/Loqui.app
+# The engine sandbox's code gets its own entitlements, not the app's: one
+# "<path><TAB><entitlements or ->" line per file, inside out.
+ENGINE_CODE=$(node scripts/lib/mac-engine-code.cjs "$APP")
+ENGINE_PATHS=$(cut -f1 <<<"$ENGINE_CODE")
+is_engine_code() { grep -qxF -- "$1" <<<"$ENGINE_PATHS"; }
 while IFS= read -r -d '' file; do
- if file -b "$file" | grep -q 'Mach-O'; then
+ if file -b "$file" | grep -q 'Mach-O' && ! is_engine_code "$file"; then
   codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" --sign "$MAC_SIGNING_IDENTITY" --entitlements resources/mac/entitlements.mac.plist "$file"
  fi
 done < <(find "$APP" -type f -print0)
+while IFS=$'\t' read -r file entitlements; do
+ if [ "$entitlements" = - ]; then
+  codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" --sign "$MAC_SIGNING_IDENTITY" "$file"
+ else
+  codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" --sign "$MAC_SIGNING_IDENTITY" --entitlements "$entitlements" "$file"
+ fi
+done <<<"$ENGINE_CODE"
 while IFS= read -r -d '' bundle; do
+ is_engine_code "$bundle" && continue
  codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" --sign "$MAC_SIGNING_IDENTITY" --entitlements resources/mac/entitlements.mac.plist "$bundle"
 done < <(find "$APP" -depth -type d \( -name '*.framework' -o -name '*.app' \) -print0)
 codesign --verify --deep --strict --verbose=2 "$APP"

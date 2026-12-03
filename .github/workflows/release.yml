@@ -94,6 +94,12 @@ jobs:
           APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      # The engines run on the signed app before anything is uploaded, in steps
+      # with no secrets; sign-mac.sh has already deleted its keychain.
+      - name: Install pinned Electron for the package smoke test
+        run: node node_modules/electron/install.js
+      - name: Smoke test the signed app and its engine sandbox
+        run: node scripts/package-smoke.cjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: signed-mac-arm64

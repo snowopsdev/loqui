@@ -101,6 +101,6 @@ npm run build:linux
 npm run build:mac
 ```
 
-Outputs are written to `dist/`. Development macOS packages use ad-hoc signing; they do not satisfy Developer ID, notarization, or Gatekeeper acceptance. Public releases must use the protected [release workflow](RELEASING.md).
+Outputs are written to `dist/`. Development macOS packages use ad-hoc signing; they do not satisfy Developer ID, notarization, or Gatekeeper acceptance. `afterPack` signs the engine sandbox's code itself (the engines, their dylibs, `macos-engine-launcher` and `macos-sandbox-check`, listed in `scripts/lib/mac-engine-code.cjs`) with the hardened runtime and its own entitlements: `resources/mac/entitlements.engine.plist` (only `disable-library-validation`) for llama-server and the sherpa-onnx servers, none for the rest. It adds those files to `mac.signIgnore`, so electron-builder does not sign them again with the app's entitlements. On macOS, `package-smoke.cjs` checks each one's entitlements and runs every engine, both sherpa-onnx servers included, through the sandbox handshake. Public releases must use the protected [release workflow](RELEASING.md).
 
 Do not commit generated packages, native build outputs, downloaded models, test profiles, recordings, or credentials. Regenerate distributable artwork from the committed source PNGs with `npm run assets:generate`, then verify it with `npm run assets:check`; retain its license and provenance information.

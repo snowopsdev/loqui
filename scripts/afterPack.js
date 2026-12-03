@@ -18,6 +18,9 @@
 //    Linux sherpa-onnx executable needs a newer glibc than whisper and llama.
 // 5. On macOS, moves each Metal engine into its own app bundle so it gets a
 //    shader cache of its own (src/helpers/macEngineBundles.js).
+// 6. On macOS, signs the engine sandbox's code ad hoc with its own
+//    entitlements (scripts/lib/mac-engine-code.cjs) and keeps electron-builder
+//    from signing it again with the app's.
 
 const fs = require("fs");
 const path = require("path");
@@ -32,7 +35,12 @@ const { isUnixSocketWhisperBinary } = require("../src/helpers/whisperCppRelease"
 const { isUnixSocketQdrantBinary } = require("../src/helpers/qdrantRelease");
 const { readNativeImage } = require("./lib/native-image");
 const { enforceGlibcFloor, findBundleSearchPathEscapes } = require("./lib/bundle-native-checks");
-const { buildMacEngineBundle, sealMacEngineBundle } = require("./lib/mac-engine-bundles");
+const { buildMacEngineBundle } = require("./lib/mac-engine-bundles");
+const {
+  macEngineCode,
+  macEngineSignIgnore,
+  signMacEngineCodeAdHoc,
+} = require("./lib/mac-engine-code.cjs");
 const { MAC_ENGINE_BUNDLES } = require("../src/helpers/macEngineBundles");
 
 // ---------------------------------------------------------------------------
@@ -125,28 +133,43 @@ function isMachOBinary(filePath) {
   }
 }
 
-function registerMacResourceBinariesForSigning(context) {
+// electron-builder signs every nested file with entitlementsInherit. The
+// engine sandbox's code is already signed with its own entitlements
+// (signMacEngineCode), so it stays out of `binaries` and goes into signIgnore,
+// which electron-builder tests against each absolute path it would sign.
+function registerMacResourceBinariesForSigning(context, engineCode = []) {
   if (context.electronPlatformName !== "darwin") {
     return;
   }
 
+  const signIgnore = macEngineSignIgnore(engineCode);
+  const patterns = signIgnore.map((pattern) => new RegExp(pattern));
+  const signedByElectronBuilder = (file) => !patterns.some((pattern) => pattern.test(file));
   const resourcesDir = resolveResourcesDir(context);
   const frameworks = collectFrameworks(resourcesDir);
   const skipDirs = new Set(frameworks);
-  const machOFiles = collectFiles(resourcesDir, skipDirs).filter(isMachOBinary);
-  const toRegister = [...frameworks, ...machOFiles];
+  const machOFiles = collectFiles(resourcesDir, skipDirs)
+    .filter(signedByElectronBuilder)
+    .filter(isMachOBinary);
+  const bundles = frameworks.filter(signedByElectronBuilder);
+  const toRegister = [...bundles, ...machOFiles];
+  const macConfig = context.packager.platformSpecificBuildOptions;
+
+  if (signIgnore.length > 0) {
+    const existing = macConfig.signIgnore == null ? [] : [macConfig.signIgnore].flat();
+    macConfig.signIgnore = [...existing, ...signIgnore];
+  }
 
   if (toRegister.length === 0) {
     return;
   }
 
-  const macConfig = context.packager.platformSpecificBuildOptions;
   const existingBinaries = Array.isArray(macConfig.binaries) ? macConfig.binaries : [];
 
   macConfig.binaries = [...new Set([...existingBinaries, ...toRegister])];
 
   console.log(
-    `  afterPack: registered ${frameworks.length} bundle(s) and ${machOFiles.length} loose Mach-O file(s) under Contents/Resources for signing`
+    `  afterPack: registered ${bundles.length} bundle(s) and ${machOFiles.length} loose Mach-O file(s) under Contents/Resources for signing`
   );
 }
 
@@ -392,13 +415,25 @@ function bundleMacMetalEngines(context) {
       executable: `${engine}-${platformArch}`,
       appId: context.packager.appInfo.id,
     });
-    sealMacEngineBundle(built);
     console.log(
       `  afterPack: bundled ${engine} as ${built.bundleId} with ${built.libraries.length} librar${
         built.libraries.length === 1 ? "y" : "ies"
       }`
     );
   }
+}
+
+// Signs the engine sandbox's code ad hoc, inside out, with the hardened runtime
+// and its own entitlements. Returns the entries, which electron-builder must
+// leave alone.
+function signMacEngineCode(context) {
+  if (context.electronPlatformName !== "darwin") return [];
+  const entries = macEngineCode(path.resolve(resolveAppPath(context)), {
+    platformArch: `darwin-${Arch[context.arch]}`,
+  });
+  signMacEngineCodeAdHoc(entries);
+  console.log(`  afterPack: signed ${entries.length} file(s) of the engine sandbox`);
+  return entries;
 }
 
 // ---------------------------------------------------------------------------
@@ -412,9 +447,10 @@ exports.default = async function (context) {
   verifyUnpackedBinaries(context);
   bundleMacMetalEngines(context);
   verifyNativeImages(context);
-  registerMacResourceBinariesForSigning(context);
+  registerMacResourceBinariesForSigning(context, signMacEngineCode(context));
 };
 
+exports.registerMacResourceBinariesForSigning = registerMacResourceBinariesForSigning;
 exports.verifyBundledSearchPaths = verifyBundledSearchPaths;
 exports.verifyLoopbackSherpaServers = verifyLoopbackSherpaServers;
 exports.verifyMacWhisperServer = verifyMacWhisperServer;

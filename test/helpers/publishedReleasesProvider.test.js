@@ -27,6 +27,9 @@ const github = {
     feedFile("0.1.0-beta.2"),
   "github.com/snowopsdev/loqui/releases/download/v0.1.0-beta.2/beta-linux.yml":
     feedFile("0.1.0-beta.2"),
+  // An arm64 Linux host asks for its own file.
+  "github.com/snowopsdev/loqui/releases/download/v0.1.0-beta.2/beta-linux-arm64.yml":
+    feedFile("0.1.0-beta.2"),
 };
 const executor = (served) => ({
   request: async (options) => {

@@ -146,9 +146,9 @@ A refusal happens before the engine has read anything. It has three sources:
 
 **macOS versions.** Everything was measured on macOS 27.2.1 on Apple silicon only.
 
-**Not yet run: a Developer ID signed, notarized build of the patched engines.** The notarized build was tested only with the stock `llama-server`. The patched engines have run only in ad hoc and CI builds. The owner's local `sign-mac-local.sh` run and every release run the engine smoke on the signed app.
+**Not yet run: a notarized build of the patched engines.** They have run signed with the owner's Developer ID, and the smoke and both manager harnesses passed there ([results](../../scripts/spike/isolation/handshake/results/developer-id-packaged-macos-27.2.1-arm64/)). Apple's notarization and Gatekeeper's acceptance of that build have not been run; the notarized build was tested only with the stock `llama-server`. The owner's local `sign-mac-local.sh` run and every release run the engine smoke on the signed app before notarizing.
 
-**`disable-library-validation` stays on `llama-server` and the two sherpa servers.** They load their own dylibs, which fail library validation when ad hoc signed. Dropping it in Developer ID builds stays open until a notarized run.
+**`disable-library-validation` stays on `llama-server` and the two sherpa servers.** They load their own dylibs, which fail library validation when ad hoc signed. With a Developer ID signature they do not need it: re-signed without it, all three loaded their libraries and ran. Dropping it from Developer ID builds needs the signing scripts and `package-smoke.cjs` to tell the two kinds of build apart; that is not done.
 
 **Fallbacks a compromised engine can provoke, in default mode.** A refusal needs no content, but a running compromised engine can cause one for a start that is not its own: it can keep the machine busy until another engine's launcher (10 s) or check (5 s) times out. That engine then starts unsandboxed, with a notice, if it has not yet run sandboxed in this run ([section 5](#5-when-the-sandbox-is-refused)).
 

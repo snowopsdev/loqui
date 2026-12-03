@@ -265,7 +265,7 @@ The shipped `whisper-server` listens only on TCP, which deny-default blocks, so 
 What this leaves:
 
 - **The first launch after this update.** Each engine starts with an empty cache of its own, where it used to share a warm one. `whisper-server` took about 7 s to its first transcript even unsandboxed; after that, 0.2 s. `llama-server` unsandboxed took 0.59 s.
-- **Notarization.** Not tested: this Mac has no notarization credentials, and its keychain can't be used over SSH. A release still notarizes, staples and runs `spctl` on the whole app before anything is uploaded, so a rejected bundle stops the release.
+- **Notarization.** Not tested: this Mac has no notarization credentials, and its keychain can't be used over SSH. (Signing with the owner's Developer ID has since been run; see [Engine entitlements](#engine-entitlements).) A release still notarizes, staples and runs `spctl` on the whole app before anything is uploaded, so a rejected bundle stops the release.
 - **Entitlements.** When this was written, `sign-mac.sh` gave every Mach-O file Loqui's entitlements, as it did for the bare engines. The engines now get only what they need; see [Engine entitlements](#engine-entitlements).
 
 ### Launching llama-server through the handshake
@@ -380,7 +380,12 @@ The code of the engine sandbox is now signed from one table, [`scripts/lib/mac-e
 
 **Measured** on this Mac, on AC power, with an ad hoc package built the way platform CI builds it ([results](../../scripts/spike/isolation/handshake/results/entitlements-packaged-macos-27.2.1-arm64/)): `codesign --verify --deep --strict` passed, each file carried exactly the entitlements above, and `package-smoke.cjs` passed. Loqui's own managers then started every engine from that package, each `sandboxed=yes` with the network denied, and each did its real work: `llama-server` answered on Metal from an empty shader cache (6.55 s to ready, then 0.51 s), `whisper-server` and both sherpa-onnx servers transcribed `jfk.wav`, and Qdrant stored, queried and deleted. None of them needed `allow-jit` or `allow-unsigned-executable-memory`.
 
-Not measured: a Developer ID signature. There every file has the same Team ID, so `disable-library-validation` should not be needed either; that waits for a notarized run.
+**Measured with a Developer ID signature** on 2026-12-03, on this Mac, on AC power ([results](../../scripts/spike/isolation/handshake/results/developer-id-packaged-macos-27.2.1-arm64/)). A fresh ad hoc package of main was signed by `sign-mac-local.sh`'s own signing steps with the owner's Developer ID identity, in the owner's logged-in session, where the login keychain is unlocked. The script's notarization steps were not run: this Mac has no notarization credentials yet.
+
+- `codesign --verify --deep --strict` passed, and `package-smoke.cjs`, which `sign-mac-local.sh` runs on the signed app, passed: every engine file carried the hardened runtime and its own entitlements, and all five engines ran inside their sandboxes.
+- Both manager harnesses then passed on the signed app with the same results as on the ad hoc package. Every engine started sandboxed, checked from outside with all seven operations denied, held none of main's credentials, and did its real work: "Paris", the same transcripts, the same Qdrant queries. Start times were unchanged (llama 6.54 s cold, 0.51 s after; whisper 6.24 s and 0.21 s; sherpa 0.76 s and 0.82 s; Qdrant 0.13 s). With an `(allow default)` profile every engine was refused after its sandboxed runs and in required mode, and in a fresh default run each started unsandboxed with one notice.
+- **`disable-library-validation` is not needed with a Developer ID signature.** Copies of `llama-server.app` and both sherpa-onnx servers, re-signed with the same identity and no entitlements, loaded their own libraries and ran (`--version` and `--help`, exit 0). Every file has the same Team ID there. Ad hoc builds still need the entitlement.
+- Gatekeeper rejected the signed app as `Unnotarized Developer ID`, as expected until it is notarized.
 
 ### Hardening after review
 
@@ -441,7 +446,7 @@ Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claud
 - **A refused sandbox is no longer silent.** It is shown, it is fatal in required mode, and it is fatal for an engine that has already run sandboxed in the run. Releases do not refuse by default.
 - **The design has had an independent review.** Three reviewers read the code and these results; none ran anything. One judged it not sound and two sound with fixes. Their findings were fixed, or are listed above as residual risks.
 - **Whether D16 is met is the owner's decision.** What is still open:
-  - a Developer ID signed, notarized run of the patched engines;
+  - a notarized run of the patched engines. They have run signed with the owner's Developer ID, with the hardened runtime, and every check passed; Apple's notarization ticket and Gatekeeper's acceptance are what is left;
   - whether releases should refuse an engine that can't have its sandbox, which would close the fallbacks a compromised engine can provoke;
   - provider credentials in main's environment, which other processes started by main inherit and a sandboxed engine can read from them.
 

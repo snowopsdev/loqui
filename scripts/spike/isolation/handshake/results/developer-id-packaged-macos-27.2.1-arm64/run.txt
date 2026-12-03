@@ -1,0 +1,36 @@
+== Developer ID signing (scripts/sign-mac-local.sh up to and including the engine smoke; notarization not run: no notary credentials on this Mac)
+dist/mac-arm64/Loqui.app: valid on disk
+dist/mac-arm64/Loqui.app: satisfies its Designated Requirement
+Packaged SQLite OK arm64
+Packaged keyring binding OK arm64
+Packaged ONNX CPU inference OK 1.31.1 arm64
+Packaged engine sandbox code has the hardened runtime and its own entitlements
+Packaged llama-server ran inside its sandbox: version: 9763
+Packaged whisper-server ran inside its sandbox: --host HOST, [127.0.0.1] Hostname/ip-adress, or a path ending in .sock for a Unix socket
+Packaged qdrant ran inside its sandbox: qdrant 1.19.1
+Packaged sherpa-onnx-ws ran inside its sandbox: --unix-socket
+Packaged sherpa-onnx-online-ws ran inside its sandbox: --unix-socket
+SIGN=0
+sign_s=29
+== the app
+TeamIdentifier=TEAM
+gatekeeper: Loqui.app: rejected source=Unnotarized Developer ID 
+== the same Team ID without disable-library-validation (copies re-signed with no entitlements)
+dlv_entitlement_sherpa-onnx-ws-darwin-arm64=0
+dlv_entitlement_sherpa-onnx-online-ws-darwin-arm64=0
+sherpa-onnx-ws-darwin-arm64_no_dlv_exit=0
+sherpa-onnx-online-ws-darwin-arm64_no_dlv_exit=0
+dlv_entitlement_llama-server.app=0
+llama-server.app_no_dlv_exit=0
+== harnesses and smoke on the signed app
+power: 'AC Power'
+macos: 27.2.1
+app-verify-ok
+== llama manager
+LLAMA=0
+== managers (whisper, sherpa x2, qdrant)
+MANAGERS=0
+== smoke, minimal env
+SMOKE=0
+Packaged sherpa-onnx-online-ws ran inside its sandbox: --unix-socket
+APROOF-DONE

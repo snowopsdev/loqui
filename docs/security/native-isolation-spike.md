@@ -367,6 +367,21 @@ Each manager uses the socket only when the binary it found is a build with the s
 
 The check also reported `mach-lookup` and `file-read-data` denied for every sandboxed engine. Each start includes the manager's own readiness wait, and both sherpa starts include a warm-up decode. The packaged `package-smoke.cjs` passed with all three sandboxed runs.
 
+### Engine entitlements
+
+Until now every Mach-O in the app, the engines included, was signed with the app's entitlements ([`entitlements.mac.plist`](../../resources/mac/entitlements.mac.plist)): `allow-jit`, `allow-unsigned-executable-memory`, `disable-library-validation`, microphone input and calendar access. The sandbox denies an engine the services behind the last two, but an engine has no use for any of them.
+
+The code of the engine sandbox is now signed from one table, [`scripts/lib/mac-engine-code.cjs`](../../scripts/lib/mac-engine-code.cjs), with the hardened runtime and only what it needs:
+
+- `llama-server.app` and the two sherpa-onnx servers keep `disable-library-validation` ([`entitlements.engine.plist`](../../resources/mac/entitlements.engine.plist)) and nothing else. They load their own dylibs, and in an ad hoc package those have no Team ID: re-signed with no entitlements, both failed to load them.
+- `whisper-server.app` (statically linked), Qdrant, `macos-engine-launcher`, `macos-sandbox-check`, the dylibs in the engine bundles and `libonnxruntime.dylib` get none.
+
+`afterPack` signs these files in an ad hoc package and keeps electron-builder from signing them again; `sign-mac.sh` and `sign-mac-local.sh` sign them from the same table. `package-smoke.cjs` checks each file's hardened runtime flag and exact entitlements, and now also runs both sherpa-onnx servers through the handshake. The release job runs it on the signed app, in steps with no signing secrets, before it uploads anything.
+
+**Measured** on this Mac, on AC power, with an ad hoc package built the way platform CI builds it ([results](../../scripts/spike/isolation/handshake/results/entitlements-packaged-macos-27.2.1-arm64/)): `codesign --verify --deep --strict` passed, each file carried exactly the entitlements above, and `package-smoke.cjs` passed. Loqui's own managers then started every engine from that package, each `sandboxed=yes` with the network denied, and each did its real work: `llama-server` answered on Metal from an empty shader cache (6.55 s to ready, then 0.51 s), `whisper-server` and both sherpa-onnx servers transcribed `jfk.wav`, and Qdrant stored, queried and deleted. None of them needed `allow-jit` or `allow-unsigned-executable-memory`.
+
+Not measured: a Developer ID signature. There every file has the same Team ID, so `disable-library-validation` should not be needed either; that waits for a notarized run.
+
 ### Residual risks and open items
 
 - **Deprecated and private interfaces.** `sandbox-exec` is marked deprecated in its man page, though it works on 27.2.1. `sandbox_check` is private, and so is `sandbox_init_with_parameters`, which the handshake's launcher calls. A macOS update could change or remove any of them. Each release needs a re-check on the new macOS.

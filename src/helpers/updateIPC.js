@@ -48,7 +48,14 @@ function attachUpdateIPC({ app, ipcMain, BrowserWindow, updater, busy, activity,
     { mode: 0o600 }
   );
   updater.updateConfigPath = feed;
-  updater.setFeedURL({ provider: "github", owner, repo });
+  // Published releases only: a draft's tag must not stop every check.
+  const { PublishedReleasesProvider } = require("./publishedReleasesProvider");
+  updater.setFeedURL({
+    provider: "custom",
+    updateProvider: PublishedReleasesProvider,
+    owner,
+    repo,
+  });
   const waiters = new Map();
   const valid = (event) =>
     BrowserWindow.getAllWindows().some((w) => w.webContents === event.sender) &&

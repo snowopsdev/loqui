@@ -39,6 +39,9 @@ function loadServer({ loopbackBuild = true } = {}) {
     {
       // Unsandboxed, as on any platform but macOS: spawnEngine spawns directly.
       "./engineSandbox": {
+        // Off macOS: no sandbox plan, and the engine starts unsandboxed.
+        planEngineSandbox: () => ({ reason: "engines are sandboxed on macOS only" }),
+        startInSandbox: async (_engine, _plan, { launch }) => (await launch(null), null),
         spawnEngine: (_plan, binary, args) => {
           const child = new EventEmitter();
           child.pid = 4242;
@@ -84,6 +87,9 @@ async function startupArgs(modelName, runtime = "offline", language = null, regi
   });
   const Server = loadHelper("parakeetWsServer", {
     "./engineSandbox": {
+      // Off macOS: no sandbox plan, and the engine starts unsandboxed.
+      planEngineSandbox: () => ({ reason: "engines are sandboxed on macOS only" }),
+      startInSandbox: async (_engine, _plan, { launch }) => (await launch(null), null),
       spawnEngine: (_plan, binary, args) => {
         calls.push({ binary, args: Array.from(args) });
         const child = new EventEmitter();

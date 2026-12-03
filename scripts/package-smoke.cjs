@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const { probeRuntimeVersion } = require("./lib/package-runtime-probe.cjs");
 const mac = process.platform === "darwin";
 const root = mac ? "dist/mac-arm64/Loqui.app/Contents" : "dist/linux-unpacked";
@@ -94,10 +94,42 @@ for (const prefix of ["llama-server-", "qdrant-"]) {
   probeRuntimeVersion(path.resolve(found.dir, found.name));
 }
 
+// macOS: the engine sandbox's code has the hardened runtime and exactly the
+// entitlements scripts/lib/mac-engine-code.cjs gives it, not the app's.
+if (mac) {
+  const { macEngineCode } = require("./lib/mac-engine-code.cjs");
+  const codesign = (args) => {
+    const result = spawnSync("codesign", args, { encoding: "utf8" });
+    if (result.status !== 0) throw Error(`codesign ${args.join(" ")} failed: ${result.stderr}`);
+    return result;
+  };
+  const entitlementKeys = (xml, source) => {
+    const keys = [...xml.matchAll(/<key>([^<]+)<\/key>/g)].map((match) => match[1]).sort();
+    const granted = [...xml.matchAll(/<key>([^<]+)<\/key>\s*<true\/>/g)].map((match) => match[1]);
+    if (granted.length !== keys.length) throw Error(`${source} has non-boolean entitlements`);
+    return keys;
+  };
+  for (const { path: file, entitlements } of macEngineCode(path.dirname(root))) {
+    const flags = codesign(["-dv", file]).stderr.match(/flags=0x[0-9a-f]+\(([^)]*)\)/)?.[1];
+    if (!flags?.split(",").includes("runtime"))
+      throw Error(`${file} is not signed with the hardened runtime (flags: ${flags})`);
+    const actual = entitlementKeys(
+      codesign(["-d", "--entitlements", "-", "--xml", file]).stdout,
+      file
+    );
+    const expected = entitlements
+      ? entitlementKeys(fs.readFileSync(entitlements, "utf8"), entitlements)
+      : [];
+    if (actual.join("\n") !== expected.join("\n"))
+      throw Error(`${file} has entitlements [${actual}], expected [${expected}]`);
+  }
+  console.log("Packaged engine sandbox code has the hardened runtime and its own entitlements");
+}
+
 // macOS: the shipped launcher, check and profiles together. Each engine runs
 // only after main's side of the handshake has checked its sandbox, with the
-// profile the app gives it: llama-server --version, whisper-server --help and
-// qdrant --version.
+// profile the app gives it: llama-server --version, whisper-server --help,
+// qdrant --version and both sherpa-onnx servers --help.
 if (mac) {
   const os = require("node:os");
   const { runHandshake, spawnEngine } = require("../src/helpers/engineSandbox");
@@ -140,13 +172,27 @@ if (mac) {
       args: ["--version"],
       expect: /^qdrant \d+\.\d+\.\d+/m,
     },
+    // Both servers share one profile. Loading their ONNX Runtime is what
+    // their entitlements are for.
+    ...["sherpa-onnx-ws", "sherpa-onnx-online-ws"].map((name) => ({
+      engine: "sherpa-onnx",
+      name,
+      executable: `${name}-darwin-arm64`,
+      params: {
+        ENGINE: real(bin),
+        BINARY: real(path.join(bin, `${name}-darwin-arm64`)),
+        DATA: anyFile,
+      },
+      args: ["--help"],
+      expect: /--unix-socket/,
+    })),
   ];
-  const runSandboxed = async ({ engine, executable, params, args, expect }) => {
+  const runSandboxed = async ({ engine, name = engine, executable, params, args, expect }) => {
     const plan = {
       launcher: path.resolve(bin, "macos-engine-launcher"),
       check: path.resolve(bin, "macos-sandbox-check"),
       profile: path.resolve(resources, "sandbox", `${engine}.sb`),
-      params: { ...params, WORK: work, SOCK: path.join(work, `${engine}.sock`) },
+      params: { ...params, WORK: work, SOCK: path.join(work, `${name}.sock`) },
     };
     const child = spawnEngine(plan, path.join(params.ENGINE, executable), args, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -161,9 +207,9 @@ if (mac) {
       await runHandshake(child, plan, { output: () => output });
       const code = await exited;
       if (code !== 0 || !expect.test(output))
-        throw Error(`sandboxed ${engine} ${args.join(" ")} failed (exit ${code}): ${output}`);
+        throw Error(`sandboxed ${name} ${args.join(" ")} failed (exit ${code}): ${output}`);
       console.log(
-        `Packaged ${engine} ran inside its sandbox: ${output.match(expect)[0].replace(/\s+/g, " ")}`
+        `Packaged ${name} ran inside its sandbox: ${output.match(expect)[0].replace(/\s+/g, " ")}`
       );
     } finally {
       clearTimeout(timer);

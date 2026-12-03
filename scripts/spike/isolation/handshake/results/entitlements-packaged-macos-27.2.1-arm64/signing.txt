@@ -1,0 +1,42 @@
+macos=27.2.1 power=AC package=ad hoc (electron-builder --dir, identity "-")
+== table: node scripts/lib/mac-engine-code.cjs Loqui.app (paths under Contents/Resources/bin; - means no entitlements)
+llama-server.app/Contents/MacOS/libggml-base.0.dylib	-
+llama-server.app/Contents/MacOS/libggml-blas.0.dylib	-
+llama-server.app/Contents/MacOS/libggml-cpu.0.dylib	-
+llama-server.app/Contents/MacOS/libggml-metal.0.dylib	-
+llama-server.app/Contents/MacOS/libggml-rpc.0.dylib	-
+llama-server.app/Contents/MacOS/libggml.0.dylib	-
+llama-server.app/Contents/MacOS/libllama-common.0.dylib	-
+llama-server.app/Contents/MacOS/libllama-server-impl.dylib	-
+llama-server.app/Contents/MacOS/libllama.0.dylib	-
+llama-server.app/Contents/MacOS/libmtmd.0.dylib	-
+llama-server.app/Contents/MacOS/llama-server-darwin-arm64	resources/mac/entitlements.engine.plist
+llama-server.app	resources/mac/entitlements.engine.plist
+whisper-server.app/Contents/MacOS/whisper-server-darwin-arm64	-
+whisper-server.app	-
+libonnxruntime.dylib	-
+sherpa-onnx-ws-darwin-arm64	resources/mac/entitlements.engine.plist
+sherpa-onnx-online-ws-darwin-arm64	resources/mac/entitlements.engine.plist
+qdrant-darwin-arm64	-
+macos-engine-launcher	-
+macos-sandbox-check	-
+== verify: codesign --verify --deep --strict, then flags and entitlements of each (the last three are not engine code)
+app-verify-ok
+llama-server.app: flags=0x10002(adhoc,runtime) [cs.disable-library-validation ]
+whisper-server.app: flags=0x10002(adhoc,runtime) []
+sherpa-onnx-ws-darwin-arm64: flags=0x10002(adhoc,runtime) [cs.disable-library-validation ]
+sherpa-onnx-online-ws-darwin-arm64: flags=0x10002(adhoc,runtime) [cs.disable-library-validation ]
+libonnxruntime.dylib: flags=0x10002(adhoc,runtime) []
+qdrant-darwin-arm64: flags=0x10002(adhoc,runtime) []
+macos-engine-launcher: flags=0x10002(adhoc,runtime) []
+macos-sandbox-check: flags=0x10002(adhoc,runtime) []
+macos-globe-listener: flags=0x10002(adhoc,runtime) [cs.allow-jit cs.allow-unsigned-executable-memory cs.disable-library-validation device.audio-input personal-information.calendars ]
+sherpa-onnx-diarize-darwin-arm64: flags=0x10002(adhoc,runtime) [cs.allow-jit cs.allow-unsigned-executable-memory cs.disable-library-validation device.audio-input personal-information.calendars ]
+Loqui.app: flags=0x10002(adhoc,runtime) [cs.allow-jit cs.allow-unsigned-executable-memory cs.disable-library-validation device.audio-input personal-information.calendars ]
+== smoke: node scripts/package-smoke.cjs (exit 0; also exit 0 under env -i PATH HOME TMPDIR)
+Packaged engine sandbox code has the hardened runtime and its own entitlements
+Packaged llama-server ran inside its sandbox: version: 9763
+Packaged whisper-server ran inside its sandbox: --host HOST, [127.0.0.1] Hostname/ip-adress, or a path ending in .sock for a Unix socket
+Packaged qdrant ran inside its sandbox: qdrant 1.19.1
+Packaged sherpa-onnx-ws ran inside its sandbox: --unix-socket
+Packaged sherpa-onnx-online-ws ran inside its sandbox: --unix-socket

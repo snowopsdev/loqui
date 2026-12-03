@@ -8,7 +8,6 @@ const {
   buildMacEngineBundle,
   engineInfoPlist,
   rpathLibraryClosure,
-  sealMacEngineBundle,
 } = require("../../scripts/lib/mac-engine-bundles");
 const { verifyBundledSearchPaths } = require("../../scripts/afterPack");
 const { machOImage } = require("./nativeImageFixtures");
@@ -142,20 +141,6 @@ test("a missing engine fails the build", (t) => {
       }),
     /the whisper-server engine did not ship/
   );
-});
-
-test("the bundle is sealed after its libraries, then verified", () => {
-  const calls = [];
-  sealMacEngineBundle(
-    { bundle: "/b/llama-server.app", libraries: ["libA.dylib", "libB.dylib"] },
-    (command, args) => calls.push([command, ...args].join(" "))
-  );
-  assert.deepEqual(calls, [
-    "codesign --force --sign - /b/llama-server.app/Contents/MacOS/libA.dylib",
-    "codesign --force --sign - /b/llama-server.app/Contents/MacOS/libB.dylib",
-    "codesign --force --sign - /b/llama-server.app",
-    "codesign --verify --strict /b/llama-server.app",
-  ]);
 });
 
 test("Info.plist values are escaped", () => {

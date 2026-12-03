@@ -3,7 +3,6 @@
 // src/helpers/macEngineBundles.js.
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 const { readNativeImage } = require("./native-image");
 const { MAC_ENGINE_BUNDLES, macEngineBundleId } = require("../../src/helpers/macEngineBundles");
 
@@ -60,7 +59,7 @@ function engineInfoPlist({ bundleId, executable, name }) {
 // Moves `binDir/<executable>` and its @rpath libraries into
 // `binDir/<engine>.app/Contents/MacOS`, with an Info.plist naming the bundle
 // `<appId>.<engine>`. Libraries nothing else in the closure loads stay where
-// they are.
+// they are. scripts/lib/mac-engine-code.cjs signs the bundle afterwards.
 function buildMacEngineBundle(binDir, { engine, executable, appId }) {
   const bundleName = MAC_ENGINE_BUNDLES[engine];
   if (!bundleName) throw new Error(`unknown engine ${engine}`);
@@ -83,21 +82,8 @@ function buildMacEngineBundle(binDir, { engine, executable, appId }) {
   return { bundle, bundleId, executable: path.join(macosDir, executable), libraries };
 }
 
-// Seals the bundle ad hoc, libraries first, so it runs even from an unsigned
-// build: macOS kills a bundle whose executable is signed alone rather than
-// with the bundle. Developer ID signing later replaces these signatures.
-function sealMacEngineBundle({ bundle, libraries }, run = execFileSync) {
-  const macosDir = path.join(bundle, "Contents", "MacOS");
-  for (const library of libraries) {
-    run("codesign", ["--force", "--sign", "-", path.join(macosDir, library)]);
-  }
-  run("codesign", ["--force", "--sign", "-", bundle]);
-  run("codesign", ["--verify", "--strict", bundle]);
-}
-
 module.exports = {
   buildMacEngineBundle,
   engineInfoPlist,
   rpathLibraryClosure,
-  sealMacEngineBundle,
 };

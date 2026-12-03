@@ -11,15 +11,31 @@ xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null || { ec
 TEMP_SIGN=$(mktemp -d)
 trap 'rm -rf "$TEMP_SIGN"' EXIT
 APP=dist/mac-arm64/Loqui.app
+# The engine sandbox's code gets its own entitlements, not the app's: one
+# "<path><TAB><entitlements or ->" line per file, inside out.
+ENGINE_CODE=$(node scripts/lib/mac-engine-code.cjs "$APP")
+ENGINE_PATHS=$(cut -f1 <<<"$ENGINE_CODE")
+is_engine_code() { grep -qxF -- "$1" <<<"$ENGINE_PATHS"; }
 while IFS= read -r -d '' file; do
- if file -b "$file" | grep -q 'Mach-O'; then
+ if file -b "$file" | grep -q 'Mach-O' && ! is_engine_code "$file"; then
   codesign --force --options runtime --timestamp --sign "$MAC_SIGNING_IDENTITY" --entitlements resources/mac/entitlements.mac.plist "$file"
  fi
 done < <(find "$APP" -type f -print0)
+while IFS=$'\t' read -r file entitlements; do
+ if [ "$entitlements" = - ]; then
+  codesign --force --options runtime --timestamp --sign "$MAC_SIGNING_IDENTITY" "$file"
+ else
+  codesign --force --options runtime --timestamp --sign "$MAC_SIGNING_IDENTITY" --entitlements "$entitlements" "$file"
+ fi
+done <<<"$ENGINE_CODE"
 while IFS= read -r -d '' bundle; do
+ is_engine_code "$bundle" && continue
  codesign --force --options runtime --timestamp --sign "$MAC_SIGNING_IDENTITY" --entitlements resources/mac/entitlements.mac.plist "$bundle"
 done < <(find "$APP" -depth -type d \( -name '*.framework' -o -name '*.app' \) -print0)
 codesign --verify --deep --strict --verbose=2 "$APP"
+# The engines on the signed app, before notarizing it, without this shell's
+# environment.
+env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" node scripts/package-smoke.cjs
 ditto -c -k --keepParent "$APP" "$TEMP_SIGN/notarize.zip"
 xcrun notarytool submit "$TEMP_SIGN/notarize.zip" --keychain-profile "$NOTARY_PROFILE" --wait --timeout 30m
 xcrun stapler staple "$APP"

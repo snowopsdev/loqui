@@ -249,7 +249,7 @@ Packaged macOS builds now ship each Metal engine in its own bundle under `Conten
 - `llama-server.app`, with the 10 libraries `llama-server` loads through `@rpath`, identifier `io.github.snowopsdev.loqui.llama-server`;
 - `whisper-server.app` (statically linked), identifier `io.github.snowopsdev.loqui.whisper-server`.
 
-[`afterPack.js`](../../scripts/afterPack.js) builds them ([`mac-engine-bundles.js`](../../scripts/lib/mac-engine-bundles.js)) and seals each one ad hoc, so an unsigned build runs. The existing signing replaces that seal: electron-builder in platform CI, and `sign-mac.sh` at release, which signs nested `.app` bundles after their contents. Main runs the bundled path and falls back to the bare executable in a development checkout. `package-smoke.cjs` checks each bundle's identifier and signature, and runs `llama-server --version` from its bundle.
+[`afterPack.js`](../../scripts/afterPack.js) builds them ([`mac-engine-bundles.js`](../../scripts/lib/mac-engine-bundles.js)) and seals each one ad hoc, so an unsigned build runs. When this was written the existing signing replaced that seal (electron-builder in platform CI, and `sign-mac.sh` at release, which signs nested `.app` bundles after their contents); the engines are now signed from their own table, see [Engine entitlements](#engine-entitlements). Main runs the bundled path and falls back to the bare executable in a development checkout. `package-smoke.cjs` checks each bundle's identifier and signature, and runs `llama-server --version` from its bundle.
 
 **Measured** on this Mac with [`test-packaged-macos.sh`](../../scripts/spike/isolation/metal/test-packaged-macos.sh), from a Loqui.app built the way platform CI builds it ([results](../../scripts/spike/isolation/metal/results/packaged-ci-build-macos-27.2.1-arm64/packaged.txt)). The same app re-signed with `sign-mac.sh`'s signing steps, ad hoc instead of Developer ID, gave first launches up to 0.53 s faster and warm launches within 0.02 s ([results](../../scripts/spike/isolation/metal/results/packaged-release-signing-macos-27.2.1-arm64/packaged.txt)). Every launch gave the correct completion or transcript:
 
@@ -266,7 +266,7 @@ What this leaves:
 
 - **The first launch after this update.** Each engine starts with an empty cache of its own, where it used to share a warm one. `whisper-server` took about 7 s to its first transcript even unsandboxed; after that, 0.2 s. `llama-server` unsandboxed took 0.59 s.
 - **Notarization.** Not tested: this Mac has no notarization credentials, and its keychain can't be used over SSH. A release still notarizes, staples and runs `spctl` on the whole app before anything is uploaded, so a rejected bundle stops the release.
-- **Entitlements.** `sign-mac.sh` gives every Mach-O file Loqui's entitlements, as it did for the bare engines. The engines need none of them.
+- **Entitlements.** When this was written, `sign-mac.sh` gave every Mach-O file Loqui's entitlements, as it did for the bare engines. The engines now get only what they need; see [Engine entitlements](#engine-entitlements).
 
 ### Launching llama-server through the handshake
 
@@ -366,6 +366,21 @@ Each manager uses the socket only when the binary it found is a build with the s
 | Each, with its profile `(allow default)` | 0.64–6.41 s     | refused: too loose, started unsandboxed | `sandboxed=no`                  | 0          | the same results                                  |
 
 The check also reported `mach-lookup` and `file-read-data` denied for every sandboxed engine. Each start includes the manager's own readiness wait, and both sherpa starts include a warm-up decode. The packaged `package-smoke.cjs` passed with all three sandboxed runs.
+
+### Engine entitlements
+
+Until now every Mach-O in the app, the engines included, was signed with the app's entitlements ([`entitlements.mac.plist`](../../resources/mac/entitlements.mac.plist)): `allow-jit`, `allow-unsigned-executable-memory`, `disable-library-validation`, microphone input and calendar access. The sandbox denies an engine the services behind the last two, but an engine has no use for any of them.
+
+The code of the engine sandbox is now signed from one table, [`scripts/lib/mac-engine-code.cjs`](../../scripts/lib/mac-engine-code.cjs), with the hardened runtime and only what it needs:
+
+- `llama-server.app` and the two sherpa-onnx servers keep `disable-library-validation` ([`entitlements.engine.plist`](../../resources/mac/entitlements.engine.plist)) and nothing else. They load their own dylibs, and in an ad hoc package those have no Team ID: re-signed with no entitlements, both failed to load them.
+- `whisper-server.app` (statically linked), Qdrant, `macos-engine-launcher`, `macos-sandbox-check`, the dylibs in the engine bundles and `libonnxruntime.dylib` get none.
+
+`afterPack` signs these files in an ad hoc package and keeps electron-builder from signing them again; `sign-mac.sh` and `sign-mac-local.sh` sign them from the same table. `package-smoke.cjs` checks each file's hardened runtime flag and exact entitlements, and now also runs both sherpa-onnx servers through the handshake. The release job runs it on the signed app, in steps with no signing secrets, before it uploads anything.
+
+**Measured** on this Mac, on AC power, with an ad hoc package built the way platform CI builds it ([results](../../scripts/spike/isolation/handshake/results/entitlements-packaged-macos-27.2.1-arm64/)): `codesign --verify --deep --strict` passed, each file carried exactly the entitlements above, and `package-smoke.cjs` passed. Loqui's own managers then started every engine from that package, each `sandboxed=yes` with the network denied, and each did its real work: `llama-server` answered on Metal from an empty shader cache (6.55 s to ready, then 0.51 s), `whisper-server` and both sherpa-onnx servers transcribed `jfk.wav`, and Qdrant stored, queried and deleted. None of them needed `allow-jit` or `allow-unsigned-executable-memory`.
+
+Not measured: a Developer ID signature. There every file has the same Team ID, so `disable-library-validation` should not be needed either; that waits for a notarized run.
 
 ### Residual risks and open items
 

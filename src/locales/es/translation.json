@@ -3292,7 +3292,7 @@
         "description": "Una actualización eliminó una instalación obsoleta del paquete GPU ({{packs}}). Vuelve a descargarlo en Configuración para restaurar la aceleración GPU."
       },
       "engineSandboxUnprotected": {
-        "title": "{{engine}} se está ejecutando sin su sandbox",
+        "title": "{{engine}} se inició sin su sandbox",
         "description": "macOS no le impide acceder a la red ni a tus archivos. Reinicia Loqui. Si vuelves a ver este aviso, infórmanos, por favor."
       },
       "cleanupFailed": {

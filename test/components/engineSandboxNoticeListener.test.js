@@ -57,8 +57,8 @@ test("engine sandbox notices reach the control panel once per engine", async (t)
 
     const shown = notices.getNotices();
     assert.deepEqual(shown.map((n) => n.title).sort(), [
-      "llama-server is running without its sandbox",
-      "qdrant is running without its sandbox",
+      "llama-server was started without its sandbox",
+      "qdrant was started without its sandbox",
     ]);
     for (const notice of shown) {
       assert.equal(notice.kind, "notice");
@@ -88,8 +88,8 @@ test("engine sandbox notices reach the control panel once per engine", async (t)
         .map((n) => n.title)
         .sort(),
       [
-        "sherpa-onnx-online is running without its sandbox",
-        "whisper-server is running without its sandbox",
+        "sherpa-onnx-online was started without its sandbox",
+        "whisper-server was started without its sandbox",
       ]
     );
 
@@ -116,7 +116,7 @@ test("engine sandbox notices reach the control panel once per engine", async (t)
     assert.deepEqual(order, ["subscribe", "read"]);
     assert.deepEqual(
       notices.getNotices().map((n) => n.title),
-      ["sherpa-onnx-offline is running without its sandbox"]
+      ["sherpa-onnx-offline was started without its sandbox"]
     );
     await React.act(async () => root.unmount());
   });

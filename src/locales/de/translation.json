@@ -3408,7 +3408,7 @@
         "description": "Ein Update hat eine veraltete GPU-Paket-Installation entfernt ({{packs}}). Lade es in den Einstellungen erneut herunter, um die GPU-Beschleunigung wiederherzustellen."
       },
       "engineSandboxUnprotected": {
-        "title": "{{engine}} läuft ohne seine Sandbox",
+        "title": "{{engine}} wurde ohne seine Sandbox gestartet",
         "description": "macOS hindert es nicht am Zugriff auf das Netzwerk oder deine Dateien. Starte Loqui neu. Wenn du das noch einmal siehst, melde es bitte."
       },
       "cleanupFailed": {

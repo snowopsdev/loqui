@@ -21,6 +21,7 @@ const {
   completeHandshake,
   launcherArgs,
   planEngineSandbox,
+  sandboxedEnv,
   startInSandbox,
 } = require("./engineSandbox");
 
@@ -515,7 +516,7 @@ class LlamaServerManager {
         ? spawn(sandbox.launcher, launcherArgs(sandbox, binaryPath, args), {
             stdio: ["ignore", "pipe", "pipe", "pipe"],
             cwd: sandbox.params.WORK,
-            env,
+            env: sandboxedEnv(env),
             detached: true,
           })
         : spawn(binaryPath, args, {
@@ -633,7 +634,7 @@ class LlamaServerManager {
         poll();
         return;
       }
-      completeHandshake(child, { check: sandbox.check, signal }).then(
+      completeHandshake(child, { check: sandbox.check, running: sandbox.running, signal }).then(
         () => {
           debugLogger.debug("llama-server running inside its sandbox");
           poll();

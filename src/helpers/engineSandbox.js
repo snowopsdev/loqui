@@ -20,15 +20,17 @@ const product = require("../config/product.json");
 // A refusal happens before the engine has read anything, so no model or input
 // can cause one. See docs/security/native-isolation-spike.md.
 
-// What the kernel must deny the engine before main lets it run. mach-lookup and
-// file-read-data are the profile's defaults for services and files, not every
-// service or path a profile allows by rule.
+// What the kernel must deny the engine before main lets it run. These are the
+// profile's defaults for the network, services, files and new processes, not
+// every address, service or path a profile allows by rule.
 const REQUIRED_DENIED = [
   "network-outbound",
   "network-bind",
   "network-inbound",
   "mach-lookup",
   "file-read-data",
+  "file-write-data",
+  "process-fork",
 ];
 const READY_TIMEOUT_MS = 10000;
 const CHECK_TIMEOUT_MS = 5000;
@@ -78,6 +80,12 @@ class SandboxNotices extends EventEmitter {
   }
 }
 const sandboxNotices = new SandboxNotices();
+
+// The engines that have run inside their sandbox during this run, whether or
+// not they then came up. For those the sandbox is known to work here, so a
+// later refusal means something got in its way, perhaps the engine itself (a
+// full disk, a starved check), and is no reason to run the engine without one.
+const sandboxedEngines = new Set();
 
 function resolveSandboxProfile(name) {
   const candidates = [];
@@ -150,6 +158,27 @@ function planEngineSandbox({
   }
 }
 
+// What a sandboxed engine gets of the environment it would otherwise inherit:
+// these names and nothing else. Main keeps provider credentials in
+// process.env, and no sandbox hides what is already in the engine's memory.
+const SANDBOXED_ENV = new Set([
+  "HOME",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "LOGNAME",
+  "PATH",
+  "TMPDIR",
+  "USER",
+  // Set by the managers for their engine.
+  "DYLD_LIBRARY_PATH",
+  "LLAMA_ARG_FIT",
+]);
+
+function sandboxedEnv(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => SANDBOXED_ENV.has(name)));
+}
+
 function launcherArgs(plan, binaryPath, args) {
   const params = Object.entries(plan.params).map(([key, value]) => `${key}=${value}`);
   return ["-C", plan.params.WORK, plan.profile, ...params, "--", binaryPath, ...args];
@@ -184,12 +213,13 @@ function checkSandbox(check, pid) {
 /**
  * Main's side of the handshake, on a launcher spawned with a pipe on fd 3.
  * Resolves once the engine is running (fd 3 closed on exec with no
- * "exec-failed" line). Rejects with an EngineSandboxRefused when the engine did
- * not run; the caller then kills the launcher.
+ * "exec-failed" line), after calling `running`. Rejects with an
+ * EngineSandboxRefused when the engine did not run; the caller then kills the
+ * launcher.
  */
 function completeHandshake(
   child,
-  { check, signal, checkPolicy = checkSandbox, readyTimeoutMs = READY_TIMEOUT_MS }
+  { check, running, signal, checkPolicy = checkSandbox, readyTimeoutMs = READY_TIMEOUT_MS }
 ) {
   const control = child.stdio[3];
   return new Promise((resolve, reject) => {
@@ -201,8 +231,9 @@ function completeHandshake(
       if (done) return;
       done = true;
       clearTimeout(timer);
-      if (error) reject(error);
-      else resolve();
+      if (error) return reject(error);
+      running?.();
+      resolve();
     };
     const refuse = (reason) => finish(new EngineSandboxRefused(reason));
     const timer = setTimeout(
@@ -264,6 +295,7 @@ function spawnEngine(plan, binaryPath, args, options = {}) {
   const child = plan
     ? spawn(plan.launcher, launcherArgs(plan, binaryPath, args), {
         ...options,
+        env: sandboxedEnv(options.env),
         cwd: plan.params.WORK,
         stdio: [...stdio.slice(0, 3), "pipe"],
       })
@@ -281,7 +313,7 @@ const closedChildren = new WeakMap();
  */
 async function runHandshake(child, plan, { signal, output } = {}) {
   try {
-    await completeHandshake(child, { check: plan.check, signal });
+    await completeHandshake(child, { check: plan.check, running: plan.running, signal });
   } catch (error) {
     killProcess(child, "SIGKILL");
     await closedChildren.get(child);
@@ -298,13 +330,15 @@ async function runHandshake(child, plan, { signal, output } = {}) {
  * SandboxedEngineId, for logs and notices.
  *
  * `launch(plan)` spawns the engine and waits until it is ready; it gets null
- * for an unsandboxed start. A plan with a reason, or a sandbox refused before
+ * for an unsandboxed start, and otherwise the plan with `running`, which the
+ * handshake calls once the engine runs. A plan with a reason, or a sandbox refused before
  * the engine ran (launcher missing, sandbox not applied or too loose), falls
  * back to an unsandboxed start (`relaunch()` for a refusal, on a fresh
  * socket), which is recorded in sandboxNotices before it is tried. In required
- * mode those throw EngineSandboxRequired instead. Anything after exec is a
- * startup failure like any other, so no input can talk the engine out of its
- * sandbox, and so is a refusal caused by a stop (`stopped()` true).
+ * mode, or once this engine has run sandboxed during this run, those throw
+ * EngineSandboxRequired instead. Anything after exec is a startup failure like
+ * any other, so no input can talk the engine out of its sandbox, and so is a
+ * refusal caused by a stop (`stopped()` true).
  */
 async function startInSandbox(engine, plan, { launch, relaunch, stopped }) {
   if (process.platform !== "darwin") {
@@ -313,7 +347,7 @@ async function startInSandbox(engine, plan, { launch, relaunch, stopped }) {
   }
   if (plan.reason) return startUnsandboxed(engine, plan.reason, () => launch(null));
   try {
-    await launch(plan);
+    await launch({ ...plan, running: () => sandboxedEngines.add(engine) });
     return { active: true };
   } catch (error) {
     if (error.code !== "ENGINE_SANDBOX_REFUSED" || stopped()) throw error;
@@ -322,7 +356,7 @@ async function startInSandbox(engine, plan, { launch, relaunch, stopped }) {
 }
 
 async function startUnsandboxed(engine, reason, start) {
-  if (sandboxPolicy.required()) {
+  if (sandboxPolicy.required() || sandboxedEngines.has(engine)) {
     debugLogger.warn(`${engine} not started: its sandbox is required`, { reason });
     throw new EngineSandboxRequired(engine, reason);
   }
@@ -337,6 +371,7 @@ module.exports = {
   EngineSandboxRefused,
   EngineSandboxRequired,
   REQUIRED_DENIED,
+  SANDBOXED_ENV,
   completeHandshake,
   darwinUserCacheDir,
   launcherArgs,
@@ -345,6 +380,8 @@ module.exports = {
   runHandshake,
   sandboxNotices,
   sandboxPolicy,
+  sandboxedEngines,
+  sandboxedEnv,
   spawnEngine,
   startInSandbox,
 };

@@ -2,8 +2,10 @@
 // app.asar and run by that app's Electron as Node, starting the packaged
 // llama-server through the handshake. Checks the running engine from outside,
 // asks it one question, and shows that a sandbox that is too loose is refused:
-// started unsandboxed with a notice by default, not started in required mode.
-// The sandboxed runs use required mode, so a silent fallback fails the run.
+// not started once the engine has run sandboxed in this run or in required
+// mode, and otherwise started unsandboxed with a notice. The sandboxed runs use
+// required mode, so a silent fallback fails the run, and must not find main's
+// credentials in the engine's environment.
 //
 //   ELECTRON_RUN_AS_NODE=1 Loqui.app/Contents/MacOS/Loqui \
 //     scripts/spike/isolation/handshake/test-llama-manager-macos.cjs OUT_DIR APP MODEL.gguf
@@ -52,7 +54,9 @@ Module._load = function (request, ...rest) {
 Object.defineProperty(process, "resourcesPath", { value: resources, configurable: true });
 
 const LlamaServerManager = require(path.join(asar, "src/helpers/llamaServer.js"));
-const { sandboxNotices } = require(path.join(asar, "src/helpers/engineSandbox.js"));
+const { sandboxNotices, sandboxedEngines } = require(
+  path.join(asar, "src/helpers/engineSandbox.js")
+);
 const { macEngineBundleId } = require(path.join(asar, "src/helpers/macEngineBundles.js"));
 const product = require(path.join(asar, "src/config/product.json"));
 const cacheRoot = fs.realpathSync(
@@ -91,6 +95,13 @@ const processesUnder = (dir) => {
     return 0; // pgrep exits 1 when nothing matches
   }
 };
+// Whether the engine's environment holds the credential this run put in main's.
+const CREDENTIAL = "d16-harness-credential";
+const hasCredential = (pid) =>
+  execFileSync("ps", ["eww", "-o", "command=", "-p", String(pid)], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  }).includes(CREDENTIAL);
 const question = [{ role: "user", content: "What is the capital of France? One word." }];
 
 async function launch(label, manager, sandboxed = true) {
@@ -107,15 +118,19 @@ async function launch(label, manager, sandboxed = true) {
   );
   say(`${label}: macos-sandbox-check ${check(pid)}`);
   say(`${label}: inet_sockets=${networkSockets(pid)}`);
+  const credential = hasCredential(pid);
+  say(`${label}: main_credential_in_env=${credential ? "yes" : "no"}`);
   say(`${label}: answer=${JSON.stringify(await manager.inference(question, { maxTokens: 8 }))}`);
   await manager.stop();
   if (status.sandbox?.active !== sandboxed) {
     throw new Error(`${label}: expected sandbox.active=${sandboxed}`);
   }
+  // A sandboxed engine gets none; an unsandboxed one shows that ps would see it.
+  if (credential === sandboxed) throw new Error(`${label}: unexpected environment`);
 }
 
-// In required mode the start must fail before the engine runs, leaving no
-// launcher or engine from `bin` running.
+// The start must fail before the engine runs, leaving no launcher or engine
+// from `bin` running.
 async function refused(label, manager, bin) {
   try {
     await manager.start(model);
@@ -127,7 +142,7 @@ async function refused(label, manager, bin) {
     return;
   }
   await manager.stop();
-  throw new Error(`${label}: started without its sandbox in required mode`);
+  throw new Error(`${label}: started without its sandbox`);
 }
 
 async function main() {
@@ -135,14 +150,16 @@ async function main() {
     `macos=${execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).trim()} electron_node=${process.versions.node}`
   );
   say(`code=${path.relative(app, require.resolve(path.join(asar, "src/helpers/llamaServer.js")))}`);
+  process.env.OPENAI_API_KEY = CREDENTIAL;
   process.env.LOQUI_ENGINE_SANDBOX = "required";
   const manager = new LlamaServerManager();
   await launch("sandboxed-cold", manager);
   for (let i = 1; i <= 3; i++) await launch(`sandboxed-warm${i}`, manager);
 
   // The same app with a profile that allows everything: the check must refuse
-  // it before llama-server runs. By default the engine then starts without a
-  // sandbox and a notice is recorded; in required mode it does not start.
+  // it before llama-server runs. The engine has run sandboxed in this run, so
+  // it does not start. In a new run it starts without a sandbox and a notice is
+  // recorded; in required mode it does not start.
   const loose = path.join(run, "Resources");
   fs.mkdirSync(path.join(loose, "bin"), { recursive: true });
   for (const name of ["llama-server.app", "macos-engine-launcher", "macos-sandbox-check"]) {
@@ -155,6 +172,9 @@ async function main() {
   );
   Object.defineProperty(process, "resourcesPath", { value: loose, configurable: true });
   delete process.env.LOQUI_ENGINE_SANDBOX;
+  const bin = path.join(loose, "bin");
+  await refused("allow-all-profile-after-sandboxed", new LlamaServerManager(), bin);
+  sandboxedEngines.clear(); // as in a new run of the app
   await launch("allow-all-profile", new LlamaServerManager(), false);
   const notices = sandboxNotices.list();
   say(`allow-all-profile: notices=${JSON.stringify(notices)}`);
@@ -162,7 +182,7 @@ async function main() {
     throw new Error("allow-all-profile: expected one llama-server notice");
   }
   process.env.LOQUI_ENGINE_SANDBOX = "required";
-  await refused("allow-all-profile-required", new LlamaServerManager(), path.join(loose, "bin"));
+  await refused("allow-all-profile-required", new LlamaServerManager(), bin);
 }
 
 main()

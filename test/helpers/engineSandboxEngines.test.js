@@ -19,6 +19,7 @@ const {
   CHECK,
   LAUNCHER,
   launchParams,
+  passFakeSettings,
   resolveSandboxToolsFromResources,
   watchSocketDirs,
 } = require("./harness/fakeEngineSandbox");
@@ -30,6 +31,7 @@ process.env.LOQUI_CACHE_ROOT = cacheRoot;
 test.after(() => fs.rmSync(cacheRoot, { recursive: true, force: true }));
 
 const engineSandbox = require("../../src/helpers/engineSandbox");
+passFakeSettings(engineSandbox);
 const WhisperServerManager = require("../../src/helpers/whisperServer");
 const ParakeetWsServer = require("../../src/helpers/parakeetWsServer");
 const QdrantManager = require("../../src/helpers/qdrantManager");
@@ -130,6 +132,7 @@ function macResources(t, { socketBuilds = true } = {}) {
   engineSandbox.darwinUserCacheDir = () => path.join(root, "caches");
   process.env.FAKE_LOG = log;
   engineSandbox.sandboxNotices.clear();
+  engineSandbox.sandboxedEngines.clear();
   const managers = [];
   t.after(async () => {
     for (const manager of managers) await manager.stop();
@@ -138,6 +141,7 @@ function macResources(t, { socketBuilds = true } = {}) {
     else delete process.resourcesPath;
     engineSandbox.darwinUserCacheDir = saved.cacheDir;
     engineSandbox.sandboxNotices.clear();
+    engineSandbox.sandboxedEngines.clear();
     for (const key of ["FAKE_LOG", "FAKE_LAUNCHER", "FAKE_CHECK", "LOQUI_ENGINE_SANDBOX"]) {
       if (key in saved.env) process.env[key] = saved.env[key];
       else delete process.env[key];
@@ -343,6 +347,16 @@ test("the sherpa-onnx server listens on a socket and runs inside its sandbox", a
   const socketDir = server.socketDir;
   await server.stop();
   assert.equal(fs.existsSync(socketDir), false);
+});
+
+test("a model folder that is a link is not handed to the sherpa-onnx sandbox", async (t) => {
+  const env = macResources(t);
+  const server = env.manage(new ParakeetWsServer());
+  const link = path.join(env.root, "linked-model");
+  fs.symlinkSync(os.homedir(), link);
+  await assert.rejects(server.start("parakeet-tdt-0.6b-v3", link, "offline"), /is a link/);
+  assert.deepEqual(env.launches(), []);
+  assert.deepEqual(env.engineRuns(), []);
 });
 
 test("a refused sherpa-onnx sandbox starts the server once, unsandboxed, on a fresh socket", async (t) => {

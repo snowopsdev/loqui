@@ -57,6 +57,8 @@ function loadServer({ loopbackBuild = true } = {}) {
       "./sherpaLoopback": {
         LOOPBACK_LISTEN_MARKER: "Listening on: 127.0.0.1:",
         isLoopbackSherpaBinary: () => loopbackBuild,
+        // No socket support, so a Mac starts it on a port like everywhere else.
+        isUnixSocketSherpaBinary: () => false,
       },
       "../utils/serverUtils": {
         findAvailablePort: async () => 6006,
@@ -102,7 +104,10 @@ async function startupArgs(modelName, runtime = "offline", language = null, regi
     "./debugLogger": { debug() {}, info() {} },
     "./sidecarPidFile": { write() {} },
     "./safeTempDir": { getSafeTempDir: () => os.tmpdir() },
-    "./sherpaLoopback": { isLoopbackSherpaBinary: () => true },
+    "./sherpaLoopback": {
+      isLoopbackSherpaBinary: () => true,
+      isUnixSocketSherpaBinary: () => false,
+    },
     "../utils/serverUtils": {
       findAvailablePort: async () => 6006,
       getAvailableParallelism: () => 8,

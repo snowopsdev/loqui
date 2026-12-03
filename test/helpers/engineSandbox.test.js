@@ -15,14 +15,16 @@ const {
   CHECK,
   LAUNCHER,
   launchParams,
+  passFakeSettings,
   resolveSandboxToolsFromResources,
   watchSocketDirs,
 } = require("./harness/fakeEngineSandbox");
 resolveSandboxToolsFromResources();
 const engineSandbox = require("../../src/helpers/engineSandbox");
+passFakeSettings(engineSandbox);
 const LlamaServerManager = require("../../src/helpers/llamaServer.js");
 
-test("the sandbox check must show the engine sandboxed with no network, services or files", () => {
+test("the sandbox check must show the engine sandboxed with no network, services, files or new processes", () => {
   const strict = [
     "sandboxed=yes",
     "network-outbound(no filter)=denied",
@@ -30,6 +32,8 @@ test("the sandbox check must show the engine sandboxed with no network, services
     "network-inbound(no filter)=denied",
     "mach-lookup(no filter)=denied",
     "file-read-data(no filter)=denied",
+    "file-write-data(no filter)=denied",
+    "process-fork(no filter)=denied",
   ].join("\n");
   assert.deepEqual(engineSandbox.policyProblems(strict), []);
   assert.deepEqual(
@@ -53,14 +57,25 @@ test("the sandbox check must show the engine sandboxed with no network, services
     ),
     ["mach-lookup=allowed", "file-read-data=missing"]
   );
+  // So is one that leaves writing or starting processes open.
+  assert.deepEqual(
+    engineSandbox.policyProblems(
+      strict
+        .replace("file-write-data(no filter)=denied", "file-write-data(no filter)=allowed")
+        .replace("process-fork(no filter)=denied", "process-fork(no filter)=allowed")
+    ),
+    ["file-write-data=allowed", "process-fork=allowed"]
+  );
 });
 
 // A packaged macOS Resources folder with stand-ins for the launcher, the check
 // (see harness/fakeEngineSandbox.js) and llama-server. FAKE_ENGINE picks how
-// the engine misbehaves.
+// the engine misbehaves. Each run leaves the names in its environment in
+// $FAKE_LOG.env.
 const ENGINE = `#!${process.execPath}
 const fs = require("fs");
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ cwd: process.cwd() }) + "\\n");
+fs.writeFileSync(process.env.FAKE_LOG + ".env", Object.keys(process.env).sort().join("\\n"));
 if (process.env.FAKE_ENGINE === "crash") process.exit(3);
 const host = process.argv[process.argv.indexOf("--host") + 1];
 require("http").createServer((req, res) => res.end("{}")).listen(host);
@@ -93,6 +108,7 @@ function macResources(t, { launcher = true } = {}) {
   engineSandbox.darwinUserCacheDir = () => path.join(root, "caches");
   process.env.FAKE_LOG = log;
   engineSandbox.sandboxNotices.clear();
+  engineSandbox.sandboxedEngines.clear();
   const manager = new LlamaServerManager();
   const socketDirs = watchSocketDirs(manager);
   t.after(async () => {
@@ -102,6 +118,7 @@ function macResources(t, { launcher = true } = {}) {
     else delete process.resourcesPath;
     engineSandbox.darwinUserCacheDir = saved.cacheDir;
     engineSandbox.sandboxNotices.clear();
+    engineSandbox.sandboxedEngines.clear();
     for (const key of [
       "FAKE_LOG",
       "FAKE_LAUNCHER",
@@ -195,6 +212,46 @@ test("without the launcher, the engine starts unsandboxed and says why", async (
   assert.deepEqual(engineSandbox.sandboxNotices.list(), [
     { engine: "llama-server", reason: "the engine sandbox is not installed" },
   ]);
+});
+
+test("a sandboxed engine gets none of main's credentials; an unsandboxed one starts as before", async (t) => {
+  const env = macResources(t);
+  process.env.OPENAI_API_KEY = "sk-test";
+  t.after(() => delete process.env.OPENAI_API_KEY);
+  const names = () => fs.readFileSync(path.join(env.root, "engine.log.env"), "utf8").split("\n");
+
+  await env.manager.start(env.model);
+  assert.equal(names().includes("OPENAI_API_KEY"), false);
+  // What the manager sets for its engine still arrives.
+  assert.equal(names().includes("LLAMA_ARG_FIT"), true);
+
+  // In a new run of the app, with the sandbox refused.
+  await env.manager.stop();
+  engineSandbox.sandboxedEngines.clear();
+  process.env.FAKE_CHECK = "loose";
+  await env.manager.start(env.model);
+  assert.equal(env.manager.getStatus().sandbox.active, false);
+  assert.equal(names().includes("OPENAI_API_KEY"), true);
+});
+
+test("an engine that has run in its sandbox is not started without it later in the run", async (t) => {
+  const env = macResources(t);
+  await env.manager.start(env.model);
+  await env.manager.stop();
+
+  // Whatever now gets in the sandbox's way, the engine does not run without it.
+  process.env.FAKE_CHECK = "loose";
+  await assert.rejects(env.manager.start(env.model), { code: "ENGINE_SANDBOX_REQUIRED" });
+  assert.equal(env.engineRuns().length, 1);
+  assert.deepEqual(engineSandbox.sandboxNotices.list(), []);
+  assert.deepEqual(
+    env.socketDirs.filter((dir) => fs.existsSync(dir)),
+    []
+  );
+
+  delete process.env.FAKE_CHECK;
+  await env.manager.start(env.model);
+  assert.deepEqual(env.manager.getStatus().sandbox, { active: true });
 });
 
 test("a sandboxed start records no notice", async (t) => {
@@ -311,6 +368,11 @@ test("an engine that fails inside its sandbox is not retried without it", async 
   process.env.FAKE_ENGINE = "crash";
   await assert.rejects(env.manager.start(env.model), /died during startup/);
   assert.equal(env.launches().length, 1);
+  assert.equal(env.engineRuns().length, 1);
+
+  // Nor on the next start, if its sandbox is then refused: it ran sandboxed.
+  process.env.FAKE_CHECK = "loose";
+  await assert.rejects(env.manager.start(env.model), { code: "ENGINE_SANDBOX_REQUIRED" });
   assert.equal(env.engineRuns().length, 1);
 });
 

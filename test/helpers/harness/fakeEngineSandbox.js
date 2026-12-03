@@ -32,6 +32,8 @@ echo "network-bind(no filter)=denied"
 echo "network-inbound(no filter)=denied"
 echo "mach-lookup(no filter)=denied"
 echo "file-read-data(no filter)=denied"
+echo "file-write-data(no filter)=denied"
+echo "process-fork(no filter)=denied"
 `;
 
 // The NAME=value parameters of one logged launch.
@@ -64,6 +66,14 @@ function resolveSandboxToolsFromResources() {
   };
 }
 
+// A sandboxed engine gets only an allowlist of the environment; the stand-ins
+// take their settings from it, so add those.
+function passFakeSettings(engineSandbox) {
+  for (const name of ["FAKE_LOG", "FAKE_LAUNCHER", "FAKE_ENGINE"]) {
+    engineSandbox.SANDBOXED_ENV.add(name);
+  }
+}
+
 // Records each socket directory the manager opens, to show none is left behind.
 function watchSocketDirs(manager) {
   const dirs = [];
@@ -79,6 +89,7 @@ module.exports = {
   CHECK,
   LAUNCHER,
   launchParams,
+  passFakeSettings,
   resolveSandboxToolsFromResources,
   watchSocketDirs,
 };

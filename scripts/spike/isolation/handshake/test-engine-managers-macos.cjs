@@ -2,9 +2,11 @@
 // a packaged Loqui.app's app.asar and run by that app's Electron as Node, each
 // starting its packaged engine through the handshake on a Unix socket. Checks
 // each running engine from outside and has it do its real work, then shows
-// that a sandbox that is too loose is refused: each engine starts unsandboxed
-// with a notice by default, and does not start in required mode. The
-// sandboxed runs use required mode, so a silent fallback fails the run.
+// that a sandbox that is too loose is refused: no engine starts once it has
+// run sandboxed in this run or in required mode, and otherwise each starts
+// unsandboxed with a notice. The sandboxed runs use required mode, so a silent
+// fallback fails the run, and must not find main's credentials in the
+// engine's environment.
 //
 //   ELECTRON_RUN_AS_NODE=1 Loqui.app/Contents/MacOS/Loqui \
 //     scripts/spike/isolation/handshake/test-engine-managers-macos.cjs OUT_DIR APP \
@@ -72,7 +74,7 @@ const WhisperServerManager = fromAsar("src/helpers/whisperServer.js");
 const ParakeetWsServer = fromAsar("src/helpers/parakeetWsServer.js");
 const QdrantManager = fromAsar("src/helpers/qdrantManager.js");
 const { QdrantRestClient } = fromAsar("src/helpers/qdrantRestClient.js");
-const { sandboxNotices } = fromAsar("src/helpers/engineSandbox.js");
+const { sandboxNotices, sandboxedEngines } = fromAsar("src/helpers/engineSandbox.js");
 const { macEngineBundleId } = fromAsar("src/helpers/macEngineBundles.js");
 const product = fromAsar("src/config/product.json");
 const cacheRoot = fs.realpathSync(
@@ -111,6 +113,13 @@ const processesUnder = (dir) => {
     return 0; // pgrep exits 1 when nothing matches
   }
 };
+// Whether the engine's environment holds the credential this run put in main's.
+const CREDENTIAL = "d16-harness-credential";
+const hasCredential = (pid) =>
+  execFileSync("ps", ["eww", "-o", "command=", "-p", String(pid)], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  }).includes(CREDENTIAL);
 const seconds = (since) => ((Date.now() - since) / 1000).toFixed(2);
 const required = () => process.env.LOQUI_ENGINE_SANDBOX === "required";
 
@@ -141,6 +150,8 @@ async function inspect(label, started, manager, work) {
   );
   say(`${label}: macos-sandbox-check ${check(pid)}`);
   say(`${label}: inet_sockets=${networkSockets(pid)}`);
+  const credential = hasCredential(pid);
+  say(`${label}: main_credential_in_env=${credential ? "yes" : "no"}`);
   const t = Date.now();
   say(`${label}: result=${JSON.stringify(await work())} work_s=${seconds(t)}`);
   await manager.stop();
@@ -148,10 +159,12 @@ async function inspect(label, started, manager, work) {
   if (status.sandbox?.active !== required()) {
     throw new Error(`${label}: expected sandbox.active=${required()}`);
   }
+  // A sandboxed engine gets none; an unsandboxed one shows that ps would see it.
+  if (credential === required()) throw new Error(`${label}: unexpected environment`);
 }
 
-// In required mode the start must fail before the engine runs, leaving no
-// launcher or engine from `bin` running.
+// The start must fail before the engine runs, leaving no launcher or engine
+// from `bin` running.
 async function refused(label, manager, start, bin) {
   try {
     await start();
@@ -163,7 +176,7 @@ async function refused(label, manager, start, bin) {
     return;
   }
   await manager.stop();
-  throw new Error(`${label}: started without its sandbox in required mode`);
+  throw new Error(`${label}: started without its sandbox`);
 }
 
 async function whisper(label) {
@@ -218,6 +231,7 @@ async function main() {
   say(
     `macos=${execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).trim()} electron_node=${process.versions.node}`
   );
+  process.env.OPENAI_API_KEY = CREDENTIAL;
   process.env.LOQUI_ENGINE_SANDBOX = "required";
   await whisper("whisper-cold");
   for (let i = 1; i <= 2; i++) await whisper(`whisper-warm${i}`);
@@ -229,8 +243,9 @@ async function main() {
   say(`qdrant storage: ${fs.readdirSync(storage).sort().join(" ")}`);
 
   // The same engines with profiles that allow everything: the check must
-  // refuse them before they run. By default each then starts without a
-  // sandbox and a notice is recorded; in required mode none starts.
+  // refuse them before they run. Each has run sandboxed in this run, so none
+  // starts. In a new run each starts without a sandbox and a notice is
+  // recorded; in required mode none starts.
   const loose = path.join(run, "Resources");
   fs.mkdirSync(path.join(loose, "bin"), { recursive: true });
   for (const name of [
@@ -250,6 +265,32 @@ async function main() {
   }
   setResources(loose);
   delete process.env.LOQUI_ENGINE_SANDBOX;
+  const bin = path.join(loose, "bin");
+  const refusals = async (suffix) => {
+    const whisperManager = new WhisperServerManager();
+    await refused(
+      `whisper-allow-all-profile-${suffix}`,
+      whisperManager,
+      () => whisperManager.start(whisperModel, { language: "en" }),
+      bin
+    );
+    const sherpaServer = new ParakeetWsServer();
+    await refused(
+      `sherpa-offline-allow-all-profile-${suffix}`,
+      sherpaServer,
+      () => sherpaServer.start("orukeet-v0.1.0", offlineModel, "offline"),
+      bin
+    );
+    const qdrantManager = new QdrantManager();
+    await refused(
+      `qdrant-allow-all-profile-${suffix}`,
+      qdrantManager,
+      () => qdrantManager.start(),
+      bin
+    );
+  };
+  await refusals("after-sandboxed");
+  sandboxedEngines.clear(); // as in a new run of the app
   await whisper("whisper-allow-all-profile");
   await sherpa("sherpa-offline-allow-all-profile", "offline");
   await qdrant("qdrant-allow-all-profile");
@@ -261,28 +302,7 @@ async function main() {
   }
 
   process.env.LOQUI_ENGINE_SANDBOX = "required";
-  const bin = path.join(loose, "bin");
-  const whisperManager = new WhisperServerManager();
-  await refused(
-    "whisper-allow-all-profile-required",
-    whisperManager,
-    () => whisperManager.start(whisperModel, { language: "en" }),
-    bin
-  );
-  const sherpaServer = new ParakeetWsServer();
-  await refused(
-    "sherpa-offline-allow-all-profile-required",
-    sherpaServer,
-    () => sherpaServer.start("orukeet-v0.1.0", offlineModel, "offline"),
-    bin
-  );
-  const qdrantManager = new QdrantManager();
-  await refused(
-    "qdrant-allow-all-profile-required",
-    qdrantManager,
-    () => qdrantManager.start(),
-    bin
-  );
+  await refusals("required");
 }
 
 main()

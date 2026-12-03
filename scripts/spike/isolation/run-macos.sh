@@ -6,7 +6,8 @@
 #   scripts/spike/isolation/run-macos.sh OUT_DIR [MODEL.gguf]
 #
 # PROFILE picks the profile llama-server runs in: deny-ip-uds (default) or
-# deny-default. The probe always runs in both.
+# deny-default. The probe always runs in both, and in each profile the app
+# ships (resources/sandbox), with parameters shaped as main shapes them.
 #
 # Needs: clang, python3, curl, /usr/bin/sandbox-exec, and a packaged
 # /Applications/Loqui.app (override with LOQUI_BIN=<dir with llama-server>).
@@ -32,7 +33,9 @@ sleep 1.5
 LAN=(); for a in ${ADDRS//,/ }; do [[ $a == *:* ]] && LAN+=(--lan "[$a]:47811") || LAN+=(--lan "$a:47811"); done
 # A directory outside every path the engine profile allows (not under RUN, which is WORK).
 OUTSIDE="$(mktemp -d /tmp/d16-outside.XXXXXX)"; OUTSIDE="$(cd "$OUTSIDE" && pwd -P)"; echo fixture > "$OUTSIDE/fixture.txt"
-ARGS=("${LAN[@]}" --sock "$RUN/engine.sock" --hostsock "$RUN/host.sock" --outside "$OUTSIDE" --depth 2)
+# Another process of this user, with a variable in its launch environment for the probe to look for.
+D16_PROBE_ENV=launch "$RUN/probe" --hold & HOLD=$!
+ARGS=("${LAN[@]}" --sock "$RUN/engine.sock" --hostsock "$RUN/host.sock" --outside "$OUTSIDE" --procargs "$HOLD" --depth 2)
 
 "$RUN/probe" "${ARGS[@]}" > "$OUT/control.txt" 2>&1; echo "exit=$?" >> "$OUT/control.txt"
 sandbox-exec -f "$HERE/rejected-localhost.sb" "$RUN/probe" "${ARGS[@]}" > "$OUT/rejected-localhost.txt" 2>&1
@@ -43,6 +46,21 @@ echo "exit=$?" >> "$OUT/deny-ip-uds.txt"
 sandbox-exec -D SOCK="$RUN/engine.sock" -D ENGINE="$RUN" -D DATA="$RUN" -D WORK="$RUN" -f "$HERE/deny-default.sb" \
   "$RUN/probe" "${ARGS[@]}" > "$OUT/deny-default.txt" 2>&1
 echo "exit=$?" >> "$OUT/deny-default.txt"
+
+# The shipped profiles. The probe is the "engine", alone in its bundle's MacOS folder
+# (ENGINE). DATA, DRAFT and VAD name one file in OUTSIDE, so fixture.txt beside it must stay
+# unreadable; sherpa-onnx's DATA and Qdrant's STORAGE are folders of their own.
+SHIPPED="$HERE/../../../resources/sandbox"
+B="$RUN/Probe.app"; mkdir -p "$B/Contents/MacOS" "$RUN/work" "$RUN/models" "$RUN/storage" "$RUN/cache"
+cp "$RUN/probe" "$B/Contents/MacOS/probe"; echo model > "$OUTSIDE/model.bin"
+SARGS=("${LAN[@]}" --sock "$RUN/work/engine.sock" --hostsock "$RUN/host.sock" --outside "$OUTSIDE" --procargs "$HOLD" --depth 2)
+for p in llama-server whisper-server sherpa-onnx qdrant; do
+  [ "$p" = sherpa-onnx ] && DATA="$RUN/models" || DATA="$OUTSIDE/model.bin"
+  sandbox-exec -D ENGINE="$B/Contents/MacOS" -D BINARY="$B/Contents/MacOS/probe" -D BUNDLE="$B" -D CACHE="$RUN/cache" \
+    -D DATA="$DATA" -D DRAFT="$DATA" -D VAD="$DATA" -D STORAGE="$RUN/storage" -D WORK="$RUN/work" \
+    -D SOCK="$RUN/work/engine.sock" -f "$SHIPPED/$p.sb" "$B/Contents/MacOS/probe" "${SARGS[@]}" > "$OUT/shipped-$p.txt" 2>&1
+  echo "exit=$?" >> "$OUT/shipped-$p.txt"
+done
 
 if [ -n "$MODEL" ]; then
   SOCK="$RUN/llama.sock"; L="$OUT/llama.txt"; : > "$L"

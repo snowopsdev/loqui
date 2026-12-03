@@ -184,6 +184,11 @@ class ParakeetWsServer {
     if (!wsBinary) throw new Error(`sherpa-onnx ${runtime} WS server binary not found`);
     this._assertLoopbackBinary(wsBinary, runtime);
     if (!fs.existsSync(modelDir)) throw new Error(`Model directory not found: ${modelDir}`);
+    // On macOS the sandbox may read all of this folder, so it has to be the
+    // model's own folder, not a link to another.
+    if (process.platform === "darwin" && fs.lstatSync(modelDir).isSymbolicLink()) {
+      throw new Error(`Model directory is a link: ${modelDir}`);
+    }
 
     await this._openListener(engineSocketsSupported() && this._supportsSocket(wsBinary));
     this.modelName = modelName;

@@ -52,8 +52,11 @@ const fixture = String.raw`
   (async () => {
     try {
       const EnvironmentManager = require("./src/helpers/environment");
+      const heldSecrets = require("./src/helpers/heldSecrets");
       const manager = new EnvironmentManager();
-      assert.equal(process.env.OPENAI_API_KEY, expectedSecret);
+      // The secret is held by main, never left in process.env for children.
+      assert.equal(heldSecrets.get("OPENAI_API_KEY"), expectedSecret);
+      assert.equal(process.env.OPENAI_API_KEY, undefined);
       assert.equal(process.env.DICTATION_KEY, "F8");
       assert.equal(process.env.UI_LANGUAGE, "fr");
       // The profile's .env wins, but cannot turn off a required engine sandbox.
@@ -63,13 +66,18 @@ const fixture = String.raw`
       if (process.argv[1] === "failure") {
         assert.equal(fs.existsSync(sentinel), false);
         assert.ok(fs.readFileSync(profileEnv, "utf8").includes(expectedSecret));
+        assert.equal(heldSecrets.get("OPENAI_API_KEY"), expectedSecret);
+        assert.equal(process.env.OPENAI_API_KEY, undefined);
       } else {
         assert.equal(fs.existsSync(sentinel), true);
         assert.equal(fs.readFileSync(profileEnv, "utf8").includes(expectedSecret), false);
-        process.env.OPENAI_API_KEY = "fixture-old-environment";
+        heldSecrets.set("OPENAI_API_KEY", "fixture-old-environment");
         await manager.init();
-        assert.equal(process.env.OPENAI_API_KEY, expectedSecret);
+        assert.equal(heldSecrets.get("OPENAI_API_KEY"), expectedSecret);
+        assert.equal(process.env.OPENAI_API_KEY, undefined);
         await manager.saveAllKeysToEnvFile();
+        assert.equal(heldSecrets.get("OPENAI_API_KEY"), expectedSecret);
+        assert.equal(process.env.OPENAI_API_KEY, undefined);
         assert.equal(fs.readFileSync(profileEnv, "utf8").includes("OPENAI_API_KEY="), false);
       }
       assert.equal(logs.length, 0, "dotenv must not write startup or settings logs");

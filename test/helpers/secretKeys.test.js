@@ -6,7 +6,7 @@ const fs = require("fs");
 const Module = require("module");
 
 // Mock electron and the OS keyring before environment.js / secretCrypto load,
-// so secrets take the plaintext (process.env) fallback path instead of writing
+// so secrets take the plaintext (.env file) fallback path instead of writing
 // to the developer's real keychain.
 const tmpUserData = fs.mkdtempSync(path.join(os.tmpdir(), "ow-secret-test-"));
 process.resourcesPath = tmpUserData; // Electron-only global; harmless dummy for the .env fallback scan
@@ -23,6 +23,7 @@ Module._load = function (request, ...rest) {
 
 const { BYOK_API_KEYS } = require("../../src/config/secretKeys");
 const EnvironmentManager = require("../../src/helpers/environment");
+const heldSecrets = require("../../src/helpers/heldSecrets");
 
 test("manifest entries are unique and complete", () => {
   const seen = { base: new Set(), env: new Set(), storeKey: new Set() };
@@ -48,11 +49,13 @@ test("every BYOK key round-trips through the generated accessors", async (t) => 
     const secret = `sk-test-${k.base}-123`;
     await env[k.save](secret);
     assert.equal(env[k.get](), secret, `${k.base} round-trips`);
-    assert.equal(process.env[k.env], secret, `${k.base} persisted to its env var`);
+    assert.equal(heldSecrets.get(k.env), secret, `${k.base} held under its env var name`);
+    assert.equal(process.env[k.env], undefined, `${k.base} never published to process.env`);
 
     await env[k.save]("");
     assert.equal(env[k.get](), "", `${k.base} clears`);
-    assert.equal(process.env[k.env], undefined, `${k.base} env var removed on clear`);
+    assert.equal(heldSecrets.get(k.env), "", `${k.base} held value removed on clear`);
+    assert.equal(process.env[k.env], undefined, `${k.base} env var absent after clear`);
   }
 });
 
@@ -65,6 +68,8 @@ test("openrouter is a first-class secret", async (t) => {
   const { env } = realCredentialEnv(t, {}, { encryptionAvailable: false });
   await env.saveOpenrouterKey("sk-or-abc");
   assert.equal(env.getOpenrouterKey(), "sk-or-abc");
+  assert.equal(heldSecrets.get("OPENROUTER_API_KEY"), "sk-or-abc");
+  assert.equal(process.env.OPENROUTER_API_KEY, undefined);
 });
 
 // The accessor names come verbatim from the manifest rather than from `base`,

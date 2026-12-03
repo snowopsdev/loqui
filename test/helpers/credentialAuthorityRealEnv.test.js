@@ -3,6 +3,7 @@ const test = require("node:test");
 const { realCredentialEnv } = require("./harness/realCredentialEnv");
 const { fakeCodexFs } = require("./harness/fakeCredentialEnv");
 const { createCredentialAuthority } = require("../../src/helpers/credentialAuthority.js");
+const heldSecrets = require("../../src/helpers/heldSecrets.js");
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const isRename = (name) => (op, file) => op === "rename" && file === name;
@@ -53,7 +54,7 @@ test("a failed replacement never shows the attempted key and keeps the committed
   const capture = authority.captureCommitted("groq"); // queued behind the write
   hold.fail(Object.assign(new Error("EIO"), { code: "EIO" }));
   assert.deepEqual(await replacing, { ok: false, error: "persistFailed" });
-  assert.equal(env.getGroqKey(), "gsk-committed-SECRET", "persistSecret restored process.env");
+  assert.equal(env.getGroqKey(), "gsk-committed-SECRET", "persistSecret restored the held value");
   const captured = await capture;
   assert.equal(captured.generation, 0);
   assert.equal(captured.values.key, "gsk-committed-SECRET", "Verify tests the committed key");
@@ -110,7 +111,8 @@ test("reset during a first save: the save fails, reset waits for it, and no key 
 
 // change-driving (R3-1/R3-2): the source itself is persisted through the same
 // environment queue. A source save already in flight must not restore its old
-// value from its rejection handler after reset erases process.env and `.env`.
+// value from its rejection handler after reset erases the held values,
+// process.env and `.env`.
 test("reset during a pending Vertex source save never resurrects the prior source", async (t) => {
   const { authority, env, fs, erase } = setup(
     t,
@@ -181,13 +183,10 @@ test("reset fences and drains the independent plaintext .env writer", async (t) 
     1,
     "the queued independent writer never starts"
   );
+  assert.equal(heldSecrets.get("OPENAI_API_KEY"), "");
   assert.equal(process.env.OPENAI_API_KEY, undefined);
   assert.equal(authority.present("openai"), false);
-  assert.deepEqual(
-    dotenvLoads,
-    [],
-    "an invalidated .env snapshot is never loaded back into process.env"
-  );
+  assert.deepEqual(dotenvLoads, [], "an invalidated .env snapshot is never loaded back");
   assert.equal(
     [...fs.files.keys()].some((file) => file.endsWith("/.env") || file.endsWith("/.env.tmp")),
     false,

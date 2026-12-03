@@ -282,8 +282,7 @@ function createCredentialAuthority({
         if (stale()) throw error;
         for (const [name, value] of Object.entries(actual)) {
           const key = SLOTS[id].fields[name].env;
-          if (value) process.env[key] = value;
-          else delete process.env[key];
+          require("./heldSecrets").set(key, value);
         }
         committed.set(id, actual);
         invalidateUndo(id);

@@ -407,7 +407,7 @@ Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claud
   | The thirteen named Mach services                                      | `kr=1100`                 |
   | Another process's arguments and launch environment (`kern.procargs2`) | readable                  |
 
-  The last row is a finding. No rule we tried closes it: with no `sysctl-read` rule at all, with a deny for `kern.procargs2`, and without `process-info*`, the read still worked. A variable a process sets after it starts is not in that snapshot (checked with a Node process), so main's own snapshot does not hold the credentials it loads later. The processes main starts afterwards with its environment do.
+  The last row is a finding. No rule we tried closes it: with no `sysctl-read` rule at all, with a deny for `kern.procargs2`, and without `process-info*`, the read still worked. A variable a process sets after it starts is not in that snapshot (checked with a Node process), so main's own snapshot does not hold the credentials it loads later. The processes main started afterwards with its environment did, until main stopped keeping credentials in its environment (claim 27 of the [threat model](engine-sandbox-threat-model.md)).
 
 - **A second review round** found three more ways to a looser start, now closed: a `.env` file in the profile could turn required mode off; a compromised Qdrant could put a link in place of its storage folder and have its next sandbox given the folder the link led to; and a full disk made the socket folder fail, which led to a loopback port and an unsandboxed start after a restart. The first can no longer happen, and the other two are failed starts. The harness now also puts the online sherpa-onnx server through the refusal and fallback checks. These results are from the run after those changes.
 - **The sandbox tests pass on a Mac checkout** with the real launcher and check built in `resources/bin` (67 tests). Before, the stand-ins were not found there, and one test file assumed it was not on macOS.
@@ -426,7 +426,7 @@ Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claud
 
 - **Socket permissions.** Each socket file gets the process umask, so its directory being private is what restricts access.
 - **The CPU engines' folder.** The sherpa-onnx servers may read everything in `Resources/bin`, the app's other helpers and engines included, because they run from that shared folder rather than a bundle of their own, and load their libraries from it. They may run only their own binary. Qdrant reads only its own binary.
-- **Other processes' arguments and launch environment.** Readable inside every profile through `kern.procargs2` (see [Hardening after review](#hardening-after-review)). Loqui's provider credentials are in the launch environment of every process main starts after loading them, unless that process is given an allowlist as the sandboxed engines are.
+- **Other processes' arguments and launch environment.** Readable inside every profile through `kern.procargs2` (see [Hardening after review](#hardening-after-review)). Main keeps the provider credentials it loads out of its environment, so the processes it starts do not carry them. A key set in the environment Loqui was started with stays readable in main's own starting environment.
 - **Fallbacks a compromised engine can provoke.** In default mode, a running engine that starves another engine's check or launcher makes that engine start unsandboxed, if it has not yet run sandboxed in that run. A full disk or a link in place of Qdrant's storage folder is a failed start, not a fallback (see the [threat model](engine-sandbox-threat-model.md#6-outside-the-boundary-and-residual-risks)).
 - **Not covered by these measurements:** under deny-default, services and IOKit classes beyond those the probe named were not enumerated; they are denied by the profile's default, but only the listed ones were observed. Also not covered: TCC and microphone behaviour for helpers. The notarized build was tested only with the stock `llama-server`. The patched engines were local builds.
 
@@ -447,8 +447,9 @@ Three independent reviews of the whole design (GPT-6.2 Sol, Gemini 4 Neon, Claud
 - **The design has had an independent review.** Three reviewers read the code and these results; none ran anything. One judged it not sound and two sound with fixes. Their findings were fixed, or are listed above as residual risks.
 - **Whether D16 is met is the owner's decision.** What is still open:
   - a notarized run of the patched engines. They have run signed with the owner's Developer ID, with the hardened runtime, and every check passed; Apple's notarization ticket and Gatekeeper's acceptance are what is left;
-  - whether releases should refuse an engine that can't have its sandbox, which would close the fallbacks a compromised engine can provoke;
-  - provider credentials in main's environment, which other processes started by main inherit and a sandboxed engine can read from them.
+  - whether releases should refuse an engine that can't have its sandbox, which would close the fallbacks a compromised engine can provoke. On 2026-12-03 the owner kept the fallback with a notice for now, to be revisited after the first notarized release.
+
+  Provider credentials in main's environment, the third item the reviews named, are closed: main keeps them in its memory instead.
 
 ## Linux (D15) and Windows
 

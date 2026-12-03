@@ -16,7 +16,8 @@ class GoogleCalendarOAuth {
   }
 
   getClientSecret() {
-    return process.env.GOOGLE_CALENDAR_CLIENT_SECRET;
+    // Held by main, not in process.env (see heldSecrets.js).
+    return require("./heldSecrets").get("GOOGLE_CALENDAR_CLIENT_SECRET") || undefined;
   }
 
   startOAuthFlow() {

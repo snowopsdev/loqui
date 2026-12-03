@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const Module = require("node:module");
+// environment.js is re-required below, but heldSecrets stays in the require
+// cache, so this is the instance the reloaded module uses.
+const heldSecrets = require("../../src/helpers/heldSecrets");
 
 const HOTKEY_ENV_KEYS = ["VOICE_AGENT_KEY", "CHAT_AGENT_KEY"];
 
@@ -125,6 +128,7 @@ test("device cleanup clears persisted settings and encrypted secret files", asyn
   process.resourcesPath = userDataDirectory;
   t.after(() => {
     restoreEnvironment(environmentSnapshot);
+    heldSecrets.set("OPENAI_API_KEY", "");
     process.resourcesPath = originalResourcesPath;
     fs.rmSync(userDataDirectory, { recursive: true, force: true });
   });
@@ -136,11 +140,14 @@ test("device cleanup clears persisted settings and encrypted secret files", asyn
   fs.mkdirSync(secureKeysDirectory, { recursive: true });
   fs.writeFileSync(path.join(userDataDirectory, ".env"), "START_MINIMIZED=true\n");
   fs.writeFileSync(path.join(secureKeysDirectory, "OPENAI_API_KEY.enc"), "secret");
-  process.env.OPENAI_API_KEY = "test-key";
+  heldSecrets.set("OPENAI_API_KEY", "test-key");
   process.env.START_MINIMIZED = "true";
+  assert.equal(environmentManager.getOpenAIKey(), "test-key");
 
   await environmentManager.clearAllPersistedData();
 
+  assert.equal(heldSecrets.get("OPENAI_API_KEY"), "");
+  assert.equal(environmentManager.getOpenAIKey(), "");
   assert.equal(process.env.OPENAI_API_KEY, undefined);
   assert.equal(process.env.START_MINIMIZED, undefined);
   assert.equal(fs.existsSync(path.join(userDataDirectory, ".env")), false);

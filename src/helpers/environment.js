@@ -6,22 +6,26 @@ const { app } = require("electron");
 const debugLogger = require("./debugLogger");
 const { normalizeUiLanguage } = require("./i18nMain");
 const secretCrypto = require("./secretCrypto");
+const heldSecrets = require("./heldSecrets");
 const { BYOK_API_KEYS } = require("../config/secretKeys");
 
-const SECRET_KEYS = [
-  ...BYOK_API_KEYS.map((k) => k.env),
-  "CORTI_CLIENT_ID",
-  "CORTI_CLIENT_SECRET",
-  "CUSTOM_TRANSCRIPTION_API_KEY",
-  "CUSTOM_CLEANUP_API_KEY",
-  "BEDROCK_ACCESS_KEY_ID",
-  "BEDROCK_SECRET_ACCESS_KEY",
-  "BEDROCK_SESSION_TOKEN",
-  "AZURE_OPENAI_API_KEY",
-  "VERTEX_API_KEY",
-];
+const { SECRET_KEYS, HELD_KEYS } = heldSecrets;
 
 const SECRET_KEY_SET = new Set(SECRET_KEYS);
+
+// Kept in heldSecrets, out of process.env, wherever they come from: the
+// environment Loqui was started with, a .env file, or secure storage.
+const HELD_KEY_SET = new Set(HELD_KEYS);
+
+function envGet(name) {
+  return (HELD_KEY_SET.has(name) ? heldSecrets.get(name) : process.env[name]) || "";
+}
+
+function envSet(name, value) {
+  if (HELD_KEY_SET.has(name)) heldSecrets.set(name, value);
+  else if (value) process.env[name] = value;
+  else delete process.env[name];
+}
 
 const PERSISTED_KEYS = [
   ...SECRET_KEYS,
@@ -138,11 +142,13 @@ class EnvironmentManager {
     // Except the engine sandbox requirement Loqui was started with: a file
     // must not turn that off.
     const sandboxRequired = process.env.LOQUI_ENGINE_SANDBOX === "required";
+    heldSecrets.takeFrom(HELD_KEYS);
     try {
       if (fs.existsSync(userDataEnv)) {
         dotenv.config({ path: userDataEnv, override: true, quiet: true });
       }
     } catch {}
+    heldSecrets.takeFrom(HELD_KEYS);
     if (sandboxRequired) process.env.LOQUI_ENGINE_SANDBOX = "required";
 
     const fallbackPaths = [
@@ -158,6 +164,8 @@ class EnvironmentManager {
           dotenv.config({ path: envPath, quiet: true });
         }
       } catch {}
+      // A fallback file fills only what is still missing.
+      heldSecrets.takeFrom(HELD_KEYS, process.env, { override: false });
     }
     enterpriseRouteVersion++;
     publishEnterpriseRouteState(this.getEnterpriseRouteState());
@@ -203,7 +211,7 @@ class EnvironmentManager {
     try {
       const buffer = await fsPromises.readFile(filePath);
       const { value, needsReencrypt } = secretCrypto.decrypt(buffer);
-      process.env[envVarName] = value;
+      envSet(envVarName, value);
       nativeCommittedKeys.add(envVarName);
       if (needsReencrypt) await this._saveSecretKey(envVarName, value);
     } catch (error) {
@@ -231,7 +239,7 @@ class EnvironmentManager {
 
     await fsPromises.writeFile(tmpPath, encrypted);
     await fsPromises.rename(tmpPath, filePath);
-    if (publish) process.env[envVarName] = value;
+    if (publish) envSet(envVarName, value);
   }
 
   async _deleteSecretKey(envVarName, { publish = true } = {}) {
@@ -240,7 +248,7 @@ class EnvironmentManager {
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    if (publish) delete process.env[envVarName];
+    if (publish) envSet(envVarName, "");
   }
 
   async _migrateToSecureStorage() {
@@ -249,15 +257,15 @@ class EnvironmentManager {
 
     // Adopt renamed key so the value survives migration. Old releases stored
     // it under CUSTOM_REASONING_API_KEY; new code only encrypts CUSTOM_CLEANUP_API_KEY.
-    if (process.env.CUSTOM_REASONING_API_KEY && !process.env.CUSTOM_CLEANUP_API_KEY) {
-      process.env.CUSTOM_CLEANUP_API_KEY = process.env.CUSTOM_REASONING_API_KEY;
+    if (envGet("CUSTOM_REASONING_API_KEY") && !envGet("CUSTOM_CLEANUP_API_KEY")) {
+      envSet("CUSTOM_CLEANUP_API_KEY", envGet("CUSTOM_REASONING_API_KEY"));
     }
-    delete process.env.CUSTOM_REASONING_API_KEY;
+    envSet("CUSTOM_REASONING_API_KEY", "");
 
     const migrated = [];
     try {
       for (const name of SECRET_KEYS) {
-        const value = process.env[name];
+        const value = envGet(name);
         if (!value) continue;
         await this._saveSecretKey(name, value);
         // Round-trip verify before stripping plaintext .env.
@@ -311,7 +319,7 @@ class EnvironmentManager {
         continue;
       const value = Object.prototype.hasOwnProperty.call(explicitValues, key)
         ? explicitValues[key]
-        : process.env[key];
+        : envGet(key);
       if (value) envContent += `${key}=${value}\n`;
     }
     const tmpPath = `${envPath}.tmp`;
@@ -320,15 +328,14 @@ class EnvironmentManager {
   }
 
   _getKey(envVarName) {
-    return process.env[envVarName] || "";
+    return envGet(envVarName);
   }
 
   _saveKey(envVarName, key) {
     if (envWriteFenced) throw environmentResetError();
     if (SECRET_KEY_SET.has(envVarName))
       return this.persistSecret(envVarName, key).then(() => ({ success: true }));
-    if (key) process.env[envVarName] = key;
-    else delete process.env[envVarName];
+    envSet(envVarName, key);
     return { success: true };
   }
 
@@ -339,14 +346,11 @@ class EnvironmentManager {
       return Promise.reject(environmentResetError());
     return enqueueEnvWrite(async () => {
       if (expectedEpoch !== envWriteEpoch) throw environmentResetError();
-      const values = Object.fromEntries(PERSISTED_KEYS.map((key) => [key, process.env[key] || ""]));
+      const values = Object.fromEntries(PERSISTED_KEYS.map((key) => [key, envGet(key)]));
       Object.assign(values, patch);
       await this._writeEnvFile(path.join(app.getPath("userData"), ".env"), values);
       if (envWriteFenced || expectedEpoch !== envWriteEpoch) throw environmentResetError();
-      for (const [key, value] of Object.entries(patch)) {
-        if (value) process.env[key] = value;
-        else delete process.env[key];
-      }
+      for (const [key, value] of Object.entries(patch)) envSet(key, value);
       if (
         ["BEDROCK_PROFILE", "AZURE_OPENAI_API_VERSION"].some((key) => Object.hasOwn(patch, key))
       ) {
@@ -363,7 +367,7 @@ class EnvironmentManager {
     // Keep committed-base capture and rollback inside this queue as well as
     // the durable write. Direct legacy callers cannot roll back a later save.
     return enqueueEnvWrite(async () => {
-      const previous = process.env[envVarName] || "";
+      const previous = envGet(envVarName);
       const stale = () => envWriteFenced || epoch !== envWriteEpoch;
       try {
         await this._persistSecretPatch({ [envVarName]: value }, stale);
@@ -380,8 +384,7 @@ class EnvironmentManager {
             this.markCredentialUnknown([envVarName]);
           }
           if (stale()) throw error;
-          if (actual) process.env[envVarName] = actual;
-          else delete process.env[envVarName];
+          envSet(envVarName, actual);
         }
         throw error;
       }
@@ -412,17 +415,12 @@ class EnvironmentManager {
       if (stale() || envWriteFenced) throw environmentResetError();
       for (const key of Object.keys(values)) nativeCommittedKeys.add(key);
     } else {
-      const prospective = Object.fromEntries(
-        PERSISTED_KEYS.map((key) => [key, process.env[key] || ""])
-      );
+      const prospective = Object.fromEntries(PERSISTED_KEYS.map((key) => [key, envGet(key)]));
       Object.assign(prospective, values);
       await this._writeEnvFile(path.join(app.getPath("userData"), ".env"), prospective);
     }
     if (stale() || envWriteFenced) throw environmentResetError();
-    for (const [key, value] of Object.entries(values)) {
-      if (value) process.env[key] = value;
-      else delete process.env[key];
-    }
+    for (const [key, value] of Object.entries(values)) envSet(key, value);
   }
 
   // Main-only recovery evidence after a failed native multi-file rollback.
@@ -485,7 +483,7 @@ class EnvironmentManager {
   }
 
   saveCleanupCustomKey(key) {
-    delete process.env.CUSTOM_REASONING_API_KEY;
+    envSet("CUSTOM_REASONING_API_KEY", "");
     return this._saveKey("CUSTOM_CLEANUP_API_KEY", key);
   }
 
@@ -681,6 +679,7 @@ class EnvironmentManager {
     const written = await this._writeEnvFileAtomic(envPath);
     if (!written || envWriteFenced || epoch !== envWriteEpoch) throw environmentResetError();
     dotenv.config({ path: envPath, quiet: true });
+    heldSecrets.takeFrom(HELD_KEYS, process.env, { override: false });
     return { success: true, path: envPath };
   }
 
@@ -690,11 +689,11 @@ class EnvironmentManager {
     envWriteEpoch += 1;
     try {
       await envWriteQueue.catch(() => {});
-      for (const envVarName of PERSISTED_KEYS) delete process.env[envVarName];
+      for (const envVarName of PERSISTED_KEYS) envSet(envVarName, "");
       nativeCommittedKeys.clear();
       enterpriseRouteVersion++;
       publishEnterpriseRouteState({ current: null, version: enterpriseRouteVersion });
-      delete process.env.CUSTOM_REASONING_API_KEY;
+      envSet("CUSTOM_REASONING_API_KEY", "");
       const erased = await Promise.allSettled([
         fsPromises.rm(path.join(app.getPath("userData"), ".env"), { force: true }),
         fsPromises.rm(path.join(app.getPath("userData"), ".env.tmp"), { force: true }),

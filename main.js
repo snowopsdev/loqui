@@ -27,6 +27,9 @@ const {
 const path = require("path");
 const tls = require("tls");
 require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
+// Provider credentials leave process.env as soon as they arrive, so no process
+// main starts inherits them (see src/helpers/heldSecrets.js).
+require("./src/helpers/heldSecrets").takeFrom();
 
 // Extend Node's TLS trust with the OS store so ws and https.get see corporate
 // CAs that Chromium already trusts.
@@ -92,6 +95,7 @@ require("dotenv").config({
   override: false,
   quiet: true,
 });
+require("./src/helpers/heldSecrets").takeFrom(undefined, process.env, { override: false });
 
 // Fix transparent window flickering on Linux: --enable-transparent-visuals requires
 // the compositor to set up an ARGB visual before any windows are created.

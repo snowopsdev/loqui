@@ -1,6 +1,8 @@
+const assert = require("node:assert/strict");
 const Module = require("node:module");
 const path = require("node:path");
 const { deferred } = require("./deferred");
+const { heldSecrets, HELD_NAME_SET, clearHeldSecrets } = require("./heldSecrets");
 
 const ENV_MODULE = require.resolve("../../../src/helpers/environment.js");
 // A path that is never created: every filesystem call goes to the fake below.
@@ -140,11 +142,19 @@ function loadEnvironmentManager(fakeFs, { encryptionAvailable = true } = {}) {
 // The real EnvironmentManager prototype (persistSecret, _saveSecretKey,
 // _deleteSecretKey, clearAllPersistedData and every getter) over the deferred
 // fs. The constructor is skipped: it only loads dotenv files from disk.
+// Committed secrets start in heldSecrets, where main keeps them; any other
+// initial value goes to process.env.
 function realCredentialEnv(t, initial = {}, options = {}) {
   const savedEnv = { ...process.env };
+  clearHeldSecrets();
   t.after(() => {
+    // No secret the case saved, loaded or restored may reach process.env,
+    // which every child process inherits.
+    const leaked = [...HELD_NAME_SET].filter((name) => process.env[name] !== savedEnv[name]);
     for (const name of Object.keys(process.env)) if (!(name in savedEnv)) delete process.env[name];
     Object.assign(process.env, savedEnv);
+    clearHeldSecrets();
+    assert.deepEqual(leaked, [], "held secrets were published to process.env");
   });
   const fs = createDeferredFs();
   fs.dotenvLoads = [];
@@ -154,7 +164,8 @@ function realCredentialEnv(t, initial = {}, options = {}) {
     fs.files.set(path.join(SECURE_KEYS, ".migrated"), Buffer.from(""));
   const secretFile = (name) => path.join(SECURE_KEYS, `${name}.enc`);
   for (const [name, value] of Object.entries(initial)) {
-    process.env[name] = value;
+    if (HELD_NAME_SET.has(name)) heldSecrets.set(name, value);
+    else process.env[name] = value;
     fs.files.set(
       secretFile(name),
       env._encryptionAvailable() ? env._fixtureEncrypt(value) : Buffer.from("fixture")

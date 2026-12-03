@@ -28,6 +28,41 @@ test("takeFrom moves values out of the environment; without override it only fil
   }
 });
 
+test("an empty value is kept as present, so a later file does not fill it", () => {
+  const env = { E_KEY: "" };
+  try {
+    heldSecrets.takeFrom(["E_KEY"], env);
+    env.E_KEY = "from-a-fallback-file";
+    heldSecrets.takeFrom(["E_KEY"], env, { override: false });
+    assert.equal(heldSecrets.get("E_KEY"), "");
+    assert.deepEqual(env, {});
+  } finally {
+    heldSecrets.set("E_KEY", "");
+  }
+});
+
+// Every .env load in main puts what it reads into process.env, so each one
+// must be followed by taking the credentials back out.
+test("every .env load in main is followed by taking the credentials out", () => {
+  const fs = require("node:fs");
+  const root = path.join(__dirname, "../..");
+  const files = [
+    "main.js",
+    ...fs.readdirSync(path.join(root, "src/helpers")).map((f) => `src/helpers/${f}`),
+  ];
+  let loads = 0;
+  for (const file of files.filter((f) => f.endsWith(".js"))) {
+    const lines = fs.readFileSync(path.join(root, file), "utf8").split("\n");
+    lines.forEach((line, index) => {
+      if (!/dotenv"?\)?\.config\(/.test(line)) return;
+      loads++;
+      const after = lines.slice(index, index + 8).join("\n");
+      assert.match(after, /takeFrom\(/, `${file}:${index + 1} loads a .env file without takeFrom`);
+    });
+  }
+  assert.ok(loads >= 5, `expected main.js's and environment.js's .env loads, found ${loads}`);
+});
+
 // Runs with a synthetic profile and resources folder, and an inherited
 // environment that holds only PATH and one launch credential. Never reads the
 // developer's profile or credentials.
@@ -146,8 +181,8 @@ test("credentials main loads never reach the environment of a process it starts"
   assert.equal(result.stderr, "");
 });
 
-// Every name the test harness treats as held (test/helpers/harness/heldSecrets.js)
-// is taken out of the environment main was started with, and kept.
+// Every held name is taken out of the environment main was started with, and
+// kept.
 const everyNameFixture = String.raw`
   const assert = require("node:assert/strict");
   const fs = require("node:fs");
@@ -179,7 +214,7 @@ const everyNameFixture = String.raw`
   }
 `;
 
-test("every name the test harness treats as held is taken out of main's environment", () => {
+test("every held name is taken out of the environment main was started with", () => {
   const { HELD_NAMES } = require("./harness/heldSecrets");
   const result = spawnSync(process.execPath, ["-e", everyNameFixture], {
     cwd: path.join(__dirname, "../.."),

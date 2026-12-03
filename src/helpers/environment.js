@@ -9,25 +9,12 @@ const secretCrypto = require("./secretCrypto");
 const heldSecrets = require("./heldSecrets");
 const { BYOK_API_KEYS } = require("../config/secretKeys");
 
-const SECRET_KEYS = [
-  ...BYOK_API_KEYS.map((k) => k.env),
-  "CORTI_CLIENT_ID",
-  "CORTI_CLIENT_SECRET",
-  "CUSTOM_TRANSCRIPTION_API_KEY",
-  "CUSTOM_CLEANUP_API_KEY",
-  "BEDROCK_ACCESS_KEY_ID",
-  "BEDROCK_SECRET_ACCESS_KEY",
-  "BEDROCK_SESSION_TOKEN",
-  "AZURE_OPENAI_API_KEY",
-  "VERTEX_API_KEY",
-];
+const { SECRET_KEYS, HELD_KEYS } = heldSecrets;
 
 const SECRET_KEY_SET = new Set(SECRET_KEYS);
 
 // Kept in heldSecrets, out of process.env, wherever they come from: the
 // environment Loqui was started with, a .env file, or secure storage.
-// CUSTOM_REASONING_API_KEY is the old name of CUSTOM_CLEANUP_API_KEY.
-const HELD_KEYS = [...SECRET_KEYS, "CUSTOM_REASONING_API_KEY", "GOOGLE_CALENDAR_CLIENT_SECRET"];
 const HELD_KEY_SET = new Set(HELD_KEYS);
 
 function envGet(name) {

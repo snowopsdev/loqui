@@ -488,6 +488,19 @@ interface WhisperServerStatus {
   gpuBackend: "cuda" | "vulkan" | null;
   /** True only when the running server is actually using a local GPU backend. */
   gpuAccelerated: boolean;
+  /** Null when no local server is running, as with a remote server. */
+  sandbox: EngineSandboxState | null;
+}
+
+export interface ParakeetServerStatus {
+  available: boolean;
+  running: boolean;
+  starting: boolean;
+  port: number | null;
+  transport: "unix" | "tcp";
+  /** Null when the server is not running. */
+  sandbox: EngineSandboxState | null;
+  modelName: string | null;
 }
 
 export interface WhisperCheckResult {
@@ -698,6 +711,24 @@ export interface PasteToolsResult {
 
 type GpuBackend = "vulkan" | "cpu" | "metal" | null;
 
+/**
+ * Whether a local engine Loqui launched runs inside its macOS sandbox:
+ * `{ active: true }`, or `{ active: false, reason }` when it runs without one.
+ */
+export interface EngineSandboxState {
+  active: boolean;
+  reason?: string;
+}
+
+export type SandboxedEngineId =
+  "llama-server" | "whisper-server" | "sherpa-onnx-offline" | "sherpa-onnx-online" | "qdrant";
+
+/** An engine that was started outside its sandbox during this run of the app (macOS). */
+export interface EngineSandboxNotice {
+  engine: SandboxedEngineId;
+  reason: string;
+}
+
 export interface LlamaServerStatus {
   available: boolean;
   running: boolean;
@@ -706,6 +737,8 @@ export interface LlamaServerStatus {
   modelName: string | null;
   backend: GpuBackend;
   gpuAccelerated: boolean;
+  /** Null when the server is not running. */
+  sandbox: EngineSandboxState | null;
 }
 
 export interface VulkanGpuResult {
@@ -1626,6 +1659,11 @@ declare global {
       // One-time "GPU pack needs re-downloading" notice from the legacy-layout migration
       getGpuPackMigrationNotice: () => Promise<{ packs: string[] } | null>;
       dismissGpuPackMigrationNotice: () => Promise<{ success: boolean }>;
+
+      // Engines started outside their macOS sandbox during this run
+      getEngineSandboxNotices: () => Promise<EngineSandboxNotice[]>;
+      onEngineSandboxUnprotected: (callback: (notice: EngineSandboxNotice) => void) => () => void;
+      parakeetServerStatus: () => Promise<ParakeetServerStatus>;
 
       // Parakeet operations (NVIDIA via sherpa-onnx)
       transcribeLocalParakeet: (

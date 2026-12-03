@@ -1,27 +1,25 @@
 // electron-updater's GitHub provider finds the newest beta in the releases.atom
 // feed, which also lists a tag whose release is still a draft. A draft's files
 // are not public, so while one exists every update check fails on its missing
-// channel file. This provider picks the newest release from the REST API
-// instead, which lists only published releases to a client without a token,
-// and then reads the channel file the same way the GitHub provider does.
+// channel file. For a client that takes betas, this provider picks the newest
+// release from the REST API instead, which lists only published releases to a
+// client without a token, and then reads the channel file the same way the
+// GitHub provider does.
 const semver = require("semver");
 const { CancellationToken, HttpError, newError } = require("builder-util-runtime");
 const { GitHubProvider } = require("electron-updater/out/providers/GitHubProvider");
 const { parseUpdateInfo } = require("electron-updater/out/providers/Provider");
 const { getChannelFilename, newUrlFromBase } = require("electron-updater/out/util");
 
-// The newest published release a client may install: stable releases always,
-// betas only when prereleases are allowed.
-function newestPublishedTag(releases, allowPrerelease) {
+// The newest published stable or beta release, for a client that takes betas.
+function newestPublishedTag(releases) {
   let newest = null;
   for (const release of Array.isArray(releases) ? releases : []) {
     if (!release || release.draft || typeof release.tag_name !== "string") continue;
     const version = semver.valid(release.tag_name);
     if (!version) continue;
     const channel = semver.prerelease(version)?.[0];
-    if (channel != null || release.prerelease) {
-      if (!allowPrerelease || (channel != null && channel !== "beta")) continue;
-    }
+    if (channel != null && channel !== "beta") continue;
     if (!newest || semver.gt(version, newest.version)) newest = { tag: release.tag_name, version };
   }
   return newest?.tag ?? null;
@@ -30,20 +28,11 @@ function newestPublishedTag(releases, allowPrerelease) {
 class PublishedReleasesProvider extends GitHubProvider {
   async getLatestVersion() {
     const token = new CancellationToken();
-    const { owner, repo } = this.options;
-    const listUrl = newUrlFromBase(`/repos/${owner}/${repo}/releases?per_page=30`, this.baseApiUrl);
-    let releases;
-    try {
-      releases = JSON.parse(
-        await this.httpRequest(listUrl, { accept: "application/vnd.github+json" }, token)
-      );
-    } catch (e) {
-      throw newError(
-        `Unable to list releases on GitHub (${listUrl}): ${e.stack || e.message}`,
-        "ERR_UPDATER_LATEST_VERSION_NOT_FOUND"
-      );
-    }
-    const tag = newestPublishedTag(releases, this.updater.allowPrerelease);
+    // A stable client takes GitHub's latest release, which is never a draft or
+    // a prerelease, as the GitHub provider does.
+    const tag = this.updater.allowPrerelease
+      ? await this.newestPublishedBeta(token)
+      : await this.getLatestTagName(token);
     if (tag == null)
       throw newError("No published versions on GitHub", "ERR_UPDATER_NO_PUBLISHED_VERSIONS");
 
@@ -75,6 +64,25 @@ class PublishedReleasesProvider extends GitHubProvider {
       found = await fetchData(this.getDefaultChannelName());
     }
     return { tag, ...parseUpdateInfo(found.data, found.file, found.url) };
+  }
+
+  // Releases are listed newest first, so the newest published beta is on the
+  // first page unless 30 newer drafts precede it.
+  async newestPublishedBeta(token) {
+    const { owner, repo } = this.options;
+    const listUrl = newUrlFromBase(`/repos/${owner}/${repo}/releases?per_page=30`, this.baseApiUrl);
+    let releases;
+    try {
+      releases = JSON.parse(
+        await this.httpRequest(listUrl, { accept: "application/vnd.github+json" }, token)
+      );
+    } catch (e) {
+      throw newError(
+        `Unable to list releases on GitHub (${listUrl}): ${e.stack || e.message}`,
+        "ERR_UPDATER_LATEST_VERSION_NOT_FOUND"
+      );
+    }
+    return newestPublishedTag(releases);
   }
 }
 

@@ -38,12 +38,13 @@ const executor = (served) => ({
     return served[key];
   },
 });
-const provider = (Provider, platform = "darwin", served = github) =>
-  new Provider(
-    { provider: "custom", owner: "snowopsdev", repo: "loqui" },
-    { channel: "beta", allowPrerelease: true, currentVersion: { raw: "0.1.0-beta.1" } },
-    { executor: executor(served), platform, isUseMultipleRangeRequest: false }
-  );
+const beta = { channel: "beta", allowPrerelease: true, currentVersion: { raw: "0.1.0-beta.1" } };
+const provider = (Provider, platform = "darwin", served = github, updater = beta) =>
+  new Provider({ provider: "custom", owner: "snowopsdev", repo: "loqui" }, updater, {
+    executor: executor(served),
+    platform,
+    isUseMultipleRangeRequest: false,
+  });
 
 test("[change-driving] a tag whose release is a draft no longer fails every beta check", async () => {
   // What every installed beta does today.
@@ -88,7 +89,7 @@ test("no published release, or no list, is an error the update manager reports",
   });
 });
 
-test("only published releases on the client's channel are chosen, newest by version", () => {
+test("only published stable and beta releases are chosen, newest by version", () => {
   const releases = [
     { tag_name: "v0.2.0-beta.1", draft: true, prerelease: true },
     { tag_name: "v0.1.0-alpha.9", draft: false, prerelease: true },
@@ -100,8 +101,26 @@ test("only published releases on the client's channel are chosen, newest by vers
     { tag_name: "docs-2026", draft: false, prerelease: false },
     null,
   ];
-  assert.equal(newestPublishedTag(releases, true), "v0.1.0-beta.10");
-  assert.equal(newestPublishedTag(releases, false), "v0.0.9");
-  assert.equal(newestPublishedTag([], true), null);
-  assert.equal(newestPublishedTag({ message: "API rate limit exceeded" }, true), null);
+  assert.equal(newestPublishedTag(releases), "v0.1.0-beta.10");
+  assert.equal(newestPublishedTag(releases.slice(4)), "v0.0.10");
+  assert.equal(newestPublishedTag([]), null);
+  assert.equal(newestPublishedTag({ message: "API rate limit exceeded" }), null);
+});
+
+test("a stable client takes GitHub's latest release, however many betas came after it", async () => {
+  // GitHub's latest release is never a draft or a prerelease; the release list
+  // is not read at all.
+  const served = {
+    "github.com/snowopsdev/loqui/releases/latest": JSON.stringify({ tag_name: "v0.1.0" }),
+    "github.com/snowopsdev/loqui/releases/download/v0.1.0/latest-mac.yml": feedFile("0.1.0"),
+  };
+  const stable = { channel: null, allowPrerelease: false, currentVersion: { raw: "0.0.9" } };
+  const info = await provider(
+    PublishedReleasesProvider,
+    "darwin",
+    served,
+    stable
+  ).getLatestVersion();
+  assert.equal(info.tag, "v0.1.0");
+  assert.equal(info.version, "0.1.0");
 });

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-beta.4 (unreleased)
+## 0.1.0-beta.4 - 2026-12-04
 
 - On macOS, every local engine (the local model, whisper-server, the Parakeet servers and Qdrant) runs in a sandbox with no network access and talks to Loqui over a private Unix socket instead of a network port. Loqui checks each sandbox before the engine starts, says so when an engine has to run without it, and can refuse that with `LOQUI_ENGINE_SANDBOX=required`.
 - Each macOS engine is signed with only the entitlements it needs, and the Metal engines ship as their own bundles with a private shader cache.
@@ -10,9 +10,9 @@
 - Windows and Intel Mac builds are removed; Linux x86_64 and Apple Silicon macOS remain.
 - In-app diarization model downloads are checked against their pinned SHA-256.
 - Dependency updates, including Electron 45.5.0.
-- Distinct beta version for development packages built after the macOS engine sandbox work.
+- In-app updates read only published releases, so a release still waiting as a draft no longer stops update checks.
 
-Public release remains pending signed and notarized packages and the acceptance checks in docs/RELEASING.md and docs/VERIFICATION.md.
+Publication waits for real microphone, shortcut, paste, and meeting-capture checks and beta-to-beta updates from 0.1.0-beta.2, run on this draft's own installers. See docs/RELEASING.md and docs/VERIFICATION.md.
 
 ## 0.1.0-beta.3 - 2026-10-30
 

@@ -126,6 +126,8 @@ async function extractTarBz2InJs(archivePath, destDir) {
 
   const decompressed = new PassThrough();
   const decompressing = pipeline(fs.createReadStream(archivePath), unbzip2(), decompressed);
+  // It can fail while tar is still writing; the error is rethrown below.
+  decompressing.catch(() => {});
   try {
     // tar stops at the end of the archive. Keep the stream open so the rest of
     // the bzip2 data is still read, and a damaged archive still fails.

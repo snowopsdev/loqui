@@ -159,7 +159,7 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "11.0.0",
     "tailwind-merge": "^3.7.3",
-    "tar": "^8.1.2",
+    "tar": "^8.1.3",
     "tinfoil": "^1.4.0",
     "tiptap-markdown": "^0.9.0",
     "tw-animate-css": "^1.3.4",

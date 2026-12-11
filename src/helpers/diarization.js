@@ -318,8 +318,15 @@ class DiarizationManager {
 
     const unbzip2 = require("unbzip2-stream");
     const tar = require("tar");
-    const { pipeline } = require("stream/promises");
-    await pipeline(fs.createReadStream(archivePath), unbzip2(), tar.x({ cwd: destDir }));
+    const { PassThrough, pipeline } = require("stream");
+    // tar 8 reads its input as an async iterable instead of being piped into.
+    const input = pipeline(
+      fs.createReadStream(archivePath),
+      unbzip2(),
+      new PassThrough(),
+      () => {}
+    );
+    await tar.extract({ input, cwd: destDir });
   }
 
   _runSystemTar(archivePath, destDir) {

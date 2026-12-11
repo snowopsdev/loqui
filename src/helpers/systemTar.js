@@ -116,7 +116,31 @@ function runSystemTar(
   });
 }
 
+// Windows never hands bzip2 to system tar, so this is its only bzip2 path.
+async function extractTarBz2InJs(archivePath, destDir) {
+  const fs = require("fs");
+  const { PassThrough } = require("stream");
+  const { pipeline } = require("stream/promises");
+  const tar = require("tar");
+  const unbzip2 = require("unbzip2-stream");
+
+  const decompressed = new PassThrough();
+  const decompressing = pipeline(fs.createReadStream(archivePath), unbzip2(), decompressed);
+  try {
+    // tar stops at the end of the archive. Keep the stream open so the rest of
+    // the bzip2 data is still read, and a damaged archive still fails.
+    await tar.extract({ input: decompressed.iterator({ destroyOnReturn: false }), cwd: destDir });
+  } catch (error) {
+    decompressed.destroy(error);
+    await decompressing.catch(() => {});
+    throw error;
+  }
+  decompressed.resume();
+  await decompressing;
+}
+
 module.exports = {
+  extractTarBz2InJs,
   resolveSystemTarExecutable,
   runSystemTar,
 };

@@ -1,9 +1,8 @@
 const fs = require("fs");
 const fsPromises = require("fs").promises;
 const path = require("path");
-const { PassThrough, pipeline } = require("stream");
 const debugLogger = require("./debugLogger");
-const { runSystemTar } = require("./systemTar");
+const { extractTarBz2InJs, runSystemTar } = require("./systemTar");
 const {
   downloadFile,
   fetchJson,
@@ -599,16 +598,7 @@ class ParakeetManager {
       });
     }
 
-    const unbzip2 = require("unbzip2-stream");
-    const tar = require("tar");
-    // tar 8 reads its input as an async iterable instead of being piped into.
-    const input = pipeline(
-      fs.createReadStream(archivePath),
-      unbzip2(),
-      new PassThrough(),
-      () => {}
-    );
-    await tar.extract({ input, cwd: extractDir });
+    await extractTarBz2InJs(archivePath, extractDir);
   }
 
   _runSystemTar(archivePath, extractDir) {

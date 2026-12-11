@@ -1,9 +1,8 @@
 const fs = require("fs");
 const fsPromises = require("fs").promises;
 const path = require("path");
-const { pipeline } = require("stream/promises");
 const debugLogger = require("./debugLogger");
-const { runSystemTar } = require("./systemTar");
+const { extractTarBz2InJs, runSystemTar } = require("./systemTar");
 const {
   downloadFile,
   fetchJson,
@@ -599,9 +598,7 @@ class ParakeetManager {
       });
     }
 
-    const unbzip2 = require("unbzip2-stream");
-    const tar = require("tar");
-    await pipeline(fs.createReadStream(archivePath), unbzip2(), tar.x({ cwd: extractDir }));
+    await extractTarBz2InJs(archivePath, extractDir);
   }
 
   _runSystemTar(archivePath, extractDir) {

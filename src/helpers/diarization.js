@@ -3,7 +3,7 @@ const fsPromises = require("fs").promises;
 const path = require("path");
 const { spawn } = require("child_process");
 const debugLogger = require("./debugLogger");
-const { runSystemTar } = require("./systemTar");
+const { extractTarBz2InJs, runSystemTar } = require("./systemTar");
 const {
   downloadFile,
   sha256File,
@@ -316,10 +316,7 @@ class DiarizationManager {
       });
     }
 
-    const unbzip2 = require("unbzip2-stream");
-    const tar = require("tar");
-    const { pipeline } = require("stream/promises");
-    await pipeline(fs.createReadStream(archivePath), unbzip2(), tar.x({ cwd: destDir }));
+    await extractTarBz2InJs(archivePath, destDir);
   }
 
   _runSystemTar(archivePath, destDir) {

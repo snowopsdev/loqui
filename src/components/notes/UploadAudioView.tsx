@@ -54,6 +54,7 @@ import { providerDisplayLabel } from "../../lib/locality";
 import { resolveRoute, routeSnapshotFromSettings, useResolvedRoute } from "../../lib/routes";
 import { RouteStateChip } from "../settings/routing/RouteChips";
 import { UploadDropZone } from "./UploadDropZone";
+import "../margin-tools.css";
 import { UploadCompleteWarnings, UploadModelSettingsButton } from "./UploadAudioFeedback";
 
 type UploadState = "idle" | "selected" | "downloading" | "transcribing" | "complete" | "error";
@@ -807,8 +808,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   };
 
   return (
-    <div className="flex flex-col items-center h-full overflow-y-auto">
-      <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 shrink-0 my-auto")}>
+    <div className="margin-tool flex flex-col items-center h-full overflow-y-auto">
+      <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "margin-tool-page shrink-0 my-auto")}>
         {!providerReady && (uploadRoute.state.status !== "needsModel" || state !== "idle") && (
           <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
             <RouteStateChip state={uploadRoute.state} className="h-auto min-h-6" />
@@ -963,10 +964,14 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
         )}
 
         {pendingFiles.length > 0 && (
-          <div className="mt-3 rounded-lg border border-border bg-background p-3">
-            <ul className="space-y-1 text-xs text-muted-foreground">
+          <div className="mt-4">
+            <ul className="margin-tool-list">
               {pendingFiles.map((item, index) => (
-                <li key={index} dir="auto" className="break-words [overflow-wrap:anywhere]">
+                <li
+                  key={index}
+                  dir="auto"
+                  className="margin-tool-row margin-tool-row-compact break-words [overflow-wrap:anywhere]"
+                >
                   {item.name}
                 </li>
               ))}
@@ -1339,14 +1344,15 @@ function IdleView({
   return (
     <>
       <div className="flex flex-col items-center mb-5">
-        <div className="w-10 h-10 rounded-[10px] bg-linear-to-b from-foreground/5 to-foreground/[0.02] dark:from-white/8 dark:to-white/3 border border-foreground/8 dark:border-white/10 flex items-center justify-center mb-4">
+        <div className="w-10 h-10 rounded-[10px] bg-[color:var(--margin-selected)] flex items-center justify-center mb-4">
           <Upload
             size={17}
-            strokeWidth={1.5}
-            className="text-muted-foreground dark:text-muted-foreground"
+            strokeWidth={1.6}
+            className="text-[color:var(--margin-accent)]"
+            aria-hidden="true"
           />
         </div>
-        <h2 className="text-xs font-semibold text-foreground mb-1">{t("notes.upload.title")}</h2>
+        <h1 className="margin-tool-title mb-2 text-center">{t("notes.upload.title")}</h1>
         <UploadModelSettingsButton
           label={t("notes.upload.using", { model: getActiveModelLabel() })}
           actionLabel={t("notes.upload.noProviderAction")}

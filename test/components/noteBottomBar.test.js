@@ -64,12 +64,12 @@ test("idle state keeps the liquid-glass capsule", async (t) => {
 });
 
 test("the ask capsule never transitions its surface between the two states", async (t) => {
-  // transition-all would tween backdrop-filter and background-color for 500ms
-  // on every recording start and stop, re-paying the cost this change removes.
+  // Keep the capture surface and layout out of the transition. Animating the
+  // width or padding would also reflow the editor as the composer opens.
   for (const isRecording of [false, true]) {
     const html = await renderBottomBar(t, { isRecording });
     assert.ok(
-      html.includes("transition-[max-width,opacity,padding,border-color,box-shadow]"),
+      html.includes("transition-[opacity,border-color,box-shadow]"),
       `capsule transition is property-scoped (isRecording=${isRecording})`
     );
   }

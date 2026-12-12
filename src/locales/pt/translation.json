@@ -2899,6 +2899,16 @@
       "linkUrl": "Endereço do link",
       "linkInvalid": "Use um endereço da web ou de e-mail",
       "askAi": "Perguntar à IA"
+    },
+    "margin": {
+      "liveTranscript": "Transcrição ao vivo",
+      "addToNotes": "Adicionar às notas",
+      "jumpToLive": "Voltar ao vivo",
+      "quoteAdded": "Citação adicionada às suas notas",
+      "quoteSpeakerTime": "“{{text}}” — {{speaker}}, {{time}}",
+      "quoteSpeaker": "“{{text}}” — {{speaker}}",
+      "quoteTime": "“{{text}}” — {{time}}",
+      "quoteText": "“{{text}}”"
     }
   },
   "dictionary": {

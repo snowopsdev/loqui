@@ -25,7 +25,7 @@ export function HistoryToolbar({
   const { t } = useTranslation();
   return (
     <div className="mb-2 flex min-h-10 flex-wrap items-center gap-2">
-      <label className="flex h-8 min-w-48 flex-1 items-center gap-2 rounded-lg border border-input-border px-2.5 focus-within:ring-2 focus-within:ring-ring @min-[640px]:flex-none">
+      <label className="flex h-8 min-w-40 flex-1 items-center gap-2 rounded-lg border border-input-border px-2.5 focus-within:ring-2 focus-within:ring-ring">
         <Search size={14} aria-hidden className="text-muted-foreground" />
         <input
           ref={inputRef}
@@ -41,41 +41,45 @@ export function HistoryToolbar({
           /
         </kbd>
       </label>
-      <div
-        role="group"
-        aria-label={t("home.history.chipsLabel")}
-        className="flex flex-wrap items-center gap-1.5"
-      >
-        {HOME_FILTERS.map((value) => {
-          const selected = filter === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => onFilterChange(value)}
-              className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-caption font-semibold focus-visible:ring-2 focus-visible:ring-ring",
-                selected ? "bg-foreground text-background" : "text-foreground hover:bg-foreground/6"
-              )}
-            >
-              {t(`home.history.chips.${value}`)}
-              {value === "failed" && counts.failed > 0 && (
-                <span
-                  data-failed-count={counts.failed}
-                  className={cn(
-                    "min-w-4 rounded-full px-1 text-micro text-foreground",
-                    selected ? "bg-background" : "bg-destructive/15"
-                  )}
-                >
-                  {counts.failed}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <div className="flex min-w-0 items-start gap-1">
+        <div
+          role="group"
+          aria-label={t("home.history.chipsLabel")}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {HOME_FILTERS.map((value) => {
+            const selected = filter === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onFilterChange(value)}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-caption font-semibold focus-visible:ring-2 focus-visible:ring-ring",
+                  selected
+                    ? "bg-foreground text-background"
+                    : "text-foreground hover:bg-foreground/6"
+                )}
+              >
+                {t(`home.history.chips.${value}`)}
+                {value === "failed" && counts.failed > 0 && (
+                  <span
+                    data-failed-count={counts.failed}
+                    className={cn(
+                      "min-w-4 rounded-full px-1 text-micro text-foreground",
+                      selected ? "bg-background" : "bg-destructive/15"
+                    )}
+                  >
+                    {counts.failed}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="ms-auto shrink-0">{menu}</div>
       </div>
-      <div className="ms-auto">{menu}</div>
     </div>
   );
 }

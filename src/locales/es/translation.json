@@ -2952,6 +2952,16 @@
       "linkUrl": "Dirección del enlace",
       "linkInvalid": "Usa una dirección web o de correo electrónico",
       "askAi": "Preguntar a la IA"
+    },
+    "margin": {
+      "liveTranscript": "Transcripción en vivo",
+      "addToNotes": "Añadir a las notas",
+      "jumpToLive": "Ir al momento en vivo",
+      "quoteAdded": "Cita añadida a tus notas",
+      "quoteSpeakerTime": "«{{text}}» — {{speaker}}, {{time}}",
+      "quoteSpeaker": "«{{text}}» — {{speaker}}",
+      "quoteTime": "«{{text}}» — {{time}}",
+      "quoteText": "«{{text}}»"
     }
   },
   "dictionary": {

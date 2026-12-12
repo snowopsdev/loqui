@@ -131,7 +131,7 @@ export function MicStatusCard({
         data-state={headline}
         data-compact="true"
         title={label}
-        className="mx-auto flex size-10 items-center justify-center rounded-md hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
+        className="mx-auto flex size-10 items-center justify-center rounded-lg transition-colors duration-(--motion-fast) ease-(--motion-ease-std) hover:bg-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <CaptureGlyph status={status} headline={headline} />
         <span className="sr-only" role="status" aria-live="polite">
@@ -147,7 +147,7 @@ export function MicStatusCard({
       onClick={onOpenSettings}
       data-state={headline}
       data-elapsed={elapsed ?? undefined}
-      className="mx-2 mb-1 flex w-[calc(100%-1rem)] min-w-0 flex-col gap-1 rounded-lg border border-border/70 bg-background/60 px-2.5 py-2 text-start hover:bg-background dark:border-white/10 focus-visible:ring-2 focus-visible:ring-ring"
+      className="mb-1 flex w-full min-w-0 flex-col gap-1 rounded-lg border border-border/70 bg-foreground/4 px-2.5 py-2 text-start transition-colors duration-(--motion-fast) ease-(--motion-ease-std) hover:bg-foreground/8 dark:border-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-2">
         <CaptureGlyph status={status} headline={headline} />

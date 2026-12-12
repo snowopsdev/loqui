@@ -1,0 +1,303 @@
+/* Margin search: a paper result list with a lavender margin that previews the
+   selected result. Colours come from the shell's Margin tokens; the fallbacks
+   keep the palette legible if those tokens are absent. Logical properties keep
+   the selection cue and reading order correct in RTL. */
+.margin-search {
+  --ms-paper: var(--margin-paper, var(--color-card));
+  --ms-source: var(--margin-source, var(--color-surface-3));
+  --ms-selected: var(--margin-selected, var(--color-muted));
+  --ms-accent: var(--margin-accent, var(--color-agent-text));
+  --ms-divider: var(--margin-divider, var(--color-border));
+  background: var(--ms-paper);
+  border-color: var(--ms-divider);
+}
+
+.margin-search__paper {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.margin-search__query {
+  border-bottom: 1px solid var(--ms-divider);
+}
+.margin-search__query:focus-within {
+  box-shadow: inset 0 -2px 0 var(--ms-accent);
+}
+
+.margin-search__list mark,
+.margin-search__margin mark {
+  border-radius: 0.15rem;
+  background: color-mix(in oklab, var(--ms-accent) 18%, transparent);
+  color: inherit;
+}
+
+.margin-search__group {
+  padding: 0.7rem 0.6rem 0.3rem;
+  font-weight: 550;
+}
+
+.margin-search__row {
+  position: relative;
+  border-bottom: 1px solid color-mix(in oklab, var(--ms-divider) 70%, transparent);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    transform var(--motion-instant) var(--motion-ease-std);
+}
+.margin-search__row:last-child {
+  border-bottom-color: transparent;
+}
+.margin-search__row:hover {
+  background: color-mix(in oklab, var(--ms-selected) 55%, transparent);
+}
+.margin-search__row[data-active="true"] {
+  border-bottom-color: transparent;
+  background: var(--ms-selected);
+}
+.margin-search__row[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.55rem;
+  inset-inline-start: 0;
+  width: 0.16rem;
+  border-radius: 0.25rem;
+  background: var(--ms-accent);
+  animation: margin-search-cue var(--motion-fast) var(--motion-ease-enter);
+}
+.margin-search__row[data-active="true"] .margin-search__icon {
+  color: var(--ms-accent);
+}
+.margin-search__row:active {
+  transform: scale(0.995);
+}
+.margin-search__time {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The margin is shown only where both columns fit. Narrow windows keep the
+   single list and its keyboard behaviour unchanged. */
+.margin-search__margin {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .margin-search[data-preview="true"] {
+    top: 10%;
+    max-width: min(62rem, calc(100vw - 3rem));
+    height: min(38rem, 80vh);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+  .margin-search[data-preview="true"] .margin-search__list {
+    flex: 1;
+    max-height: none;
+  }
+  .margin-search[data-preview="true"] .margin-search__margin {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    background: var(--ms-source);
+    border-inline-start: 1px solid var(--ms-divider);
+  }
+}
+
+.margin-search__reveal {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  animation: margin-search-arrive var(--motion-base) var(--motion-ease-enter);
+}
+
+.margin-search__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  padding: 1.25rem 1.4rem 1rem;
+}
+
+.margin-search__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.margin-search__kicker h3 {
+  margin-inline-end: auto;
+  font-size: var(--text-body, 0.9375rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+}
+
+.margin-search__locality {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-caption, 0.75rem);
+  color: var(--color-foreground);
+}
+
+.margin-search__kbd {
+  border: 1px solid var(--ms-divider);
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.35rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-micro, 0.6875rem);
+  color: var(--color-muted-foreground);
+  background: var(--ms-paper);
+}
+
+.margin-search__details,
+.margin-search__muted {
+  margin-top: 0.3rem;
+  font-size: var(--text-caption, 0.75rem);
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+
+.margin-search__title {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1.28;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
+}
+
+.margin-search__status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--color-destructive);
+}
+
+.margin-search__body,
+.margin-search__text {
+  margin-top: 0.4rem;
+  font-size: var(--text-ui, 0.8125rem);
+  line-height: 1.55;
+  color: var(--color-foreground);
+}
+.margin-search__text {
+  margin-top: 1rem;
+  white-space: pre-line;
+}
+.margin-search__body h4 {
+  margin: 0.8rem 0 0.25rem;
+  font-weight: 650;
+}
+.margin-search__body p + p {
+  margin-top: 0.3rem;
+}
+
+.margin-search__quote {
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ms-divider);
+  font-size: var(--text-ui, 0.8125rem);
+  line-height: 1.55;
+  color: var(--color-foreground);
+}
+.margin-search__quote h4 {
+  font-weight: 620;
+  color: var(--color-muted-foreground);
+}
+.margin-search__quote p:last-child {
+  margin-top: 0.4rem;
+  white-space: pre-line;
+}
+.margin-search__source {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--ms-accent);
+}
+
+.margin-search__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.4rem 1.1rem;
+}
+.margin-search__action {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: var(--text-ui, 0.8125rem);
+  font-weight: 560;
+  color: var(--color-foreground);
+  background: var(--ms-paper);
+  box-shadow: inset 0 0 0 1px var(--ms-divider);
+  outline: none;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    opacity var(--motion-fast) var(--motion-ease-std),
+    transform var(--motion-instant) var(--motion-ease-std);
+}
+.margin-search__action[data-primary] {
+  background: var(--color-foreground);
+  color: var(--ms-paper);
+  box-shadow: none;
+}
+.margin-search__action:hover {
+  background: var(--ms-selected);
+}
+.margin-search__action[data-primary]:hover {
+  background: var(--color-foreground);
+  opacity: 0.87;
+}
+.margin-search__action:active {
+  transform: scale(0.976);
+}
+.margin-search__action:focus-visible {
+  outline: 2px solid var(--ms-accent);
+  outline-offset: 2px;
+}
+
+@keyframes margin-search-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+@keyframes margin-search-cue {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0;
+  }
+}
+@keyframes margin-search-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .margin-search__reveal {
+    animation-name: margin-search-fade;
+  }
+  .margin-search__row[data-active="true"]::before {
+    animation: none;
+  }
+  .margin-search__row:active,
+  .margin-search__action:active {
+    transform: none;
+  }
+}

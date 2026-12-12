@@ -206,6 +206,7 @@ async function mount(
     storage,
     selectionWrites,
     navigation: () => tree.props.value,
+    find: (predicate) => find(tree, predicate),
     chat: () => find(tree, (node) => typeof node.props?.onRequestHandled === "function")?.props,
     palette: () => find(tree, (node) => !!node.props?.onConversationSelect).props,
     view: () => find(tree, (node) => !!node.props?.onViewChange).props.activeView,
@@ -689,3 +690,46 @@ for (const from of ["home", "chat"]) {
     });
   }
 }
+
+// Loqui Margin: breadcrumb ancestors are real controls that reuse openFolder,
+// and the rail's Search opens the same palette as ⌘K.
+test("Notes / Folder crumbs open the Space and folder overviews; the current note is not a control", async (t) => {
+  const h = await mount(t, {
+    realNotes: true,
+    api: {
+      getSpaces: async () => [{ id: 1, kind: "private", name: "Personal" }],
+      getFolders: async () => [{ id: 2, space_id: 1, name: "Work", is_default: 1 }],
+      getNotes: async (_type, _limit, folderId) => [
+        { ...fixtureNote(folderId === null ? 2 : 1), folder_id: folderId },
+      ],
+    },
+  });
+  await React.act(async () => h.notes.initializeNotesTree());
+  await React.act(async () => h.navigation().openView("personal-notes"));
+  await h.mountNotes();
+  const bar = () => h.find((node) => typeof node.props?.onSelectCrumb === "function").props;
+  assert.deepEqual(bar().breadcrumb.length, 3);
+  assert.equal(bar().canSelectCrumb(0), true);
+  assert.equal(bar().canSelectCrumb(1), true);
+  assert.equal(bar().canSelectCrumb(2), false);
+
+  await React.act(async () => bar().onSelectCrumb(1));
+  assert.equal(h.view(), "personal-notes");
+  assert.equal(h.notes.getActiveNoteIdValue(), null, "the folder overview");
+  assert.equal(h.notes.getActiveFolderIdValue(), 2);
+
+  await React.act(async () => h.notes.setActiveNoteId(1));
+  await React.act(async () => bar().onSelectCrumb(0));
+  assert.equal(h.notes.getActiveNoteIdValue(), null, "the Space overview");
+  assert.equal(h.notes.getActiveFolderIdValue(), null);
+});
+
+test("outside Notes no crumb is a control, and the rail's Search opens the palette", async (t) => {
+  const h = await mount(t);
+  const bar = h.find((node) => typeof node.props?.onSelectCrumb === "function").props;
+  assert.equal(bar.canSelectCrumb(0), false);
+  assert.equal(h.palette().open, false);
+  const sidebar = h.find((node) => typeof node.props?.onOpenSearch === "function").props;
+  await React.act(async () => sidebar.onOpenSearch());
+  assert.equal(h.palette().open, true);
+});

@@ -46,12 +46,15 @@ test("Ready says how to start, in words and with the key", async () => {
   assert.match(press, /Press <kbd[^>]*>Fn<\/kbd> to dictate/);
 });
 
-test("the next meeting lives in the strip only while the calendar column is hidden", async () => {
+test("the next meeting lives in the strip only while the margin's Coming up is hidden", async () => {
   const { ReadyStrip } = await load();
+  const { HOME_SPLIT_MIN_WIDTH } = await import("../../src/components/home/useHomeSplit.ts");
   const html = renderStatic(ReadyStrip, { ...base, status: st("ready") });
   assert.match(
     html,
-    /class="[^"]*@min-\[960px\]:hidden[^"]*"[^>]*>[\s\S]*Product catch-up in 12 min/
+    new RegExp(
+      `class="[^"]*@min-\\[${HOME_SPLIT_MIN_WIDTH}px\\]:hidden[^"]*"[^>]*>[\\s\\S]*Product catch-up in 12 min`
+    )
   );
   assert.match(html, />Take notes</);
 });

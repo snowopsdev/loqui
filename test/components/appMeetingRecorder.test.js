@@ -312,7 +312,13 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
   present();
   assert.equal(Boolean(tree.find((n) => n.attributes?.class === "agent-orbit")), false);
   assert.equal(
-    Boolean(tree.find((n) => n.attributes?.class === "pill-caption")),
+    Boolean(
+      tree.find((n) =>
+        String(n.attributes?.class ?? "")
+          .split(/\s+/)
+          .includes("pill-caption")
+      )
+    ),
     false,
     "retired Agent caption cannot own the meeting surface"
   );

@@ -101,8 +101,8 @@ export default function NoteBottomBar({
             "border",
             // Named properties, not transition-all: the surface swap below must
             // land instantly, or every recording start/stop tweens
-            // backdrop-filter for 500ms — the exact cost being removed.
-            "transition-[max-width,opacity,padding,border-color,box-shadow] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+            // backdrop-filter while speech is arriving.
+            "transition-[opacity,border-color,box-shadow] duration-(--motion-fast) ease-(--motion-ease-std)",
             hideInput
               ? "max-w-0 opacity-0 ps-0 pe-0 border-transparent shadow-none pointer-events-none"
               : "max-w-[600px] opacity-100 ps-4 pe-1.5",
@@ -122,8 +122,8 @@ export default function NoteBottomBar({
             disabled={askDisabled}
             tabIndex={hideInput ? -1 : undefined}
             placeholder={t("embeddedChat.askPlaceholder")}
+            aria-label={t("embeddedChat.askPlaceholder")}
             className={cn(
-              "focus-visible:ring-2 focus-visible:ring-ring",
               "input-inline flex-1 bg-transparent outline-none min-w-0 p-0 caret-primary",
               "text-ui text-foreground",
               "placeholder:text-muted-foreground dark:placeholder:text-muted-foreground"

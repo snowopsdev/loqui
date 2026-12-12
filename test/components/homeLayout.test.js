@@ -5,11 +5,18 @@ const test = require("node:test");
 
 const read = (p) => fs.readFileSync(path.join(__dirname, "../..", p), "utf8");
 
-test("Coming up follows the content width, not the viewport (WS-Q2)", () => {
+test("the margin and its Coming up follow Home's width, not the viewport (WS-Q2)", () => {
   const home = read("src/components/HistoryView.tsx");
+  const split = read("src/components/home/useHomeSplit.ts");
   assert.match(home, /@container/);
-  assert.match(home, /hidden w-80 shrink-0 @min-\[960px\]:block/);
-  assert.doesNotMatch(home, /md:block/);
+  assert.match(home, /const wide = useHomeSplit\(rootRef\)/);
+  assert.match(home, /<MarginPreview[\s\S]*?calendar=\{calendar\}/);
+  assert.match(home, /const calendar = \(\s*<UpcomingMeetings/);
+  assert.doesNotMatch(home, /\b(?:md|lg|xl):(?:block|flex|hidden)/);
+  // Measured on the element; the sidebar changes Home's width, not the window's.
+  assert.match(split, /getBoundingClientRect/);
+  assert.match(split, /ResizeObserver/);
+  assert.doesNotMatch(split, /innerWidth|matchMedia/);
 });
 
 test("the next event's Take notes is always visible (WS-Q13)", () => {

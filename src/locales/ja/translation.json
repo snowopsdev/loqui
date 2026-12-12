@@ -2826,6 +2826,16 @@
       "linkUrl": "リンク先アドレス",
       "linkInvalid": "ウェブまたはメールのアドレスを入力してください",
       "askAi": "AI に質問"
+    },
+    "margin": {
+      "liveTranscript": "ライブ文字起こし",
+      "addToNotes": "ノートに追加",
+      "jumpToLive": "ライブに戻る",
+      "quoteAdded": "引用をノートに追加しました",
+      "quoteSpeakerTime": "「{{text}}」—{{speaker}}、{{time}}",
+      "quoteSpeaker": "「{{text}}」—{{speaker}}",
+      "quoteTime": "「{{text}}」—{{time}}",
+      "quoteText": "「{{text}}」"
     }
   },
   "dictionary": {

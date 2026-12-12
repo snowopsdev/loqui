@@ -2898,6 +2898,16 @@
       "linkUrl": "链接地址",
       "linkInvalid": "请输入网址或电子邮件地址",
       "askAi": "询问 AI"
+    },
+    "margin": {
+      "liveTranscript": "实时转录",
+      "addToNotes": "添加到笔记",
+      "jumpToLive": "跳到实时",
+      "quoteAdded": "引用已添加到笔记",
+      "quoteSpeakerTime": "“{{text}}”——{{speaker}}，{{time}}",
+      "quoteSpeaker": "“{{text}}”——{{speaker}}",
+      "quoteTime": "“{{text}}”——{{time}}",
+      "quoteText": "“{{text}}”"
     }
   },
   "dictionary": {

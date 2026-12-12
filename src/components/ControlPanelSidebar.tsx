@@ -1,6 +1,5 @@
-import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
-import { Settings } from "./icons";
+import { Search, Settings } from "./icons";
 import { LoquiBrand } from "./LoquiBrand";
 import { Tooltip } from "./ui/tooltip";
 import { cn } from "./lib/utils";
@@ -26,6 +25,8 @@ interface Props {
   activeView: ControlPanelView;
   onViewChange: (view: ControlPanelView) => void;
   onOpenSettings: (section?: string) => void;
+  /** Opens the command search; the same palette as ⌘K / Ctrl+K. */
+  onOpenSearch: () => void;
 }
 
 const RECENT_LIMIT = 4;
@@ -36,6 +37,7 @@ export default function ControlPanelSidebar({
   activeView,
   onViewChange,
   onOpenSettings,
+  onOpenSearch,
 }: Props) {
   const { t } = useTranslation();
   const platform = getCachedPlatform();
@@ -56,6 +58,14 @@ export default function ControlPanelSidebar({
   const recent = useRecentNotes(RECENT_LIMIT);
   const now = useLiveClock(capture.kind === "listening");
 
+  // Rail items share one shape: a 40px square in the rail, a full-width row
+  // when expanded. Colours come from .margin-rail-item (margin-workspace.css).
+  const itemClass = cn(
+    "margin-rail-item relative flex h-10 items-center gap-2.5 rounded-lg text-ui",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    rail ? "mx-auto w-10 justify-center" : "w-full px-2.5"
+  );
+
   const row = (item: (typeof navItems)[number]) => {
     const isActive = activeView === item.id;
     const Icon = item.icon;
@@ -67,31 +77,28 @@ export default function ControlPanelSidebar({
           onClick={() => onViewChange(item.id)}
           aria-current={isActive ? "page" : undefined}
           aria-label={rail ? item.label : undefined}
-          className={cn(
-            "group relative flex h-9 items-center gap-2.5 rounded-md text-ui text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            rail ? "mx-auto w-10 justify-center" : "w-full px-2.5",
-            isActive && "bg-foreground/7 text-foreground dark:bg-white/8"
-          )}
+          className={itemClass}
         >
           <span
             aria-hidden
             className={cn(
-              "absolute start-0 top-2 bottom-2 w-0.5 rounded-full bg-nav-marker opacity-0",
+              "absolute start-0 top-2 bottom-2 w-0.5 rounded-full bg-nav-marker opacity-0 transition-opacity duration-(--motion-fast) ease-(--motion-ease-std)",
               isActive && "opacity-100"
             )}
           />
-          <Icon size={16} className={isActive ? "text-nav-marker" : undefined} />
-          {!rail && <span className="truncate">{item.label}</span>}
+          <Icon size={18} />
+          {!rail && <span className="margin-rail-label truncate">{item.label}</span>}
         </button>
       </Tooltip>
     );
   };
 
+  const searchLabel = t("commandSearch.title");
+
   const section = (labelKey: string, children: React.ReactNode) => (
     <div className="flex flex-col gap-0.5">
       {!rail && (
-        <div className="px-2.5 pb-1 text-caption font-semibold text-muted-foreground">
+        <div className="margin-rail-label px-2.5 pb-1 text-caption font-semibold text-muted-foreground">
           {t(labelKey)}
         </div>
       )}
@@ -100,19 +107,49 @@ export default function ControlPanelSidebar({
   );
 
   return (
-    <div className="relative flex h-full flex-col bg-surface-window" style={{ width: "100%" }}>
+    // `dark` scopes the dark tokens to the rail in both themes, so the tree,
+    // mic card and wordmark read correctly on the dark surface.
+    <div
+      data-sidebar-mode={mode}
+      className="margin-rail dark relative flex h-full flex-col"
+      style={{ width: "100%" }}
+    >
+      {/* Drag strip: the same height as the header, taller under macOS traffic lights.
+          The mark is decorative artwork, so the whole strip still drags the window. */}
       <div
-        className={cn("shrink-0 flex items-end gap-2 px-3 pb-2.5", isMac ? "h-20" : "h-12")}
+        className={cn(
+          "flex shrink-0 items-end gap-2 pb-2",
+          rail ? "justify-center" : "px-3",
+          isMac ? "h-20" : "h-12"
+        )}
         style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
       >
-        {!rail && <LoquiBrand variant="wordmark" />}
+        {rail ? (
+          <LoquiBrand variant="mark" size={28} />
+        ) : (
+          <LoquiBrand variant="wordmark" className="margin-rail-label" />
+        )}
       </div>
 
       <nav
         aria-label={t("sidebar.navigation")}
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pt-1"
+        className="scrollbar-hidden flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pt-1"
       >
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
+          <Tooltip content={`${searchLabel} ${shortcutHint("openSearch", platform)}`}>
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label={rail ? searchLabel : undefined}
+              aria-haspopup="dialog"
+              aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
+              data-rail-action="search"
+              className={itemClass}
+            >
+              <Search size={18} />
+              {!rail && <span className="margin-rail-label truncate">{searchLabel}</span>}
+            </button>
+          </Tooltip>
           {navItems.filter((i) => i.section === "primary").map(row)}
         </div>
 
@@ -141,7 +178,7 @@ export default function ControlPanelSidebar({
                 key={note.id}
                 type="button"
                 onClick={() => navigation.openNote(note.id)}
-                className="h-7 truncate rounded-md px-2.5 text-start text-ui text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="margin-rail-item margin-rail-label h-8 truncate rounded-md px-2.5 text-start text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span dir="auto">{note.title || t("notes.list.untitledNote")}</span>
               </button>
@@ -150,11 +187,14 @@ export default function ControlPanelSidebar({
 
         {section(
           "sidebar.sections.voice",
-          <Fragment>{navItems.filter((i) => i.section === "voice").map(row)}</Fragment>
+          <div className="flex flex-col gap-1">
+            {navItems.filter((i) => i.section === "voice").map(row)}
+          </div>
         )}
       </nav>
 
-      <div className="shrink-0 pt-2">
+      {/* Anchored footer: mic status, then Settings at the bottom edge. */}
+      <div className="flex shrink-0 flex-col gap-1 px-2 pt-2 pb-3">
         <MicStatusCard
           status={capture}
           now={now}
@@ -165,19 +205,19 @@ export default function ControlPanelSidebar({
           compact={rail}
           onOpenSettings={() => onOpenSettings(route.settingsPath)}
         />
-        <button
-          type="button"
-          onClick={() => onOpenSettings()}
-          aria-label={rail ? t("sidebar.settings") : undefined}
-          className={cn(
-            "mb-2 flex h-9 items-center gap-2.5 rounded-md text-ui text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            rail ? "mx-auto w-10 justify-center" : "mx-2 px-2.5"
-          )}
-        >
-          <Settings size={16} />
-          {!rail && t("sidebar.settings")}
-        </button>
+        <Tooltip content={`${t("sidebar.settings")} ${shortcutHint("openSettings", platform)}`}>
+          <button
+            type="button"
+            onClick={() => onOpenSettings()}
+            aria-label={rail ? t("sidebar.settings") : undefined}
+            aria-haspopup="dialog"
+            data-rail-action="settings"
+            className={itemClass}
+          >
+            <Settings size={18} />
+            {!rail && <span className="margin-rail-label truncate">{t("sidebar.settings")}</span>}
+          </button>
+        </Tooltip>
       </div>
 
       <CaptureRail status={capture} readLevel={capture.readLevel} />

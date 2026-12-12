@@ -1,0 +1,229 @@
+/* Margin chat: the conversation list and the thread sit on paper; the context
+   rail is the lavender margin that holds sources. Colours come from the shell's
+   Margin tokens, with fallbacks so the view stays legible without them.
+   Logical properties keep the selection cue on the reading-start side in RTL. */
+.margin-chat {
+  --mc-paper: var(--margin-paper, var(--color-background));
+  --mc-source: var(--margin-source, var(--color-surface-3));
+  --mc-selected: var(--margin-selected, var(--color-muted));
+  --mc-accent: var(--margin-accent, var(--color-agent-text));
+  --mc-divider: var(--margin-divider, var(--color-border));
+  background: var(--mc-paper);
+}
+
+.margin-chat__index {
+  background: var(--mc-paper);
+  border-inline-end: 1px solid var(--mc-divider);
+}
+.margin-chat__index[data-compact="true"] {
+  border-inline-end: 0;
+  border-bottom: 1px solid var(--mc-divider);
+}
+
+.margin-chat__heading {
+  font-size: var(--text-title, 1.125rem);
+  line-height: 1.2;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
+}
+
+/* Accent text actions: New chat, Add context, the rail switch. */
+.margin-chat__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 0.375rem;
+  font-weight: 560;
+  color: var(--mc-accent);
+  outline: none;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    transform var(--motion-instant) var(--motion-ease-std);
+}
+.margin-chat__link:hover {
+  background: color-mix(in oklab, var(--mc-selected) 60%, transparent);
+}
+.margin-chat__link[aria-pressed="true"] {
+  background: var(--mc-selected);
+}
+.margin-chat__link:active {
+  transform: scale(0.976);
+}
+
+/* Search chats: the paper lookup pill. */
+.margin-chat__lookup {
+  display: flex;
+  width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--mc-divider);
+  border-radius: 999px;
+  padding-inline: 0.75rem;
+  color: var(--color-muted-foreground);
+  outline: none;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-std),
+    box-shadow var(--motion-fast) var(--motion-ease-std);
+}
+.margin-chat__lookup:hover {
+  border-color: var(--mc-accent);
+}
+
+/* The Archived filter reads as a pressed chip, like Margin's filters. */
+.margin-chat__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-weight: 540;
+  color: var(--color-muted-foreground);
+  outline: none;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    color var(--motion-fast) var(--motion-ease-std);
+}
+.margin-chat__filter:hover {
+  background: var(--mc-selected);
+}
+.margin-chat__filter[aria-pressed="true"] {
+  background: var(--color-foreground);
+  color: var(--mc-paper);
+}
+
+.margin-chat__group {
+  font-weight: 550;
+}
+
+.margin-chat__entry {
+  position: relative;
+  border-bottom: 1px solid color-mix(in oklab, var(--mc-divider) 70%, transparent);
+  transition: background-color var(--motion-fast) var(--motion-ease-std);
+}
+.margin-chat__entry:hover {
+  background: color-mix(in oklab, var(--mc-selected) 55%, transparent);
+}
+.margin-chat__entry:hover .margin-chat__entry-title {
+  color: var(--mc-accent);
+}
+.margin-chat__entry[aria-current="true"] {
+  border-bottom-color: transparent;
+  border-radius: 0.375rem;
+  background: var(--mc-selected);
+}
+.margin-chat__entry[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.55rem;
+  inset-inline-start: 0;
+  width: 0.16rem;
+  border-radius: 0.25rem;
+  background: var(--mc-accent);
+  animation: margin-chat-cue var(--motion-fast) var(--motion-ease-enter);
+}
+.margin-chat__entry-title {
+  transition: color var(--motion-fast) var(--motion-ease-std);
+}
+
+/* The lavender margin: context in scope, found sources, activity. */
+.margin-chat__margin {
+  background: var(--mc-source);
+  border-inline-start: 1px solid var(--mc-divider);
+  animation: margin-chat-arrive var(--motion-base) var(--motion-ease-enter);
+}
+.margin-chat__margin[data-stacked="true"] {
+  border-inline-start: 0;
+  border-top: 1px solid var(--mc-divider);
+}
+.margin-chat__margin-heading {
+  font-size: var(--text-ui, 0.8125rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+}
+.margin-chat__source-link {
+  color: var(--mc-accent);
+  font-weight: 560;
+  text-underline-offset: 0.2em;
+}
+.margin-chat__source-link:hover {
+  text-decoration: underline;
+}
+
+/* Pinned context chips beside the composer. */
+.margin-chat__chip {
+  border: 1px solid var(--mc-divider);
+  background: var(--mc-selected);
+}
+
+/* Composer: a paper pill whose border takes the accent while typing. */
+.margin-chat__composer {
+  background: var(--mc-paper);
+  border: 1px solid var(--mc-divider);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-std),
+    box-shadow var(--motion-fast) var(--motion-ease-std);
+}
+.margin-chat__composer:focus-within {
+  border-color: var(--mc-accent);
+}
+
+/* Assistant turns: source chips are accent links; the quote card is lavender. */
+.margin-chat [data-sources] [data-source-id] {
+  border-color: var(--mc-divider);
+  background: var(--mc-paper);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    border-color var(--motion-fast) var(--motion-ease-std);
+}
+.margin-chat [data-sources] [data-source-id]:hover {
+  border-color: var(--mc-accent);
+  background: var(--mc-selected);
+}
+.margin-chat [data-sources] [data-source-title] {
+  color: var(--mc-accent);
+}
+.margin-chat [data-source-quote] {
+  background: var(--mc-source);
+  border-color: var(--mc-divider);
+}
+.margin-chat [data-source-quote] [data-quote-text] {
+  border-inline-start-color: var(--mc-accent);
+}
+
+.margin-chat [data-turn="question"] {
+  font-weight: 560;
+  letter-spacing: -0.006em;
+}
+
+@keyframes margin-chat-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+@keyframes margin-chat-cue {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0;
+  }
+}
+@keyframes margin-chat-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .margin-chat__margin {
+    animation-name: margin-chat-fade;
+  }
+  .margin-chat__entry[aria-current="true"]::before {
+    animation: none;
+  }
+  .margin-chat__link:active {
+    transform: none;
+  }
+}

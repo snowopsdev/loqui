@@ -336,7 +336,10 @@ function ChatMessageImpl({
   if (variant === "document" && role === "user") {
     return (
       <div data-variant="document" className="flex justify-end">
-        <div className="max-w-[80%] rounded-xl bg-surface-3 px-3.5 py-2.5 text-ui text-foreground">
+        <div
+          data-turn="question"
+          className="max-w-[80%] rounded-xl bg-surface-3 px-3.5 py-2.5 text-body text-foreground"
+        >
           <span dir="auto">{content}</span>
         </div>
       </div>

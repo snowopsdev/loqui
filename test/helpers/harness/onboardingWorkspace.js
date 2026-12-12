@@ -63,7 +63,9 @@ export default function Host() {
   "/notes/AddNotesToFolderDialog": NULL,
   "/notes/NotesOnboarding": NULL,
   "/notes/NoteParticipants": NULL,
-  "/notes/MeetingTranscriptChat":
+  // NoteEditor imports "./MeetingTranscriptChat"; the transcript now mounts
+  // beside the page whenever a meeting records, so the suffix must match it.
+  "/MeetingTranscriptChat":
     "export function MeetingTranscriptChat(){return null;} export function SelectionBar(){return null;}",
   "/hooks/useActionProcessing": "export function useActionProcessing(){return {state:'idle'};}",
   "/hooks/useNoteActionsReady": "export function useNoteActionsReady(){return false;}",

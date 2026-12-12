@@ -2,7 +2,7 @@ import React, { Fragment } from "react";
 import type { SidebarMode } from "../lib/sidebarMode";
 import { shortcutHint } from "../lib/workspaceShortcuts";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, PanelLeftClose, PanelLeftOpen, Search } from "./icons";
+import { ChevronLeft, PanelLeftClose, PanelLeftOpen } from "./icons";
 import { Button } from "./ui/button";
 import WindowControls from "./WindowControls";
 import { cn } from "./lib/utils";
@@ -18,23 +18,33 @@ const toggleIconClass =
 
 interface ControlPanelTopBarProps {
   breadcrumb: string[];
+  /**
+   * Makes an ancestor crumb a real control. Called with the crumb's index; the
+   * current page (the last crumb) is never a control. Omit, or return false
+   * from `canSelectCrumb`, to keep a crumb as plain text.
+   */
+  onSelectCrumb?: (index: number) => void;
+  canSelectCrumb?: (index: number) => boolean;
   sidebarMode: SidebarMode;
   onToggleSidebar: () => void;
-  onOpenSearch: () => void;
   /** Meeting mode or a narrow window with an open note: sidebar hidden, back button shown. */
   isSidePanelLayout: boolean;
   onExitSidePanel: () => void;
-  /** Global actions, right of the search bar; hidden with it in the side-panel layout. */
+  /** Global actions; hidden in the side-panel layout. */
   actions?: React.ReactNode;
   /** Live status (the meeting recording pill); stays in every layout. */
   status?: React.ReactNode;
 }
 
+// Loqui Margin: one slim hairline header over the paper. Search moved to the
+// rail and ⌘K / Ctrl+K, so the bar holds only the path, live status, capture
+// and the window controls.
 export default function ControlPanelTopBar({
   breadcrumb,
+  onSelectCrumb,
+  canSelectCrumb,
   sidebarMode,
   onToggleSidebar,
-  onOpenSearch,
   isSidePanelLayout,
   onExitSidePanel,
   actions,
@@ -44,16 +54,16 @@ export default function ControlPanelTopBar({
   // With the sidebar out of the way the container's start edge sits under the
   // macOS traffic lights, so the leading controls shift past them.
   const clearTrafficLights = platform === "darwin" && sidebarMode !== "expanded";
+  const toggleLabel = `${t(sidebarMode === "expanded" ? "sidebar.collapse" : "sidebar.expand")} ${shortcutHint("toggleSidebar", platform)}`;
 
   return (
     <header
       className={cn(
-        // The trailing column never shrinks past its actions and window controls
-        // (both shrink-0); only an inline status such as the meeting pill gives way.
-        // That relies on the status having a small min-content width: the pill's
-        // title wraps anywhere (clamped to one line) rather than using nowrap, so
-        // it narrows to 4rem before the search field shrinks.
-        "grid h-12 shrink-0 grid-cols-[minmax(120px,1fr)_minmax(0,340px)_minmax(min-content,1fr)] items-center gap-4 border-b border-border px-3 dark:border-white/10",
+        // The title column keeps at least 120px. The trailing column sizes to its
+        // content first; when space runs out only an inline status such as the
+        // meeting pill gives way (its title wraps anywhere, clamped to one line,
+        // so its min-content is small). Actions and window controls never shrink.
+        "margin-topbar grid h-12 shrink-0 grid-cols-[minmax(120px,1fr)_auto] items-center gap-4 px-3",
         "transition-[padding] duration-(--motion-base) ease-(--motion-ease-std) motion-reduce:transition-none",
         clearTrafficLights && (sidebarMode === "rail" ? "ltr:ps-5" : "ltr:ps-[76px]")
       )}
@@ -77,8 +87,9 @@ export default function ControlPanelTopBar({
             <button
               type="button"
               onClick={onToggleSidebar}
-              aria-label={`${t(sidebarMode === "expanded" ? "sidebar.collapse" : "sidebar.expand")} ${shortcutHint("toggleSidebar", platform)}`}
-              title={`${t(sidebarMode === "expanded" ? "sidebar.collapse" : "sidebar.expand")} ${shortcutHint("toggleSidebar", platform)}`}
+              aria-label={toggleLabel}
+              aria-expanded={sidebarMode === "expanded"}
+              title={toggleLabel}
               data-no-window-drag=""
               style={noDragStyle}
               className="group relative z-40 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg outline-none transition-colors duration-(--motion-fast) ease-(--motion-ease-std) motion-reduce:transition-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
@@ -95,9 +106,22 @@ export default function ControlPanelTopBar({
             >
               {breadcrumb.slice(0, -1).map((crumb, index) => (
                 <Fragment key={`${index}-${crumb}`}>
-                  <span dir="auto" className="max-w-40 truncate text-ui text-muted-foreground">
-                    {crumb}
-                  </span>
+                  {onSelectCrumb && (canSelectCrumb?.(index) ?? true) ? (
+                    <button
+                      type="button"
+                      dir="auto"
+                      onClick={() => onSelectCrumb(index)}
+                      data-no-window-drag=""
+                      style={noDragStyle}
+                      className="margin-crumb max-w-40 truncate text-ui text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {crumb}
+                    </button>
+                  ) : (
+                    <span dir="auto" className="max-w-40 truncate text-ui text-muted-foreground">
+                      {crumb}
+                    </span>
+                  )}
                   <span aria-hidden className="text-ui text-muted-foreground">
                     /
                   </span>
@@ -105,7 +129,8 @@ export default function ControlPanelTopBar({
               ))}
               <h1
                 dir="auto"
-                className="truncate text-ui! font-medium! leading-none! tracking-normal! text-foreground"
+                aria-current="page"
+                className="truncate text-ui! font-semibold! leading-none! tracking-normal! text-foreground"
               >
                 {breadcrumb.at(-1)}
               </h1>
@@ -114,47 +139,24 @@ export default function ControlPanelTopBar({
         )}
       </div>
 
-      {!isSidePanelLayout && (
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          data-no-window-drag=""
-          style={noDragStyle}
-          className="flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-full border border-border bg-foreground/4 px-4 text-start outline-none transition-colors duration-(--motion-fast) ease-(--motion-ease-std) motion-reduce:transition-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8"
-        >
-          <Search size={14} className="shrink-0 text-muted-foreground" />
-          <span className="flex-1 truncate text-ui text-muted-foreground">
-            {t("commandSearch.placeholder")}
-          </span>
-          <kbd
-            dir="ltr"
-            className="shrink-0 rounded-full bg-foreground/6 px-1.5 py-px font-sans text-caption font-medium text-muted-foreground dark:bg-white/8"
+      {/* No min-w-0 here: the auto column's floor is this group's min-content, so
+          actions and window controls keep their size and only the status narrows. */}
+      <div className="flex items-center justify-end gap-2">
+        {status && (
+          // empty:hidden: the pill renders nothing while no meeting records.
+          <div
+            data-no-window-drag=""
+            style={noDragStyle}
+            className="flex min-w-0 items-center empty:hidden"
           >
-            {platform === "darwin" ? "⌘ + K" : "Ctrl + K"}
-          </kbd>
-        </button>
-      )}
-
-      <div className="col-start-3 flex min-w-0 items-center gap-2">
-        {/* macOS keeps no window controls here, so status and actions take the
-            far end; elsewhere they sit beside the search, left of the controls. */}
-        <div className={cn("flex min-w-0 items-center gap-2", platform === "darwin" && "ms-auto")}>
-          {status && (
-            // empty:hidden: the pill renders nothing while no meeting records.
-            <div
-              data-no-window-drag=""
-              style={noDragStyle}
-              className="flex min-w-0 items-center empty:hidden"
-            >
-              {status}
-            </div>
-          )}
-          {!isSidePanelLayout && actions && (
-            <div data-no-window-drag="" style={noDragStyle} className="flex shrink-0 items-center">
-              {actions}
-            </div>
-          )}
-        </div>
+            {status}
+          </div>
+        )}
+        {!isSidePanelLayout && actions && (
+          <div data-no-window-drag="" style={noDragStyle} className="flex shrink-0 items-center">
+            {actions}
+          </div>
+        )}
         {platform !== "darwin" && (
           <div data-no-window-drag="" style={noDragStyle} className="ms-auto shrink-0">
             <WindowControls />

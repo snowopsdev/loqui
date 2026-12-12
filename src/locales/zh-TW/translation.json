@@ -2898,6 +2898,16 @@
       "linkUrl": "連結位址",
       "linkInvalid": "請輸入網址或電子郵件地址",
       "askAi": "詢問 AI"
+    },
+    "margin": {
+      "liveTranscript": "即時轉錄",
+      "addToNotes": "加入筆記",
+      "jumpToLive": "跳至即時",
+      "quoteAdded": "引言已加入筆記",
+      "quoteSpeakerTime": "「{{text}}」——{{speaker}}，{{time}}",
+      "quoteSpeaker": "「{{text}}」——{{speaker}}",
+      "quoteTime": "「{{text}}」——{{time}}",
+      "quoteText": "「{{text}}」"
     }
   },
   "dictionary": {

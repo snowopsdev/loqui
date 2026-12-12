@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { FileText, Users } from "lucide-react";
+import { ArrowUpRight, FileText, Users } from "lucide-react";
 import { useWorkspaceNavigation } from "../workspaceNavigation";
 import { useHoverCard } from "../ui/useHoverCard";
 import { useMentionHoverPosition } from "../ui/useMentionHoverPosition";
@@ -30,9 +30,14 @@ function SourceChip({ source }: { source: CitationSource }) {
       >
         {source.n != null && <span className="text-agent-text">{source.n}</span>}
         <Icon size={12} aria-hidden className="shrink-0 text-muted-foreground" />
-        <span dir="auto" className="truncate">
+        <span dir="auto" data-source-title className="truncate">
           {title}
         </span>
+        <ArrowUpRight
+          size={12}
+          aria-hidden
+          className="shrink-0 text-muted-foreground rtl:-scale-x-100"
+        />
       </button>
       {showQuote && (
         <span
@@ -42,7 +47,10 @@ function SourceChip({ source }: { source: CitationSource }) {
           className="fixed z-40 block w-80 overflow-y-auto"
           style={{ visibility: "hidden" }}
         >
-          <span className="block rounded-lg border border-border bg-popover p-3 text-start shadow-lg">
+          <span
+            data-source-quote
+            className="block rounded-lg border border-border bg-popover p-3 text-start shadow-lg"
+          >
             <span dir="auto" className="block break-words text-ui font-semibold text-foreground">
               {title}
             </span>
@@ -52,6 +60,7 @@ function SourceChip({ source }: { source: CitationSource }) {
             </span>
             <span
               dir="auto"
+              data-quote-text
               className="mt-2 line-clamp-2 border-s-2 border-agent ps-2 text-caption text-foreground"
             >
               {source.quote}

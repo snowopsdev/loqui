@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { SquarePen, Search, Archive as ArchiveIcon } from "../icons";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { cn } from "../lib/utils";
 import { groupItemsByDate } from "../../utils/dateGrouping";
 import ConversationItem, { type ConversationPreview } from "./ConversationItem";
 import ConversationDateGroup from "./ConversationDateGroup";
@@ -128,7 +127,7 @@ export default function ConversationList({
   const virtualizer = useVirtualizer({
     count: flatItems.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (flatItems[index].type === "header" ? 28 : 52),
+    estimateSize: (index) => (flatItems[index].type === "header" ? 34 : 56),
     overscan: 5,
   });
 
@@ -167,8 +166,8 @@ export default function ConversationList({
   if (isLoading && showSkeleton) {
     return (
       <div className="flex flex-col h-full">
-        <div className="px-2 pt-2 pb-1 flex items-center gap-1.5">
-          <h2 className="text-xs font-medium text-foreground px-1 flex-1">{t("sidebar.chat")}</h2>
+        <div className="px-3 pt-3 pb-1 flex items-center gap-1.5">
+          <h2 className="margin-chat__heading flex-1">{t("sidebar.chat")}</h2>
         </div>
         <SkeletonRows />
       </div>
@@ -178,8 +177,8 @@ export default function ConversationList({
   if (isLoading && !showSkeleton) {
     return (
       <div className="flex flex-col h-full">
-        <div className="px-2 pt-2 pb-1 flex items-center gap-1.5">
-          <h2 className="text-xs font-medium text-foreground px-1 flex-1">{t("sidebar.chat")}</h2>
+        <div className="px-3 pt-3 pb-1 flex items-center gap-1.5">
+          <h2 className="margin-chat__heading flex-1">{t("sidebar.chat")}</h2>
         </div>
       </div>
     );
@@ -187,43 +186,34 @@ export default function ConversationList({
 
   return (
     <div className="flex flex-col h-full" onKeyDown={handleKeyDown} tabIndex={-1}>
-      <div className="px-2 pt-2 pb-1 shrink-0 space-y-0.5">
+      <div className="px-3 pt-3 pb-2 shrink-0 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <h2 className="margin-chat__heading">{t("sidebar.chat")}</h2>
+          <button
+            type="button"
+            onClick={onNewChat}
+            className="margin-chat__link -me-1.5 px-1.5 py-1 text-caption focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <SquarePen size={14} aria-hidden className="shrink-0" />
+            {t("chat.newChat")}
+          </button>
+        </div>
         <button
-          onClick={onNewChat}
-          className={cn(
-            "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-xs",
-            "text-muted-foreground hover:text-foreground hover:bg-foreground/5",
-            "transition-colors duration-150",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          )}
-        >
-          <SquarePen size={14} className="shrink-0" />
-          {t("chat.newChat")}
-        </button>
-        <button
+          type="button"
           onClick={onOpenSearch}
-          className={cn(
-            "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-xs",
-            "text-muted-foreground hover:text-foreground hover:bg-foreground/5",
-            "transition-colors duration-150",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          )}
+          className="margin-chat__lookup text-caption focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Search size={14} className="shrink-0" />
-          {t("chat.searchChats")}
+          <Search size={14} aria-hidden className="shrink-0" />
+          <span className="truncate">{t("chat.searchChats")}</span>
         </button>
         {conversations.some((c) => c.is_archived) && (
           <button
+            type="button"
+            aria-pressed={showArchived}
             onClick={() => setShowArchived((v) => !v)}
-            className={cn(
-              "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-xs transition-colors duration-150",
-              "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              showArchived
-                ? "bg-foreground/5 text-link"
-                : "text-muted-foreground hover:text-foreground hover:bg-foreground/5"
-            )}
+            className="margin-chat__filter text-caption focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ArchiveIcon size={14} className="shrink-0" />
+            <ArchiveIcon size={14} aria-hidden className="shrink-0" />
             {t("chat.archived")}
           </button>
         )}

@@ -14,15 +14,18 @@ import { Tooltip } from "./ui/tooltip";
 import { MetricCard } from "./insights/MetricCard";
 import { useWorkspaceNavigation } from "./workspaceNavigation";
 import { setHomeFilter, setHomeQuery } from "../stores/homeViewStore";
+import "./margin-tools.css";
 
 type ActivityDay = { date: string; words: number };
 
+// Margin: activity runs from paper to the violet accent (margin-tools.css).
+// Orange stays reserved for live voice; the cell edge carries the 3:1 boundary.
 const ACTIVITY_INTENSITY_CLASSES = [
-  "bg-foreground/6",
-  "bg-foreground/20",
-  "bg-foreground/40",
-  "bg-foreground/60",
-  "bg-foreground/80",
+  "margin-tool-heat-0",
+  "margin-tool-heat-1",
+  "margin-tool-heat-2",
+  "margin-tool-heat-3",
+  "margin-tool-heat-4",
 ] as const;
 
 function dateFromLocalKey(value: string) {
@@ -257,7 +260,7 @@ function YourUsage({ dataRetentionEnabled }: { dataRetentionEnabled: boolean }) 
 
   if (loadFailed) {
     return (
-      <div className="rounded-lg border border-border bg-card/50 backdrop-blur-sm dark:bg-card/60">
+      <div className="margin-tool-source">
         <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
           <p className="max-w-sm text-sm text-muted-foreground">{t("insights.loadError")}</p>
           <button
@@ -274,7 +277,7 @@ function YourUsage({ dataRetentionEnabled }: { dataRetentionEnabled: boolean }) 
 
   if (!summary) {
     return (
-      <div className="rounded-lg border border-border bg-card/50 backdrop-blur-sm dark:bg-card/60">
+      <div className="margin-tool-source">
         <div className="flex items-center justify-center gap-2 py-8">
           <Loader2 size={14} className="animate-spin text-link" />
           <span className="text-sm text-muted-foreground">{t("controlPanel.loading")}</span>
@@ -290,10 +293,10 @@ function YourUsage({ dataRetentionEnabled }: { dataRetentionEnabled: boolean }) 
       )}
 
       {summary.totalDictations === 0 ? (
-        <div className="rounded-lg border border-border bg-card/50 backdrop-blur-sm dark:bg-card/60">
+        <div className="margin-tool-source">
           <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
-            <BarChart3 size={40} className="mb-4 text-muted-foreground" aria-hidden="true" />
-            <h2 className="text-sm font-medium text-foreground">{t("insights.emptyTitle")}</h2>
+            <BarChart3 size={32} className="mb-4 text-link" aria-hidden="true" />
+            <h2 className="margin-tool-heading">{t("insights.emptyTitle")}</h2>
             <p className="mt-1.5 max-w-sm text-xs text-muted-foreground">
               {t("insights.emptyBody")}
             </p>
@@ -342,9 +345,10 @@ function YourUsage({ dataRetentionEnabled }: { dataRetentionEnabled: boolean }) 
             />
           </div>
 
-          <div className="mt-5 rounded-xl border border-border/70 bg-card/70 px-5 py-2.5 dark:border-white/10">
-            <h2 className="text-base font-medium text-foreground">{t("insights.activity")}</h2>
-            <div className="mt-2">
+          <div className="margin-tool-source">
+            <h2 className="margin-tool-heading">{t("insights.activity")}</h2>
+            <p className="margin-tool-note">{t("insights.activityDescription")}</p>
+            <div className="mt-4">
               <Heatmap daily={summary.daily} heatmapRef={heatmapRef} />
             </div>
           </div>
@@ -358,11 +362,17 @@ export default function InsightsView() {
   const { t } = useTranslation();
   const { dataRetentionEnabled } = useSettings();
   return (
-    <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "@container px-6 py-6")}>
-      <YourUsage dataRetentionEnabled={dataRetentionEnabled} />
-      <p className="pt-8 text-center text-xs text-muted-foreground">
-        {t("insights.onDevicePrivacy")}
-      </p>
+    <div className="margin-tool min-h-full">
+      <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "margin-tool-page @container")}>
+        <header className="mb-6">
+          <h1 className="margin-tool-title">{t("insights.title")}</h1>
+          <p className="margin-tool-subtitle">{t("insights.description")}</p>
+        </header>
+        <YourUsage dataRetentionEnabled={dataRetentionEnabled} />
+        <p className="pt-8 text-center text-xs text-muted-foreground">
+          {t("insights.onDevicePrivacy")}
+        </p>
+      </div>
     </div>
   );
 }

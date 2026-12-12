@@ -2,23 +2,24 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen, CornerDownLeft, Pencil, Plus, Sparkles, Upload, X } from "./icons";
 import { DictionaryHeaderActions } from "./DictionaryHeaderActions";
+import "./margin-tools.css";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Button } from "./ui/button";
-import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";
-import { cn } from "./lib/utils";
 import { ConfirmDialog } from "./ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { notify } from "./ui/notices";
-import SnippetsView from "./SnippetsView";
+import SnippetsView, { SnippetsGuide } from "./SnippetsView";
 import { useSettings } from "../hooks/useSettings";
 import { getAgentName } from "../utils/agentName";
 import { parseDictionaryImportText } from "../helpers/dictionaryImport";
 import { getDictionaryHintWords } from "../utils/snippets";
 import { WHISPER_DECODER_PROMPT_CHARS } from "../utils/dictionaryPromptCap";
 
+type DictionaryTab = "dictionary" | "snippets";
+
 export default function DictionaryView() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     customDictionary,
     updateCustomDictionary,
@@ -34,6 +35,8 @@ export default function DictionaryView() {
   const [editingWord, setEditingWord] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  // Controlled so the detail pane beside the list follows the chosen tab.
+  const [tab, setTab] = useState<DictionaryTab>("dictionary");
   const addInputRef = useRef<HTMLInputElement>(null);
 
   const pendingImportCount = useMemo(() => parseDictionaryImportText(bulkText).length, [bulkText]);
@@ -117,56 +120,94 @@ export default function DictionaryView() {
     }
   }, [customDictionary, t]);
 
+  const count = useMemo(
+    () => new Intl.NumberFormat(i18n?.language).format(userWords.length),
+    [i18n?.language, userWords.length]
+  );
+
   const emptyState = (
-    <div className="flex flex-col items-center text-center py-8">
-      <div className="w-10 h-10 rounded-[10px] bg-foreground/5 border border-border flex items-center justify-center mb-3.5">
-        <BookOpen size={17} strokeWidth={1.5} className="text-link dark:text-link" />
+    <div className="margin-tool-empty">
+      <BookOpen size={18} strokeWidth={1.6} className="mb-3 text-link" aria-hidden="true" />
+      <h3>{t("dictionary.emptyTitle")}</h3>
+      <p>{t("dictionary.emptyDescription", { agentName })}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button variant="secondary" size="sm" onClick={() => addInputRef.current?.focus()}>
+          <Plus size={12} />
+          {t("dictionary.addFirstWord")}
+        </Button>
+        <button type="button" onClick={() => setShowBulkImport(true)} className="margin-tool-link">
+          <Upload size={13} aria-hidden="true" />
+          {t("dictionary.importList")}
+        </button>
       </div>
-      <h4 className="text-xs font-semibold text-foreground mb-1">{t("dictionary.emptyTitle")}</h4>
-      <p className="text-caption text-muted-foreground leading-relaxed max-w-[240px] mb-4">
-        {t("dictionary.emptyDescription", { agentName })}
-      </p>
-      <Button variant="secondary" size="sm" onClick={() => addInputRef.current?.focus()}>
-        <Plus size={12} />
-        {t("dictionary.addFirstWord")}
-      </Button>
-      <button
-        onClick={() => setShowBulkImport(true)}
-        className="focus-visible:ring-2 focus-visible:ring-ring mt-3 flex items-center gap-1.5 text-caption text-muted-foreground hover:text-muted-foreground transition-colors"
-      >
-        <Upload size={11} />
-        {t("dictionary.importList")}
-      </button>
+    </div>
+  );
+
+  // The dictionary's context and whole-list actions, in the lavender pane.
+  const dictionaryDetail = (
+    <div key="dictionary" className="margin-tool-arrive">
+      <h2 className="margin-tool-heading">{t("settingsPage.dictionary.howItWorksTitle")}</h2>
+      <p className="margin-tool-note">{t("settingsPage.dictionary.howItWorksDescription")}</p>
+
+      {/* ─── Agent name (always recognized) ─── */}
+      <div className="margin-tool-fixed">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles size={13} className="text-ai shrink-0" aria-hidden="true" />
+          <span dir="auto" className="truncate font-medium text-ai-text">
+            {agentName}
+          </span>
+        </div>
+        <span className="shrink-0 text-caption text-muted-foreground">
+          {t("dictionary.agentDefault")}
+        </span>
+      </div>
+
+      <DictionaryHeaderActions
+        onClearAll={() => setConfirmClear(true)}
+        onExport={handleExport}
+        onImport={() => setShowBulkImport(true)}
+        autoLearn={autoLearnCorrections}
+        onAutoLearnChange={setAutoLearnCorrections}
+      />
+
+      {/* ─── Provider prompt-limit notice ─── */}
+      {promptChars > WHISPER_DECODER_PROMPT_CHARS && (
+        <p className="margin-tool-note border-t border-[color:var(--mt-divider)] pt-4">
+          {t("dictionary.promptLimitNotice", { chars: promptChars })}
+        </p>
+      )}
     </div>
   );
 
   return (
-    <Tabs defaultValue="dictionary" className="flex flex-col h-full">
-      <ConfirmDialog
-        open={confirmClear}
-        onOpenChange={setConfirmClear}
-        title={t("dictionary.clearTitle")}
-        description={t("dictionary.clearDescription")}
-        onConfirm={() => updateCustomDictionary({ remove: userWords })}
-        variant="destructive"
-      />
+    <div className="margin-tool margin-tool-frame">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as DictionaryTab)}
+        className="margin-tool-split"
+      >
+        <ConfirmDialog
+          open={confirmClear}
+          onOpenChange={setConfirmClear}
+          title={t("dictionary.clearTitle")}
+          description={t("dictionary.clearDescription")}
+          onConfirm={() => updateCustomDictionary({ remove: userWords })}
+          variant="destructive"
+        />
 
-      <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 pt-4")}>
-        <TabsList className="h-7 p-0.5 rounded-[7px]">
-          <TabsTrigger value="dictionary" className="h-6 px-2.5 text-xs rounded-[5px]">
-            {t("dictionary.tabDictionary")}
-          </TabsTrigger>
-          <TabsTrigger value="snippets" className="h-6 px-2.5 text-xs rounded-[5px]">
-            {t("dictionary.tabSnippets")}
-          </TabsTrigger>
-        </TabsList>
-      </div>
+        <section className="margin-tool-index" aria-labelledby="dictionary-title">
+          <h1 id="dictionary-title" className="margin-tool-title">
+            {t("sidebar.dictionary")}
+          </h1>
+          <p className="margin-tool-subtitle">{t("settingsPage.dictionary.description")}</p>
+          <TabsList className="margin-tool-filters">
+            <TabsTrigger value="dictionary">{t("dictionary.tabDictionary")}</TabsTrigger>
+            <TabsTrigger value="snippets">{t("dictionary.tabSnippets")}</TabsTrigger>
+          </TabsList>
 
-      <TabsContent value="dictionary" className="flex-1 min-h-0 mt-0 overflow-y-auto">
-        <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 py-4 flex flex-col gap-3")}>
-          {/* ─── Add word ─── */}
-          <div>
-            <div className="flex min-w-0 items-center gap-2 rounded-md border border-input bg-background px-2.5 focus-within:ring-2 focus-within:ring-ring">
+          <TabsContent value="dictionary" className="mt-0">
+            {/* ─── Add word (also filters the list) ─── */}
+            <div className="margin-tool-field">
               <Input
                 dir="auto"
                 ref={addInputRef}
@@ -176,153 +217,141 @@ export default function DictionaryView() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleAdd();
                 }}
-                className="focus-visible:ring-2 focus-visible:ring-ring min-w-0 flex-1 h-8 border-0 px-0 shadow-none text-caption placeholder:text-muted-foreground disabled:opacity-100"
+                className="input-inline min-w-0 flex-1 h-9 border-0 bg-transparent px-0 shadow-none outline-none placeholder:text-muted-foreground disabled:opacity-100 focus-visible:ring-0"
               />
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  onClick={handleAdd}
-                  disabled={!newWord.trim()}
-                  aria-label={t("dictionary.addWord")}
-                  className="focus-visible:ring-2 focus-visible:ring-ring flex items-center gap-1 text-caption text-muted-foreground enabled:hover:text-link disabled:text-muted-foreground transition-colors"
-                >
-                  {t("dictionary.add")}
-                  <CornerDownLeft size={10} />
-                </button>
-                <div className="w-px h-3.5 bg-foreground/10 dark:bg-white/8" />
-                <button
-                  onClick={() => setShowBulkImport(true)}
-                  type="button"
-                  title={t("dictionary.importWords")}
-                  aria-label={t("dictionary.importWords")}
-                  className="focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:text-muted-foreground transition-colors"
-                >
-                  <Upload size={11} />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleAdd}
+                disabled={!newWord.trim()}
+                aria-label={t("dictionary.addWord")}
+                className="margin-tool-field-action"
+              >
+                {t("dictionary.add")}
+                <CornerDownLeft size={11} aria-hidden="true" />
+              </button>
+              <button
+                onClick={() => setShowBulkImport(true)}
+                type="button"
+                title={t("dictionary.importWords")}
+                aria-label={t("dictionary.importWords")}
+                className="margin-tool-row-action"
+              >
+                <Upload size={13} aria-hidden="true" />
+              </button>
             </div>
-          </div>
 
-          {/* ─── Bulk import ─── */}
-          {showBulkImport && (
-            <div className="rounded-md border border-primary/30 dark:border-primary/40 px-3 pt-2.5 pb-2">
-              <Textarea
-                dir="auto"
-                autoFocus
-                value={bulkText}
-                onChange={(e) => setBulkText(e.target.value)}
-                placeholder={t("dictionary.importPlaceholder")}
-                rows={4}
-                className="focus-visible:ring-2 focus-visible:ring-ring min-h-[72px] resize-none border-0 shadow-none rounded-none bg-transparent p-0 text-caption text-foreground placeholder:text-muted-foreground disabled:opacity-100 hover:border-0 focus:border-0"
-              />
-              <div className="flex items-center justify-between pt-1.5">
-                <p className="text-caption text-muted-foreground">
-                  {t("dictionary.separateWithCommas")}
-                  {pendingImportCount > 0 && (
-                    <span className="text-foreground">
-                      {" • "}
-                      {t("dictionary.wordsReady", { count: pendingImportCount })}
-                    </span>
-                  )}
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
+            {/* ─── Bulk import ─── */}
+            {showBulkImport && (
+              <div className="margin-tool-composer">
+                <Textarea
+                  dir="auto"
+                  autoFocus
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
                       setBulkText("");
                       setShowBulkImport(false);
-                    }}
-                  >
-                    {t("common.cancel")}
-                  </Button>
-                  <Button size="sm" onClick={handleImport} disabled={pendingImportCount === 0}>
-                    {t("dictionary.import")}
-                  </Button>
+                      addInputRef.current?.focus();
+                    }
+                  }}
+                  aria-label={t("dictionary.importWords")}
+                  placeholder={t("dictionary.importPlaceholder")}
+                  rows={4}
+                  className="input-inline min-h-[72px] resize-none border-0 shadow-none rounded-none bg-transparent p-0 text-foreground placeholder:text-muted-foreground disabled:opacity-100 hover:border-0 focus:border-0 focus-visible:ring-0"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
+                  <p className="text-caption text-muted-foreground">
+                    {t("dictionary.separateWithCommas")}
+                    {pendingImportCount > 0 && (
+                      <span className="text-foreground">
+                        {" • "}
+                        {t("dictionary.wordsReady", { count: pendingImportCount })}
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setBulkText("");
+                        setShowBulkImport(false);
+                      }}
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                    <Button size="sm" onClick={handleImport} disabled={pendingImportCount === 0}>
+                      {t("dictionary.import")}
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ─── Agent name (always recognized) ─── */}
-          <div className="rounded-md border border-border dark:border-border bg-foreground/5 dark:bg-foreground/5 px-4 py-2.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles size={11} className="text-ai shrink-0" />
-              <span dir="auto" className="text-caption font-medium text-ai-text truncate">
-                {agentName}
-              </span>
-            </div>
-            <span className="text-caption text-muted-foreground shrink-0">
-              {t("dictionary.agentDefault")}
-            </span>
-          </div>
-
-          {/* ─── Dictionary list ─── */}
-          <div className="rounded-md border border-foreground/8 dark:border-white/10 bg-foreground/[0.02] dark:bg-white/[0.03] px-4 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-xs font-semibold text-muted-foreground">
-                {t("dictionary.yourDictionary")}
-              </h3>
-              <DictionaryHeaderActions
-                onClearAll={() => setConfirmClear(true)}
-                onExport={handleExport}
-                onImport={() => setShowBulkImport(true)}
-                autoLearn={autoLearnCorrections}
-                onAutoLearnChange={setAutoLearnCorrections}
-              />
-            </div>
-            <div className="mt-2.5 border-t border-dashed border-foreground/10 dark:border-white/10" />
+            {/* ─── Dictionary list ─── */}
+            <h2 className="margin-tool-label">
+              <span>{t("dictionary.yourDictionary")}</span>
+              {userWords.length > 0 && <span>{count}</span>}
+            </h2>
 
             {userWords.length === 0 ? (
               emptyState
             ) : visibleWords.length === 0 ? (
-              <p className="py-6 text-caption text-muted-foreground text-center">
+              <p className="margin-tool-note border-t border-[color:var(--mt-divider)] py-6 text-center">
                 {t("dictionary.noMatches", { word: newWord.trim() })}
               </p>
             ) : (
-              <ul>
+              <ul className="margin-tool-list">
                 {visibleWords.map((word) => {
                   const isEditing = editingWord === word;
                   return (
                     <li
                       key={word}
-                      className="group flex items-center gap-2 h-9 border-b border-foreground/4 dark:border-white/10 last:border-b-0"
+                      data-selected={isEditing ? "true" : undefined}
+                      className="margin-tool-row group"
                     >
                       {isEditing ? (
                         <Input
                           dir="auto"
                           autoFocus
                           value={editValue}
+                          aria-label={t("dictionary.editWord", { word })}
                           onChange={(e) => setEditValue(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") commitEdit();
-                            if (e.key === "Escape") setEditingWord(null);
+                            if (e.key === "Escape") {
+                              e.stopPropagation();
+                              setEditingWord(null);
+                            }
                           }}
                           onBlur={commitEdit}
-                          className="focus-visible:ring-2 focus-visible:ring-ring h-7 text-caption flex-1"
+                          className="focus-visible:ring-2 focus-visible:ring-ring h-8 flex-1 text-sm"
                         />
                       ) : (
-                        <span
-                          dir="auto"
-                          className="flex-1 text-caption truncate text-muted-foreground"
-                        >
+                        <span dir="auto" className="margin-tool-row-title flex-1">
                           {word}
                         </span>
                       )}
                       {!isEditing && (
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+                        <div className="margin-tool-row-actions opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity duration-(--motion-fast) motion-reduce:transition-none">
                           <button
+                            type="button"
                             onClick={() => startEdit(word)}
                             aria-label={t("dictionary.editWord", { word })}
-                            className="focus-visible:ring-2 focus-visible:ring-ring p-1 text-muted-foreground hover:text-muted-foreground transition-colors"
+                            className="margin-tool-row-action"
                           >
-                            <Pencil size={11} />
+                            <Pencil size={13} aria-hidden="true" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleRemove(word)}
                             aria-label={t("dictionary.removeWord", { word })}
-                            className="focus-visible:ring-2 focus-visible:ring-ring p-1 text-muted-foreground hover:text-destructive/70 transition-colors"
+                            data-destructive="true"
+                            className="margin-tool-row-action"
                           >
-                            <X size={11} strokeWidth={2} />
+                            <X size={13} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </div>
                       )}
@@ -331,20 +360,22 @@ export default function DictionaryView() {
                 })}
               </ul>
             )}
-          </div>
+          </TabsContent>
 
-          {/* ─── Provider prompt-limit notice ─── */}
-          {promptChars > WHISPER_DECODER_PROMPT_CHARS && (
-            <p className="text-caption text-muted-foreground leading-relaxed">
-              {t("dictionary.promptLimitNotice", { chars: promptChars })}
-            </p>
-          )}
-        </div>
-      </TabsContent>
+          <TabsContent value="snippets" className="mt-0">
+            <SnippetsView />
+          </TabsContent>
+        </section>
 
-      <TabsContent value="snippets" className="flex-1 min-h-0 mt-0 overflow-y-auto">
-        <SnippetsView />
-      </TabsContent>
-    </Tabs>
+        <aside
+          className="margin-tool-detail"
+          aria-label={
+            tab === "dictionary" ? t("dictionary.tabDictionary") : t("dictionary.tabSnippets")
+          }
+        >
+          {tab === "dictionary" ? dictionaryDetail : <SnippetsGuide key="snippets" />}
+        </aside>
+      </Tabs>
+    </div>
   );
 }

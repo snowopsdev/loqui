@@ -3,6 +3,8 @@
 /* Dictation window feature styles (voice pill, assistant/live-transcript panels). */
 @import "./styles/dictation-panel.css";
 @import "./styles/notices.css";
+/* Loqui Margin: the flat paper workspace shell (rail, hairline header). */
+@import "./styles/margin-workspace.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -128,6 +130,16 @@
 }
 
 :root {
+  /* Loqui Margin colour roles (DESIGN.md). Defined on :root and
+     .dark, not on .margin-workspace, so dialogs portalled to <body> read them too.
+     paper: the page; source: a source/inspector pane; selected: a chosen row or
+     passage; accent: its marker and links; divider: hairlines between panes. */
+  --margin-paper: #fff;
+  --margin-source: #efedf5;
+  --margin-selected: #f2ebfa;
+  --margin-accent: #6b229e;
+  --margin-divider: #dedbe3;
+
   /* Easing. The built-in CSS curves are too weak to read as intentional, so
      onboarding motion uses --onboarding-ease-out for anything entering or
      exiting (starts fast, so the user sees movement at the moment they are
@@ -306,6 +318,11 @@
 }
 
 .dark {
+  --margin-paper: #1b191e;
+  --margin-source: #24212c;
+  --margin-selected: #3b264b;
+  --margin-accent: #d9a6ff;
+  --margin-divider: #494351;
   --color-table-dot: #3a2832;
   --color-table-connector: #8f7d87;
   --color-table-card-border: #7d6672;

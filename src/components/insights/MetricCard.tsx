@@ -24,7 +24,10 @@ export function MetricCard({
   const body = (
     <>
       <div className="flex items-center gap-2 text-muted-foreground">
-        <Icon size={14} />
+        <Icon
+          size={14}
+          className="transition-colors duration-(--motion-fast) motion-reduce:transition-none"
+        />
         <span id={`${id}-label`} className="text-caption">
           {label}
         </span>
@@ -43,7 +46,10 @@ export function MetricCard({
       </p>
     </>
   );
-  const frame = "rounded-xl border border-border/70 bg-card/70 p-4 text-start dark:border-white/10";
+  // margin-tool-metric (margin-tools.css, loaded by InsightsView) sets the
+  // Margin paper, hairline and lavender hover; these classes are the fallback.
+  const frame =
+    "margin-tool-metric rounded-xl border border-border/70 bg-card/70 p-4 text-start dark:border-white/10";
   return onSelect ? (
     <button
       type="button"

@@ -216,10 +216,11 @@ export default function ControlPanel({
   const activeNote = useActiveNote();
   const activeFolderId = useActiveFolderId();
   const folders = useFolders();
+  const activeFolder = folders.find((folder) => folder.id === activeFolderId) ?? null;
   const breadcrumb = buildWorkspaceBreadcrumb({
     view: activeView,
     viewLabel: t(viewTitleKey(activeView)),
-    folderName: folders.find((folder) => folder.id === activeFolderId)?.name ?? null,
+    folderName: activeFolder?.name ?? null,
     noteTitle: activeNote ? activeNote.title || t("notes.list.untitledNote") : null,
   });
   useEffect(() => {
@@ -843,6 +844,26 @@ export default function ControlPanel({
     [openNote, handleNewNote, setActiveView]
   );
 
+  // Breadcrumb ancestors are real controls only where they name a place:
+  // Notes / Folder / Note. "Notes" opens the Space overview, the folder its
+  // own overview, both through the same navigation the tree and palette use.
+  const crumbSpaceId =
+    activeView === "personal-notes"
+      ? (activeFolder?.space_id ?? activeNote?.space_id ?? null)
+      : null;
+  const canSelectCrumb = useCallback(
+    (index: number) => crumbSpaceId != null && (index === 0 || (index === 1 && !!activeFolder)),
+    [crumbSpaceId, activeFolder]
+  );
+  const selectCrumb = useCallback(
+    (index: number) => {
+      if (crumbSpaceId == null) return;
+      invalidateActivation();
+      navigation.openFolder(crumbSpaceId, index === 1 && activeFolder ? activeFolder.id : null);
+    },
+    [crumbSpaceId, activeFolder, invalidateActivation, navigation]
+  );
+
   const runShortcutRef = useRef<(action: WorkspaceAction) => void>(() => {});
   runShortcutRef.current = (action) => {
     switch (action) {
@@ -907,7 +928,8 @@ export default function ControlPanel({
       <WorkspacePresentation
         active={workspaceActive}
         onInteraction={invalidateActivation}
-        className="h-screen bg-surface-window flex flex-col"
+        // Loqui Margin: flat, edge-to-edge paper beside the dark rail.
+        className="margin-workspace h-screen flex flex-col"
       >
         <MeetingRecordingMount />
         {/* Floating only while the workspace (and its top bar) is hidden. */}
@@ -960,8 +982,10 @@ export default function ControlPanel({
         </Suspense>
 
         <div className="flex flex-1 overflow-hidden relative">
+          {/* The width snaps rather than animating, so the page never reflows frame
+              by frame; the rail's labels fade in instead (margin-workspace.css). */}
           <div
-            className="relative shrink-0 overflow-hidden transition-[width] duration-(--motion-base) ease-(--motion-ease-std) motion-reduce:transition-none"
+            className="relative shrink-0 overflow-hidden"
             style={{ width: sidebarWidth(sidebarMode) }}
             inert={sidebarMode === "hidden"}
           >
@@ -974,15 +998,20 @@ export default function ControlPanel({
                 setActiveView(view);
               }}
               onOpenSettings={navigation.openSettings}
+              onOpenSearch={() => {
+                invalidateActivation();
+                setShowSearch(true);
+              }}
             />
           </div>
-          <main className="flex-1 flex flex-col overflow-hidden p-2">
-            <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-(--radius-shell) border border-border bg-background dark:border-white/10">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <div className="margin-paper flex min-h-0 flex-1 flex-col overflow-clip">
               <ControlPanelTopBar
                 breadcrumb={breadcrumb}
+                canSelectCrumb={canSelectCrumb}
+                onSelectCrumb={selectCrumb}
                 sidebarMode={sidebarMode}
                 onToggleSidebar={toggleSidebar}
-                onOpenSearch={() => setShowSearch(true)}
                 isSidePanelLayout={isSidePanelLayout}
                 onExitSidePanel={handleExitSidePanel}
                 actions={
@@ -992,7 +1021,17 @@ export default function ControlPanel({
                     showChat={navItems.some((item) => item.id === "chat")}
                   />
                 }
-                status={<MeetingRecordingPill {...meetingPillProps} placement="inline" />}
+                status={
+                  <MeetingRecordingPill
+                    {...meetingPillProps}
+                    placement="inline"
+                    hasCaptureStop={
+                      !isSidePanelLayout &&
+                      capture.kind === "listening" &&
+                      capture.source === "meeting"
+                    }
+                  />
+                }
               />
               {/* Keyed per view: each destination fades in (opacity only, so fixed
                   descendants keep their containing block) and starts at the top. */}

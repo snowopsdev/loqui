@@ -13,7 +13,7 @@ export type PaletteSectionId =
   | "chats"
   | "folders"
   | "nothing";
-type Conversation = { id: number; title: string; updated_at: string };
+type Conversation = { id: number; title: string; updated_at: string; last_message?: string };
 type Container = { spaceId: number; folderId: number | null; label: string };
 
 export type PaletteRow =

@@ -93,9 +93,17 @@ export default function CaptureMenu({
 }: CaptureMenuProps) {
   const { t } = useTranslation();
   const selectedActionRef = useRef<CaptureAction | null>(null);
+  // Loqui Margin: an ink pill at rest (the reference's Dictate), the whole pill
+  // live orange while the mic is on (D1), neutral while cleaning up.
+  const tone =
+    status.kind === "listening" ? "live" : status.kind === "processing" ? "neutral" : "ink";
   const segmentClass = cn(
     SPLIT_BUTTON_SEGMENT_CLASS,
-    "duration-[var(--motion-fast)] ease-[var(--motion-ease-std)] text-foreground"
+    "duration-[var(--motion-fast)] ease-[var(--motion-ease-std)] text-foreground",
+    tone === "ink" &&
+      "text-cta-foreground hover:bg-cta-hover hover:text-cta-foreground focus-visible:bg-cta-hover active:bg-cta-active dark:hover:bg-cta-hover",
+    tone === "live" &&
+      "text-live-foreground hover:bg-black/10 hover:text-live-foreground focus-visible:bg-black/10 dark:hover:bg-black/10"
   );
   const actions = CAPTURE_ACTIONS.filter((action) => showChat || action !== "newChat");
   const primary = showChat || lastAction !== "newChat" ? lastAction : "dictate";
@@ -113,6 +121,7 @@ export default function CaptureMenu({
         size="sm"
         data-state="listening"
         data-elapsed={elapsed}
+        title={t(status.source === "meeting" ? "capture.stopRecording" : "capture.stopListening")}
         aria-label={t(
           status.source === "meeting" ? "capture.stopRecording" : "capture.stopListening"
         )}
@@ -149,6 +158,7 @@ export default function CaptureMenu({
       <button
         type="button"
         onClick={() => onRun(primary)}
+        title={t(`capture.short.${primary}`)}
         className={cn(segmentClass, "gap-2 ps-3 pe-3.5 text-ui")}
       >
         <PrimaryIcon size={14} aria-hidden />
@@ -159,12 +169,25 @@ export default function CaptureMenu({
 
   return (
     <div
-      className={cn(SPLIT_BUTTON_GROUP_CLASS, "h-8")}
+      className={cn(
+        SPLIT_BUTTON_GROUP_CLASS,
+        "h-8 transition-colors duration-(--motion-fast) ease-(--motion-ease-std)",
+        tone === "ink" && "border-transparent bg-cta dark:border-transparent dark:bg-cta",
+        tone === "live" && "border-transparent bg-live dark:border-transparent dark:bg-live"
+      )}
       role="group"
       aria-label={t("capture.group")}
+      data-tone={tone}
     >
       {primarySegment}
-      <span className={SPLIT_BUTTON_DIVIDER_CLASS} aria-hidden />
+      <span
+        className={cn(
+          SPLIT_BUTTON_DIVIDER_CLASS,
+          tone === "ink" && "bg-cta-foreground/25 dark:bg-cta-foreground/25",
+          tone === "live" && "bg-live-foreground/25 dark:bg-live-foreground/25"
+        )}
+        aria-hidden
+      />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button

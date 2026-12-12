@@ -3274,6 +3274,16 @@
       "linkUrl": "Linkadresse",
       "linkInvalid": "Verwende eine Web- oder E-Mail-Adresse",
       "askAi": "KI fragen"
+    },
+    "margin": {
+      "liveTranscript": "Live-Transkript",
+      "addToNotes": "Zu Notizen hinzufügen",
+      "jumpToLive": "Zum Live-Stand springen",
+      "quoteAdded": "Zitat zu den Notizen hinzugefügt",
+      "quoteSpeakerTime": "„{{text}}“ – {{speaker}}, {{time}}",
+      "quoteSpeaker": "„{{text}}“ – {{speaker}}",
+      "quoteTime": "„{{text}}“ – {{time}}",
+      "quoteText": "„{{text}}“"
     }
   },
   "dictionary": {

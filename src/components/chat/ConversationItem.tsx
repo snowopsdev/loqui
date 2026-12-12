@@ -61,24 +61,22 @@ export default function ConversationItem({
     <button
       type="button"
       onClick={onClick}
+      aria-current={isActive ? "true" : undefined}
       className={cn(
-        "group relative w-full text-start px-3 py-2 cursor-pointer transition-all duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        isActive
-          ? "bg-foreground/5 dark:bg-foreground/5"
-          : "hover:bg-foreground/4 dark:hover:bg-white/4"
+        "margin-chat__entry group w-full cursor-pointer px-3 py-2 text-start",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       )}
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <p
             dir="auto"
-            className={cn("text-xs truncate text-foreground", isActive && "font-medium")}
+            className="margin-chat__entry-title truncate text-ui font-medium text-foreground"
           >
             {conversation.title}
           </p>
           <div className="flex items-center gap-0.5 shrink-0">
-            <span className="text-caption text-muted-foreground tabular-nums group-hover:opacity-0 transition-opacity">
+            <span className="text-caption text-muted-foreground tabular-nums transition-opacity duration-(--motion-fast) group-hover:opacity-0">
               {formatTimestamp(conversation.updated_at, locale)}
             </span>
             <DropdownMenu>

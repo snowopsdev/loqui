@@ -88,3 +88,47 @@ test("live partials render alongside the settled rows", async () => {
   assert.ok(html.includes("still talking"));
   assert.ok(html.includes("hello from mic"));
 });
+
+test("passages read as a document: speaker, time and words, all aligned to the start", async () => {
+  const at = new Date(2026, 11, 12, 12, 8).getTime();
+  const html = await renderChat({
+    segments: [
+      { id: "m1", text: "my own words", source: "mic", timestamp: at },
+      {
+        id: "r1",
+        text: "their words",
+        source: "system",
+        timestamp: at + 14220,
+        speaker: "speaker_0",
+      },
+    ],
+    speakerMappings: { speaker_0: "Maya" },
+  });
+  assert.match(html, /margin-passage-time">0:00</);
+  assert.match(html, /margin-passage-time">0:14</);
+  assert.ok(html.includes(">You<"), "an unlabelled microphone line belongs to you");
+  assert.ok(html.includes(">Maya<"));
+  assert.ok(!/justify-end|items-end/.test(html), "no chat-bubble sides");
+  // The speaker hue is a marker beside the name, never the name's ink.
+  assert.match(html, /margin-speaker-dot text-speaker-1/);
+  assert.doesNotMatch(html, /margin-speaker-label[^"]*text-speaker-/);
+});
+
+test("Add to notes is offered on every passage only while the note can take a quote", async () => {
+  const readOnly = await renderChat({});
+  assert.ok(!readOnly.includes("Add to notes"));
+
+  const writable = await renderChat({ onQuotePassage: () => {} });
+  assert.equal(writable.split(">Add to notes<").length - 1, SEGMENTS.length);
+  // Each button is described by the passage it quotes.
+  for (const [, id] of writable.matchAll(/aria-describedby="([^"]+)"/g)) {
+    assert.ok(writable.includes(`id="${id}"`), `missing passage ${id}`);
+  }
+  assert.ok(!writable.includes("data-active"), "nothing is chosen until the reader picks");
+});
+
+test("Jump to live waits until the reader scrolls away from new speech", async () => {
+  const html = await renderChat({ isRecording: true, onQuotePassage: () => {} });
+  assert.ok(!html.includes("Jump to live"));
+  assert.ok(html.includes("Add to notes"), "quotes are available while recording");
+});

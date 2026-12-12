@@ -3274,6 +3274,16 @@
       "linkUrl": "Link address",
       "linkInvalid": "Use a web or email address",
       "askAi": "Ask AI"
+    },
+    "margin": {
+      "liveTranscript": "Live transcript",
+      "addToNotes": "Add to notes",
+      "jumpToLive": "Jump to live",
+      "quoteAdded": "Quote added to your notes",
+      "quoteSpeakerTime": "“{{text}}” — {{speaker}}, {{time}}",
+      "quoteSpeaker": "“{{text}}” — {{speaker}}",
+      "quoteTime": "“{{text}}” — {{time}}",
+      "quoteText": "“{{text}}”"
     }
   },
   "dictionary": {

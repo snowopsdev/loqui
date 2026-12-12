@@ -98,6 +98,15 @@ export default function CommandSearch({
   // With no selection, the first result always leads.
   const [selectedKey, setSelectedKey] = useState<string | number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Streaming in a result can remove the focused row or preview action.
+  // Return to the query before the dialog's focus trap takes over.
+  const restoreQueryOnRemoval = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    return () => {
+      if (node.contains(node.ownerDocument.activeElement))
+        inputRef.current?.focus({ preventScroll: true });
+    };
+  }, []);
   const listRef = useRef<HTMLDivElement>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchVersionRef = useRef(0);
@@ -588,6 +597,7 @@ export default function CommandSearch({
                 conversations.map((conv, idx) => (
                   <button
                     key={conv.id}
+                    ref={restoreQueryOnRemoval}
                     type="button"
                     data-idx={idx}
                     onClick={() => selectConversation(conv)}
@@ -634,6 +644,7 @@ export default function CommandSearch({
                         <button
                           type="button"
                           key={row.key}
+                          ref={restoreQueryOnRemoval}
                           data-idx={idx}
                           data-active={activeIndex === idx}
                           onClick={() => selectRow(row)}
@@ -716,6 +727,7 @@ export default function CommandSearch({
                   hint={described?.hint ?? ""}
                   // Focusing an action also selects its result if it was the implicit first row.
                   onFocus={() => setSelectedKey(row?.key ?? null)}
+                  actionsRef={restoreQueryOnRemoval}
                   onOpen={() => {
                     if (row) selectRow(row);
                   }}

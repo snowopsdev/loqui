@@ -19,6 +19,7 @@ export interface SearchPreviewProps {
   title: string;
   meta: string;
   hint: string;
+  actionsRef: React.Ref<HTMLElement>;
   onFocus: () => void;
   onOpen: () => void;
 }
@@ -60,6 +61,7 @@ export function SearchPreview({
   title,
   meta,
   hint,
+  actionsRef,
   onFocus,
   onOpen,
 }: SearchPreviewProps) {
@@ -271,7 +273,7 @@ export function SearchPreview({
           {status}
           {body}
         </div>
-        <footer className="margin-search__actions" onFocus={onFocus}>
+        <footer ref={actionsRef} className="margin-search__actions" onFocus={onFocus}>
           <button type="button" className="margin-search__action" data-primary onClick={onOpen}>
             <span dir="auto" className="truncate">
               {primary}

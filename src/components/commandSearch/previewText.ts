@@ -71,7 +71,11 @@ export function noteExcerpt(
       const start = Math.max(0, phrase - 1);
       return lines.slice(start, start + max).map((line) => ({
         ...line,
-        ranges: rangesFor(term, line.text),
+        // Keep trailing accents on the same side of the mark as their base letter.
+        ranges: rangesFor(term, line.text).map(([start, end]) => [
+          start,
+          end + (line.text.slice(end).match(/^\p{M}+/u)?.[0].length ?? 0),
+        ]),
       }));
     }
 

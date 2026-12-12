@@ -1,5 +1,5 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
-import { Check, ChevronUp, Square } from "../icons";
+import { AlertTriangle, Check, ChevronUp, Square } from "../icons";
 import { cn } from "../lib/utils";
 import { LevelBars } from "../ui/LevelBars";
 import { LOGO_BAR_SHAPE } from "../ui/levelBarsMath";
@@ -139,7 +139,8 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     !collapseToIdentity &&
     (isRecording || hasLabel || expanded || (isPanel && !waveformOnlyWhileRecording));
   const showWaveformSlot = showCompactPill && !hasLabel;
-  const timed = Boolean(onStop) && isRecording && !isPanel && !agentMode && showCompactPill;
+  const timed =
+    Boolean(onStop) && (isRecording || isUnavailable) && !isPanel && !agentMode && showCompactPill;
   const footprint =
     state === "meeting"
       ? VOICE_PILL_FOOTPRINT[meetingInterrupted ? "meetingInterrupted" : "meeting"]
@@ -286,6 +287,8 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
                 showCompactPill && waveformVisible ? "opacity-100" : "opacity-0"
               )}
             />
+          ) : isUnavailable && showWaveformSlot ? (
+            <AlertTriangle size={16} aria-hidden="true" />
           ) : showWaveformSlot && waveformVisible ? (
             <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
               {REST_HEIGHTS.map((h, i) => (

@@ -88,6 +88,7 @@ export default function AgentDictationPillOverlay() {
     []
   );
   const isRecording = companionState.lifecycle === "recording";
+  const micUnavailable = isRecording && companionState.detail === "unavailable";
   const isProcessing = companionState.lifecycle === "processing";
   const isPreparing = companionState.lifecycle === "preparing";
   const recordingStartedAt = useRecordingStartedAt(isRecording);
@@ -167,11 +168,13 @@ export default function AgentDictationPillOverlay() {
       : LIVE_TRANSCRIPT_ENTRANCE_TIMING.horizontalMs;
   const processingStage = companionState.detail === "cleaning" ? "cleaning" : "transcribing";
   const state = (
-    isProcessing
-      ? processingStage
-      : listeningEntrance.activeState ||
-        voiceActivity.activeState ||
-        (isPreparing ? "processing" : hovered && companionState.interactive ? "hover" : "idle")
+    micUnavailable
+      ? "unavailable"
+      : isProcessing
+        ? processingStage
+        : listeningEntrance.activeState ||
+          voiceActivity.activeState ||
+          (isPreparing ? "processing" : hovered && companionState.interactive ? "hover" : "idle")
   ) as VoicePillState;
   const expanded = isRecording ? listeningEntrance.compactPill : voiceActivity.compactPill;
   // Same liquid cancel as the main pill (App.jsx): footprint targets for the
@@ -211,7 +214,7 @@ export default function AgentDictationPillOverlay() {
     canReopenLiveTranscript,
   });
   const label = isRecording
-    ? t("app.mic.recording")
+    ? t(micUnavailable ? "app.mic.waitingForMicrophone" : "app.mic.recording")
     : isProcessing || isPreparing
       ? t("app.mic.processing")
       : canReopenLiveTranscript
@@ -299,7 +302,7 @@ export default function AgentDictationPillOverlay() {
             phase={liveTranscript.phase as LiveTranscriptPhase}
             recording={isRecording}
             processingStage={processingStage}
-            micUnavailable={companionState.detail === "unavailable"}
+            micUnavailable={micUnavailable}
             recordingStartedAt={recordingStartedAt}
             onStop={stopDictation}
             controlsVisible={liveTranscriptEntrance.controlsVisible}

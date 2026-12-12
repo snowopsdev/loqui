@@ -139,3 +139,22 @@ test("neither placement shows while the recording note itself is open", async (t
   const props = { activeView: "personal-notes", activeNoteId: 7, workspaceActive: true };
   assert.equal(await render(t, { ...props, placement: "inline" }), null);
 });
+
+test("inline: keep a single Stop when the adjacent capture control can stop the meeting", async (t) => {
+  const tree = await render(t, { placement: "inline", hasCaptureStop: true });
+  const controls = React.Children.toArray(tree.props.children.props.children);
+  assert.deepEqual(
+    controls.map((el) => el.props["aria-label"]),
+    ["notes.meetingPill.returnToNote"]
+  );
+});
+
+test("inline: keep Stop locally when the microphone disconnects", async (t) => {
+  const tree = await render(
+    t,
+    { placement: "inline", hasCaptureStop: true },
+    { micCaptureStatus: "unavailable" }
+  );
+  const controls = React.Children.toArray(tree.props.children.props.children);
+  assert.ok(controls.some((el) => el.props["aria-label"] === "notes.editor.stop"));
+});

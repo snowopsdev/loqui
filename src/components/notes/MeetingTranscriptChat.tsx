@@ -1,7 +1,7 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Check, Loader2, ShieldCheck, Sparkles, Users, X } from "../icons";
+import { Check, ChevronDown, FileText, Loader2, ShieldCheck, Sparkles, Users, X } from "../icons";
 import { useStickToBottom } from "../../hooks/useStickToBottom";
 import { Popover, PopoverTrigger, PopoverContent } from "../ui/popover";
 import { Toggle } from "../ui/toggle";
@@ -13,21 +13,12 @@ import {
   resolveSegmentSpeakerName,
   type TranscriptSpeakerStatus,
 } from "../../utils/transcriptSpeakerState";
-
-const BUBBLE_STYLES = {
-  mic: {
-    align: "justify-start",
-    radius: "rounded-es-sm",
-    bg: "bg-primary/60 text-primary-foreground/80",
-    cursor: "bg-primary-foreground/60",
-  },
-  system: {
-    align: "justify-end",
-    radius: "rounded-ee-sm",
-    bg: "bg-surface-2/70 border border-border/70 text-foreground/80",
-    cursor: "bg-foreground/40",
-  },
-} as const;
+import {
+  formatPassageTime,
+  passageStart,
+  selectedTextWithin,
+  type PassageQuote,
+} from "./passageQuote";
 
 // Token diarization hues avoid Agent violet, live orange and alert red (VO-Q15).
 // Speaker names also carry identity, so colour is never the only cue.
@@ -90,52 +81,41 @@ const getSpeakerStateLabel = (state: TranscriptSpeakerStatus, t: (key: string) =
 
 function PartialBubble({
   text,
-  source,
   speakerLabel,
   speakerState,
   t,
 }: {
   text: string;
-  source: "mic" | "system";
   speakerLabel?: string;
   speakerState?: TranscriptSpeakerStatus;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
-  const s = BUBBLE_STYLES[source];
   return (
     <div
-      className={cn("flex", s.align)}
+      className="margin-passage margin-passage-partial border-s-transparent"
       style={{ animation: "agent-message-in var(--motion-fast) var(--motion-ease-enter) both" }}
     >
-      <div className="max-w-[80%] flex flex-col">
-        {speakerLabel && (
-          <div className="mb-0.5 flex items-center gap-1 px-1">
-            <span dir="auto" className="text-[11px] font-medium text-muted-foreground/70">
-              {speakerLabel}
+      {speakerLabel && (
+        <div className="margin-passage-head">
+          <span dir="auto" className="margin-passage-speaker">
+            {speakerLabel}
+          </span>
+          {speakerState === "provisional" && (
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground">
+              <Sparkles size={9} />
+              {getSpeakerStateLabel("provisional", t)}
             </span>
-            {speakerState === "provisional" && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground/70">
-                <Sparkles size={9} />
-                {getSpeakerStateLabel("provisional", t)}
-              </span>
-            )}
-          </div>
-        )}
-        <div
-          className={cn(
-            "px-3 py-1.5 rounded-lg",
-            s.radius,
-            s.bg,
-            "text-[13px] leading-relaxed italic"
           )}
-        >
-          <span dir="auto">{text}</span>
-          <span
-            className={cn("inline-block w-[2px] h-[13px] align-middle ms-0.5", s.cursor)}
-            style={{ animation: "agent-cursor-blink 800ms steps(1) infinite" }}
-          />
         </div>
-      </div>
+      )}
+      <p className="margin-passage-text">
+        <span dir="auto">{text}</span>
+        <span
+          aria-hidden="true"
+          className="margin-passage-cursor"
+          style={{ animation: "agent-cursor-blink 800ms steps(1) infinite" }}
+        />
+      </p>
     </div>
   );
 }
@@ -437,21 +417,23 @@ function SpeakerLabel({
 
   if (hasSuggestion) {
     return (
-      <span className="group inline-flex items-center gap-1 mb-0.5 px-1">
-        <span dir="auto" className="text-[11px] font-medium italic text-muted-foreground/70">
+      <span className="group inline-flex items-center gap-1">
+        <span dir="auto" className="margin-passage-speaker italic text-muted-foreground">
           {segment.suggestedName}
         </span>
         <button
           onClick={() =>
             onConfirm?.(speakerId, segment.suggestedName!, segment.suggestedProfileId!)
           }
-          className="opacity-0 group-hover:opacity-100 p-0.5 rounded transition-opacity cursor-pointer text-muted-foreground hover:text-emerald-500"
+          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded transition-opacity cursor-pointer text-muted-foreground hover:text-emerald-500"
+          aria-label={t("notes.speaker.save")}
         >
           <Check size={12} />
         </button>
         <button
           onClick={() => onDismiss?.(speakerId)}
-          className="opacity-0 group-hover:opacity-100 p-0.5 rounded transition-opacity cursor-pointer text-muted-foreground hover:text-destructive"
+          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded transition-opacity cursor-pointer text-muted-foreground hover:text-destructive"
+          aria-label={t("notes.speaker.cancel")}
         >
           <X size={12} />
         </button>
@@ -472,15 +454,14 @@ function SpeakerLabel({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "inline-flex items-center text-[11px] font-medium mb-0.5 px-1.5 py-0.5 rounded-md outline-none cursor-pointer",
-            "border border-border/70 dark:border-white/20",
-            "hover:bg-foreground/5 hover:border-border/90 dark:hover:border-white/30",
-            "transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-ring",
-            SPEAKER_COLORS[colorIdx],
-            isUnmapped && "border-dashed",
+            "margin-speaker-label outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-ring",
+            isUnmapped && "margin-speaker-label-unmapped",
             speakerState === "provisional" && "italic"
           )}
         >
+          {/* Hue marks identity beside the name; the name itself stays in body ink,
+              which keeps 4.5:1 on the lavender source pane. */}
+          <span aria-hidden="true" className={cn("margin-speaker-dot", SPEAKER_COLORS[colorIdx])} />
           <span dir="auto">{displayLabel}</span>
         </button>
       </PopoverTrigger>
@@ -589,7 +570,12 @@ interface SegmentRowProps {
   isNewest: boolean;
   colorIdx: number;
   isSelected: boolean;
+  isActive: boolean;
   activeName?: string;
+  /** Wall-clock or offset time shown beside the speaker, when known. */
+  time?: string;
+  /** The speaker name a quote carries; placeholder labels are left out. */
+  quoteName?: string;
   matchedProfile?: SpeakerProfileLite;
   speakerProfiles?: SpeakerProfileLite[];
   participants?: Array<{ email: string; displayName: string | null }>;
@@ -603,11 +589,13 @@ interface SegmentRowProps {
   onDismissSuggestion?: (speakerId: string) => void;
   onAttachSpeakerEmail?: (profileId: number, email: string | null) => void;
   onToggleSelect?: (segmentId: string) => void;
+  onActivate?: (segmentId: string) => void;
+  onQuote?: (passage: PassageQuote) => void;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }
 
-// Memoized so live partials (several per second) only re-render the two partial
-// bubbles, not every settled row. Everything a row displays arrives as a prop
+// Memoized so live partials (several per second) only re-render the partial
+// passages, not every settled row. Everything a row displays arrives as a prop
 // whose identity/value only changes when that row's rendering changes. Only the
 // arriving row animates in: a virtualized row remounts whenever it scrolls back
 // into view, so older rows would replay their entrance.
@@ -619,7 +607,10 @@ const SegmentRow = memo(function SegmentRow({
   isNewest,
   colorIdx,
   isSelected,
+  isActive,
   activeName,
+  time,
+  quoteName,
   matchedProfile,
   speakerProfiles,
   participants,
@@ -628,8 +619,12 @@ const SegmentRow = memo(function SegmentRow({
   onDismissSuggestion,
   onAttachSpeakerEmail,
   onToggleSelect,
+  onActivate,
+  onQuote,
   t,
 }: SegmentRowProps) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const textId = useId();
   const hasSpeaker = !!segment.speaker;
   const isOriginallyYou = segment.speaker === "you";
   const isSystemSpeaker = hasSpeaker && !selfSide;
@@ -641,8 +636,8 @@ const SegmentRow = memo(function SegmentRow({
     !matchedProfile.email &&
     !!onAttachSpeakerEmail;
 
-  const labelElement = hasSpeaker && (
-    <div className="flex items-center gap-1">
+  const speakerElement = hasSpeaker ? (
+    <>
       <SpeakerLabel
         speakerId={segment.speaker!}
         segment={segment}
@@ -663,59 +658,83 @@ const SegmentRow = memo(function SegmentRow({
           t={t}
         />
       )}
+    </>
+  ) : selfSide ? (
+    <span className="margin-passage-speaker">{t("notes.speaker.you")}</span>
+  ) : null;
+
+  const quote = () => {
+    if (!onQuote) return;
+    onQuote({
+      text: selectedTextWithin(textRef.current) ?? segment.text,
+      speaker: quoteName,
+      time,
+    });
+  };
+
+  const head = (
+    <div className="margin-passage-head">
+      {speakerElement}
+      {time && <span className="margin-passage-time">{time}</span>}
+      {onQuote && (
+        <button
+          type="button"
+          className="margin-passage-add"
+          // Keep the reader's highlighted words selected until the click lands.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={quote}
+          aria-describedby={textId}
+        >
+          <FileText size={14} aria-hidden="true" />
+          {t("notes.margin.addToNotes")}
+        </button>
+      )}
     </div>
   );
 
   return (
     <div
       className={cn(
-        "group flex flex-col",
-        selfSide ? "items-start" : "items-end",
-        !sameSpeaker && !isFirst && "mt-2",
-        selectable && (selfSide ? "ps-6" : "pe-6")
+        "margin-passage group",
+        !sameSpeaker && !isFirst && "mt-3",
+        isSystemSpeaker ? SPEAKER_BORDER_COLORS[colorIdx] : "border-s-transparent",
+        selectable ? "ps-9" : "ps-3"
       )}
+      data-active={isActive || undefined}
       style={
         isNewest
           ? { animation: "agent-message-in var(--motion-base) var(--motion-ease-enter) both" }
           : undefined
       }
     >
-      {labelElement && !sameSpeaker && labelElement}
-      {labelElement && sameSpeaker && (
+      {!sameSpeaker ? (
+        head
+      ) : (
         <div
           className={cn(
             "grid grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-150 ease-out",
-            "group-hover:grid-rows-[1fr] group-hover:opacity-100 group-hover:pointer-events-auto"
+            "group-hover:grid-rows-[1fr] group-hover:opacity-100 group-hover:pointer-events-auto",
+            "group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 group-focus-within:pointer-events-auto",
+            isActive && "margin-passage-head-open"
           )}
         >
-          <div className="overflow-hidden">{labelElement}</div>
+          <div className="overflow-hidden">{head}</div>
         </div>
       )}
-      <div className="relative max-w-[80%]">
-        <div
-          className={cn(
-            "px-3 py-1.5 cursor-default transition-colors",
-            "text-[13px] leading-relaxed",
-            selfSide
-              ? cn(
-                  "bg-primary/90 text-primary-foreground",
-                  sameSpeaker ? "rounded-lg rounded-ss-sm" : "rounded-lg rounded-es-sm"
-                )
-              : cn(
-                  "bg-surface-2 border border-border/70 text-foreground",
-                  sameSpeaker ? "rounded-lg rounded-se-sm" : "rounded-lg rounded-ee-sm",
-                  isSystemSpeaker && cn("border-s-2", SPEAKER_BORDER_COLORS[colorIdx])
-                ),
-            isSelected && "ring-2 ring-primary/60"
-          )}
+      <div className="relative">
+        <p
+          id={textId}
+          ref={textRef}
+          className={cn("margin-passage-text", isSelected && "ring-2 ring-primary/60")}
+          onClick={() => onActivate?.(segment.id)}
         >
           <span dir="auto">{segment.text}</span>
-        </div>
+        </p>
         {selectable && (
           <SelectCheckbox
             isSelected={isSelected}
             onToggle={() => onToggleSelect?.(segment.id)}
-            className={cn("absolute top-1.5", selfSide ? "-start-6" : "-end-6")}
+            className="absolute top-0.5 -start-6"
           />
         )}
       </div>
@@ -750,6 +769,8 @@ interface MeetingTranscriptChatProps {
   onDismissSuggestion?: (speakerId: string) => void;
   onAttachSpeakerEmail?: (profileId: number, email: string | null) => void;
   onToggleSelect?: (segmentId: string) => void;
+  /** Offers "Add to notes" on each passage; omitted while the note is read-only. */
+  onQuotePassage?: (passage: PassageQuote) => void;
   contentClassName?: string;
 }
 
@@ -775,23 +796,31 @@ export function MeetingTranscriptChat({
   onDismissSuggestion,
   onAttachSpeakerEmail,
   onToggleSelect,
+  onQuotePassage,
   contentClassName,
 }: MeetingTranscriptChatProps) {
   const { t } = useTranslation();
+  // The passage the reader chose; it stays marked while new speech arrives.
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const hasContent = segments.length > 0 || Boolean(micPartial) || Boolean(systemPartial);
   // The scroller mounts only once content exists, and a recording opens with
   // partials before its first final segment — the follow effect must re-run on
   // that mount too, or it runs against a null node and never attaches its
   // resize observer.
   const followDep = useMemo(() => ({ segments, hasContent }), [segments, hasContent]);
+  const [following, setFollowing] = useState(true);
   const {
     scrollRef,
+    resumeFollowing,
     handleScroll,
     handleWheel,
     handleTouchStart,
     handleTouchMove,
     handleTouchEnd,
-  } = useStickToBottom<HTMLDivElement>(followDep);
+  } = useStickToBottom<HTMLDivElement>(followDep, {
+    enabled: Boolean(isRecording),
+    onFollowChange: setFollowing,
+  });
 
   // Rows are keyed by segment id, not index: segments are inserted by timestamp
   // and retracted mid-list, which would misalign an index-keyed size cache.
@@ -804,6 +833,16 @@ export function MeetingTranscriptChat({
     overscan: 8,
   });
   const totalSize = virtualizer.getTotalSize();
+  // A single scrollTop write lands short when the newly visible rows replace
+  // estimates with measured heights. Let the virtualizer follow its end target
+  // through those measurements, including a partial and the bottom padding.
+  const jumpToLive = useCallback(() => {
+    resumeFollowing();
+    virtualizer.scrollToEnd();
+  }, [resumeFollowing, virtualizer]);
+  useLayoutEffect(() => {
+    if (isRecording && hasContent) jumpToLive();
+  }, [isRecording, hasContent, jumpToLive]);
 
   const systemPartialSpeakerLabel =
     systemPartialSpeakerName ||
@@ -818,14 +857,14 @@ export function MeetingTranscriptChat({
 
   // Per-segment derivations hoisted out of the row map: rows receive them as
   // stable props, so partial ticks (which change neither input) skip every row.
-  const rowMeta = useMemo(
-    () =>
-      segments.map((segment) => ({
-        key: getEffectiveSpeakerKey(segment, speakerMappings),
-        activeName: resolveSegmentSpeakerName(segment, speakerMappings),
-      })),
-    [segments, speakerMappings]
-  );
+  const rowMeta = useMemo(() => {
+    const start = passageStart(segments);
+    return segments.map((segment) => ({
+      key: getEffectiveSpeakerKey(segment, speakerMappings),
+      activeName: resolveSegmentSpeakerName(segment, speakerMappings),
+      time: formatPassageTime(segment.timestamp, start),
+    }));
+  }, [segments, speakerMappings]);
 
   const colorByKey = useMemo(() => {
     const map = new Map<string, number>();
@@ -889,7 +928,7 @@ export function MeetingTranscriptChat({
     !userTouchedStepper;
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="relative h-full flex flex-col">
       {consentNotice}
       {(isRecording || isDiarizing) && (
         <div className={cn("shrink-0 px-4 mb-1.5", contentClassName)}>
@@ -986,7 +1025,14 @@ export function MeetingTranscriptChat({
               const segment = segments[i];
               const selfSide = isSelfSide(segment);
               const isSystemSpeaker = !!segment.speaker && !selfSide;
-              const { key, activeName } = rowMeta[i];
+              const { key, activeName, time } = rowMeta[i];
+              const mappedName = segment.speaker ? speakerMappings?.[segment.speaker] : undefined;
+              const quoteName =
+                activeName &&
+                !selfSide &&
+                (activeName === mappedName || !segment.speakerIsPlaceholder)
+                  ? activeName
+                  : undefined;
               return (
                 <div
                   key={segment.id}
@@ -996,7 +1042,7 @@ export function MeetingTranscriptChat({
                   style={{
                     position: "absolute",
                     top: 0,
-                    left: 0,
+                    insetInlineStart: 0,
                     width: "100%",
                     transform: `translateY(${virtualItem.start}px)`,
                   }}
@@ -1009,7 +1055,10 @@ export function MeetingTranscriptChat({
                     isNewest={i === segments.length - 1}
                     colorIdx={isSystemSpeaker ? (colorByKey.get(key) ?? 0) : 0}
                     isSelected={selectedSegmentIds?.has(segment.id) ?? false}
+                    isActive={activeSegmentId === segment.id}
                     activeName={activeName}
+                    time={time}
+                    quoteName={quoteName}
                     matchedProfile={activeName ? profilesByName.get(activeName) : undefined}
                     speakerProfiles={speakerProfiles}
                     participants={participants}
@@ -1018,6 +1067,8 @@ export function MeetingTranscriptChat({
                     onDismissSuggestion={onDismissSuggestion}
                     onAttachSpeakerEmail={onAttachSpeakerEmail}
                     onToggleSelect={onToggleSelect}
+                    onActivate={setActiveSegmentId}
+                    onQuote={onQuotePassage}
                     t={t}
                   />
                 </div>
@@ -1039,7 +1090,6 @@ export function MeetingTranscriptChat({
                   <PartialBubble
                     key={source}
                     text={text}
-                    source={source}
                     speakerLabel={speakerLabel}
                     speakerState={source === "system" ? systemPartialSpeakerState : undefined}
                     t={t}
@@ -1049,6 +1099,12 @@ export function MeetingTranscriptChat({
           </div>
         </div>
       </div>
+      {isRecording && !following && (
+        <button type="button" className="margin-jump-live" onClick={jumpToLive}>
+          {t("notes.margin.jumpToLive")}
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

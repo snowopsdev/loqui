@@ -39,6 +39,8 @@ interface ChatInputProps {
   className?: string;
   /** Offer a mic when the input is empty; recordings transcribe into the input. */
   voiceDraft?: boolean;
+  /** "margin" draws the paper pill styled by Chat's Margin stylesheet. */
+  surface?: "glass" | "margin";
 }
 
 function RecordingIndicator() {
@@ -85,6 +87,7 @@ export function ChatInput({
   placeholder,
   className,
   voiceDraft = false,
+  surface = "glass",
 }: ChatInputProps) {
   const workspaceActive = useWorkspaceActive();
   const active = hostActive && workspaceActive;
@@ -282,9 +285,12 @@ export function ChatInput({
       <div
         className={cn(
           "flex items-end gap-2 min-h-11 ps-4 pe-1.5 py-1.5 rounded-[22px]",
-          GLASS_SURFACE,
-          "border border-black/10 dark:border-white/14",
-          "transition-all duration-200",
+          surface === "margin"
+            ? "margin-chat__composer"
+            : [
+                GLASS_SURFACE,
+                "border border-black/10 dark:border-white/14 transition-all duration-200",
+              ],
           (isIdle || isBusy) && "focus-within:ring-2 focus-within:ring-ring"
         )}
       >
@@ -381,8 +387,8 @@ export function ChatInput({
               onKeyDown={handleKeyDown}
               autoFocus={active && autoFocus}
               placeholder={placeholder ?? t("agentMode.input.typeMessage")}
+              aria-label={placeholder ?? t("agentMode.input.typeMessage")}
               className={cn(
-                "focus-visible:ring-2 focus-visible:ring-ring",
                 "input-inline flex-1 resize-none outline-none bg-transparent caret-primary",
                 "text-ui leading-5 text-foreground placeholder:text-muted-foreground",
                 "min-w-0 py-1.5 px-0"

@@ -16,12 +16,16 @@ import {
 const PIN_THRESHOLD_PX = 40;
 
 interface StickToBottomOptions {
+  /** Completed transcripts are documents. Resizing them must preserve the reading position. */
+  enabled?: boolean;
   /** While true the scroller resets to the top and re-pins (e.g. cleared content). */
   resetToTop?: boolean;
+  onFollowChange?: (following: boolean) => void;
 }
 
 interface StickToBottomResult<T extends HTMLElement> {
   scrollRef: RefObject<T | null>;
+  resumeFollowing: () => void;
   handleScroll: () => void;
   handleWheel: (event: WheelEvent<T>) => void;
   handleTouchStart: (event: TouchEvent<T>) => void;
@@ -50,7 +54,7 @@ function isReaderGesture(node: HTMLElement, target: EventTarget | null): boolean
  */
 export function useStickToBottom<T extends HTMLElement>(
   dep: unknown,
-  { resetToTop = false }: StickToBottomOptions = {}
+  { enabled = true, resetToTop = false, onFollowChange }: StickToBottomOptions = {}
 ): StickToBottomResult<T> {
   const scrollRef = useRef<T>(null);
   const followerRef = useRef<ScrollFollowController | null>(null);
@@ -61,11 +65,24 @@ export function useStickToBottom<T extends HTMLElement>(
     });
   }
 
+  const resumeFollowing = useCallback(() => {
+    followerRef.current?.follow();
+    onFollowChange?.(true);
+  }, [onFollowChange]);
+
+  const leaveBottom = useCallback(() => {
+    const follower = followerRef.current;
+    if (!enabled || !follower) return;
+    const wasFollowing = follower.isFollowing();
+    follower.leaveBottom();
+    if (wasFollowing) onFollowChange?.(false);
+  }, [enabled, onFollowChange]);
+
   useLayoutEffect(() => {
     const node = scrollRef.current;
-    if (!node) return;
+    if (!node || !enabled) return;
     if (resetToTop) {
-      followerRef.current?.follow();
+      resumeFollowing();
       node.scrollTop = 0;
       return;
     }
@@ -78,35 +95,44 @@ export function useStickToBottom<T extends HTMLElement>(
     ro.observe(node);
     if (content) ro.observe(content);
     return () => ro.disconnect();
-  }, [dep, resetToTop]);
+  }, [dep, enabled, resetToTop, resumeFollowing]);
 
   const handleScroll = useCallback(() => {
     const node = scrollRef.current;
-    if (!node) return;
-    followerRef.current?.update(node);
-  }, []);
+    const follower = followerRef.current;
+    if (!node || !enabled || !follower) return;
+    const before = follower.isFollowing();
+    const following = follower.update(node);
+    if (following !== before) onFollowChange?.(following);
+  }, [enabled, onFollowChange]);
 
-  const handleWheel = useCallback((event: WheelEvent<T>) => {
-    const node = scrollRef.current;
-    if (event.deltaY < 0 && node && isReaderGesture(node, event.target)) {
-      followerRef.current?.leaveBottom();
-    }
-  }, []);
+  const handleWheel = useCallback(
+    (event: WheelEvent<T>) => {
+      const node = scrollRef.current;
+      if (event.deltaY < 0 && node && isReaderGesture(node, event.target)) {
+        leaveBottom();
+      }
+    },
+    [leaveBottom]
+  );
 
   const handleTouchStart = useCallback((event: TouchEvent<T>) => {
     touchYRef.current = event.touches[0]?.clientY ?? null;
   }, []);
 
-  const handleTouchMove = useCallback((event: TouchEvent<T>) => {
-    const nextY = event.touches[0]?.clientY;
-    const previousY = touchYRef.current;
-    if (nextY == null) return;
-    const node = scrollRef.current;
-    if (previousY != null && nextY > previousY && node && isReaderGesture(node, event.target)) {
-      followerRef.current?.leaveBottom();
-    }
-    touchYRef.current = nextY;
-  }, []);
+  const handleTouchMove = useCallback(
+    (event: TouchEvent<T>) => {
+      const nextY = event.touches[0]?.clientY;
+      const previousY = touchYRef.current;
+      if (nextY == null) return;
+      const node = scrollRef.current;
+      if (previousY != null && nextY > previousY && node && isReaderGesture(node, event.target)) {
+        leaveBottom();
+      }
+      touchYRef.current = nextY;
+    },
+    [leaveBottom]
+  );
 
   const handleTouchEnd = useCallback(() => {
     touchYRef.current = null;
@@ -114,6 +140,7 @@ export function useStickToBottom<T extends HTMLElement>(
 
   return {
     scrollRef,
+    resumeFollowing,
     handleScroll,
     handleWheel,
     handleTouchStart,

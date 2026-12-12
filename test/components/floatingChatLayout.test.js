@@ -236,3 +236,19 @@ test("upward wheel over chrome outside the scroller keeps following", async () =
 
   harness.cleanup();
 });
+
+test("opening chat preserves a reader's place and the top of a short note", async () => {
+  const { observeFloatingChatLayout } = await load();
+  for (const [height, top] of [
+    [2000, 420],
+    [300, 0],
+  ]) {
+    const scroller = createElement({ scrollHeight: height, scrollTop: top, clientHeight: 300 });
+    const h = createLayoutHarness(observeFloatingChatLayout, { scroller });
+    scroller.clientHeight = 150;
+    h.resizeCallback();
+    for (const callback of h.scheduledFrames.values()) callback();
+    assert.equal(scroller.scrollTop, top);
+    h.cleanup();
+  }
+});

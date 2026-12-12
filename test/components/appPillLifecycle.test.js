@@ -494,7 +494,11 @@ test("App retains original destinations through audio, banked consumption/busy, 
       .onMouseEnter()
   );
   assert.equal(pause, 1);
-  const caption = tree.find((n) => n.attributes?.class === "pill-caption");
+  const caption = tree.find((n) =>
+    String(n.attributes?.class ?? "")
+      .split(/\s+/)
+      .includes("pill-caption")
+  );
   assert.equal(caption.attributes.tabindex, "0", "receiver overflow is keyboard reachable");
   assert.equal(
     globalThis.__pillAppInput.captionRef.current,

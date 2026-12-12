@@ -51,6 +51,36 @@ test("a deep link opens a note older than the first page, and the editor can rea
   assert.equal(store.getActiveFolderIdValue(), 2);
 });
 
+test("creating a note from Home still opens it when the uncached read outlives Home", async (t) => {
+  const { createNoteFromDictation } = await import("../../src/components/home/dictationNote.ts");
+  const read = deferred();
+  const { store } = await loadStore(t, { getNote: () => read.promise });
+  await store.initializeNotesTree();
+  const saves = [];
+  let onHome = true;
+  let opening;
+  await createNoteFromDictation({
+    text: "Remember the **milk**",
+    untitled: "Untitled",
+    saveNote: async (...args) => {
+      saves.push(args);
+      return { success: true, note: note(999) };
+    },
+    isEligible: () => onHome,
+    openNote: (id, options) => {
+      opening = store.openNoteById(id, options);
+      onHome = false;
+    },
+  });
+  // A null folder and space resolve to the private space's default folder.
+  assert.deepEqual(saves, [
+    ["Remember the **milk**", "Remember the \\*\\*milk\\*\\*", "personal", null, null, null, null],
+  ]);
+  read.resolve(note(999));
+  assert.equal(await opening, "opened");
+  assert.equal(store.getActiveNoteIdValue(), 999);
+});
+
 test("a note in an already-cached container opens without refetching", async (t) => {
   const { store, calls } = await loadStore(t);
   await store.initializeNotesTree();

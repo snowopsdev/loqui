@@ -14,15 +14,17 @@ import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";
 import { SettingsPanel, SettingsPanelRow, SettingsRow } from "./ui/SettingsSection";
 import { Toggle } from "./ui/toggle";
 
+import "./margin-tools.css";
+
 import appleCalendarIcon from "../assets/icons/apple-calendar.svg";
 import googleCalendarIcon from "../assets/icons/google-calendar.svg";
 import microsoftCalendarIcon from "../assets/icons/microsoft-calendar.svg";
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-caption font-medium uppercase tracking-wider text-muted-foreground mb-2 ps-1">
-      {children}
-    </div>
+    <h2 className="margin-tool-label margin-tool-flush">
+      <span>{children}</span>
+    </h2>
   );
 }
 
@@ -342,181 +344,186 @@ export default function IntegrationsView() {
   }, [isMac, setAppleCalendarConnected]);
 
   return (
-    <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 py-6 space-y-5")}>
-      <p className="text-caption text-muted-foreground">{t("integrations.description")}</p>
+    <div className="margin-tool min-h-full">
+      <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "margin-tool-page space-y-6")}>
+        <header>
+          <h1 className="margin-tool-title">{t("integrations.title")}</h1>
+          <p className="margin-tool-subtitle">{t("integrations.description")}</p>
+        </header>
 
-      <div>
-        <SectionLabel>{t("integrations.sections.calendar")}</SectionLabel>
-        <SettingsPanel>
-          <ProviderRow
-            icon={googleCalendarIcon}
-            i18nKey="integrations.googleCalendar"
-            connected={hasAccounts}
-            isConnecting={isConnecting}
-            onConnect={handleConnect}
-          />
-          <CalendarAccountRows
-            i18nKey="integrations.googleCalendar"
-            accounts={gcalAccounts}
-            disconnectingEmail={disconnectingEmail}
-            onUnlink={setConfirmDisconnectEmail}
-            primaryOnly={gcalPrimaryOnly}
-            onPrimaryOnlyChange={setGcalPrimaryOnly}
-            isConnecting={isConnecting}
-            onAddAnother={handleConnect}
-          />
-
-          <ProviderRow
-            icon={microsoftCalendarIcon}
-            i18nKey="integrations.microsoftCalendar"
-            connected={mcalAccounts.length > 0}
-            isConnecting={isMsConnecting}
-            onConnect={handleMicrosoftConnect}
-          />
-          <CalendarAccountRows
-            i18nKey="integrations.microsoftCalendar"
-            accounts={mcalAccounts}
-            disconnectingEmail={msDisconnectingEmail}
-            onUnlink={setConfirmMsDisconnectEmail}
-            primaryOnly={mcalPrimaryOnly}
-            onPrimaryOnlyChange={setMcalPrimaryOnly}
-            isConnecting={isMsConnecting}
-            onAddAnother={handleMicrosoftConnect}
-          />
-
-          {isMac && (
+        <div>
+          <SectionLabel>{t("integrations.sections.calendar")}</SectionLabel>
+          <SettingsPanel className="margin-tool-panel">
             <ProviderRow
-              icon={appleCalendarIcon}
-              i18nKey="integrations.appleCalendar"
-              connected={appleCalendarConnected}
-              isConnecting={isAppleConnecting}
-              onConnect={handleAppleConnect}
+              icon={googleCalendarIcon}
+              i18nKey="integrations.googleCalendar"
+              connected={hasAccounts}
+              isConnecting={isConnecting}
+              onConnect={handleConnect}
             />
-          )}
+            <CalendarAccountRows
+              i18nKey="integrations.googleCalendar"
+              accounts={gcalAccounts}
+              disconnectingEmail={disconnectingEmail}
+              onUnlink={setConfirmDisconnectEmail}
+              primaryOnly={gcalPrimaryOnly}
+              onPrimaryOnlyChange={setGcalPrimaryOnly}
+              isConnecting={isConnecting}
+              onAddAnother={handleConnect}
+            />
 
-          {isMac && appleCalendarConnected && (
-            <SettingsPanelRow>
-              <div className="group flex items-center gap-3 ps-12">
-                <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="text-xs text-muted-foreground truncate flex-1">
-                  {appleSourceNames.join(" · ")}
-                </span>
-                <button
-                  onClick={() => setConfirmAppleDisconnect(true)}
-                  className="focus-visible:ring-2 focus-visible:ring-ring opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-[opacity,color,background-color]"
-                  aria-label={t("integrations.appleCalendar.disconnect")}
-                >
-                  <Unlink className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </SettingsPanelRow>
-          )}
-        </SettingsPanel>
-      </div>
+            <ProviderRow
+              icon={microsoftCalendarIcon}
+              i18nKey="integrations.microsoftCalendar"
+              connected={mcalAccounts.length > 0}
+              isConnecting={isMsConnecting}
+              onConnect={handleMicrosoftConnect}
+            />
+            <CalendarAccountRows
+              i18nKey="integrations.microsoftCalendar"
+              accounts={mcalAccounts}
+              disconnectingEmail={msDisconnectingEmail}
+              onUnlink={setConfirmMsDisconnectEmail}
+              primaryOnly={mcalPrimaryOnly}
+              onPrimaryOnlyChange={setMcalPrimaryOnly}
+              isConnecting={isMsConnecting}
+              onAddAnother={handleMicrosoftConnect}
+            />
 
-      {!hasAccounts && (
-        <div className="rounded-lg border border-border/70 dark:border-border-subtle/60 bg-muted/20 dark:bg-surface-2/30 p-4 flex items-start gap-3">
-          <Info size={15} className="text-link shrink-0 mt-0.5" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-foreground/80">
-              {t("integrations.notABot.title")}
-            </p>
-            <p className="text-caption text-muted-foreground mt-0.5 leading-relaxed">
-              {t("integrations.notABot.description")}
-            </p>
-          </div>
+            {isMac && (
+              <ProviderRow
+                icon={appleCalendarIcon}
+                i18nKey="integrations.appleCalendar"
+                connected={appleCalendarConnected}
+                isConnecting={isAppleConnecting}
+                onConnect={handleAppleConnect}
+              />
+            )}
+
+            {isMac && appleCalendarConnected && (
+              <SettingsPanelRow>
+                <div className="group flex items-center gap-3 ps-12">
+                  <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-xs text-muted-foreground truncate flex-1">
+                    {appleSourceNames.join(" · ")}
+                  </span>
+                  <button
+                    onClick={() => setConfirmAppleDisconnect(true)}
+                    className="focus-visible:ring-2 focus-visible:ring-ring opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-[opacity,color,background-color]"
+                    aria-label={t("integrations.appleCalendar.disconnect")}
+                  >
+                    <Unlink className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </SettingsPanelRow>
+            )}
+          </SettingsPanel>
         </div>
-      )}
 
-      <ConfirmDialog
-        open={!!confirmDisconnectEmail}
-        onOpenChange={(open) => {
-          if (!open) setConfirmDisconnectEmail(null);
-        }}
-        title={
-          <BidiInterpolatedText
-            text={t("integrations.googleCalendar.disconnectConfirm", {
-              email: BIDI_VALUE_TOKEN,
-            })}
-            value={confirmDisconnectEmail}
-          />
-        }
-        description={t("integrations.googleCalendar.disconnectDescription")}
-        confirmText={t("integrations.googleCalendar.disconnect")}
-        variant="destructive"
-        onConfirm={() => {
-          if (confirmDisconnectEmail) handleDisconnect(confirmDisconnectEmail);
-        }}
-      />
+        {!hasAccounts && (
+          <div className="margin-tool-source flex items-start gap-3">
+            <Info size={15} className="text-link shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                {t("integrations.notABot.title")}
+              </p>
+              <p className="text-caption text-muted-foreground mt-0.5 leading-relaxed">
+                {t("integrations.notABot.description")}
+              </p>
+            </div>
+          </div>
+        )}
 
-      <ConfirmDialog
-        open={!!confirmMsDisconnectEmail}
-        onOpenChange={(open) => {
-          if (!open) setConfirmMsDisconnectEmail(null);
-        }}
-        title={
-          <BidiInterpolatedText
-            text={t("integrations.microsoftCalendar.disconnectConfirm", {
-              email: BIDI_VALUE_TOKEN,
-            })}
-            value={confirmMsDisconnectEmail}
-          />
-        }
-        description={t("integrations.microsoftCalendar.disconnectDescription")}
-        confirmText={t("integrations.microsoftCalendar.disconnect")}
-        variant="destructive"
-        onConfirm={() => {
-          if (confirmMsDisconnectEmail) handleMicrosoftDisconnect(confirmMsDisconnectEmail);
-        }}
-      />
+        <ConfirmDialog
+          open={!!confirmDisconnectEmail}
+          onOpenChange={(open) => {
+            if (!open) setConfirmDisconnectEmail(null);
+          }}
+          title={
+            <BidiInterpolatedText
+              text={t("integrations.googleCalendar.disconnectConfirm", {
+                email: BIDI_VALUE_TOKEN,
+              })}
+              value={confirmDisconnectEmail}
+            />
+          }
+          description={t("integrations.googleCalendar.disconnectDescription")}
+          confirmText={t("integrations.googleCalendar.disconnect")}
+          variant="destructive"
+          onConfirm={() => {
+            if (confirmDisconnectEmail) handleDisconnect(confirmDisconnectEmail);
+          }}
+        />
 
-      <ConfirmDialog
-        open={showPermissionDialog}
-        onOpenChange={setShowPermissionDialog}
-        title={t("integrations.googleCalendar.systemAudioRequired")}
-        description={t("integrations.googleCalendar.systemAudioDescription")}
-        confirmText={
-          systemAudio.mode === "native"
-            ? t("integrations.googleCalendar.openSettings")
-            : t("onboarding.permissions.grantAccess")
-        }
-        onConfirm={systemAudio.mode === "native" ? systemAudio.openSettings : systemAudio.request}
-      />
+        <ConfirmDialog
+          open={!!confirmMsDisconnectEmail}
+          onOpenChange={(open) => {
+            if (!open) setConfirmMsDisconnectEmail(null);
+          }}
+          title={
+            <BidiInterpolatedText
+              text={t("integrations.microsoftCalendar.disconnectConfirm", {
+                email: BIDI_VALUE_TOKEN,
+              })}
+              value={confirmMsDisconnectEmail}
+            />
+          }
+          description={t("integrations.microsoftCalendar.disconnectDescription")}
+          confirmText={t("integrations.microsoftCalendar.disconnect")}
+          variant="destructive"
+          onConfirm={() => {
+            if (confirmMsDisconnectEmail) handleMicrosoftDisconnect(confirmMsDisconnectEmail);
+          }}
+        />
 
-      <ConfirmDialog
-        open={confirmAppleDisconnect}
-        onOpenChange={setConfirmAppleDisconnect}
-        title={t("integrations.appleCalendar.disconnectConfirm")}
-        description={t("integrations.appleCalendar.disconnectDescription")}
-        confirmText={t("integrations.appleCalendar.disconnect")}
-        variant="destructive"
-        onConfirm={handleAppleDisconnect}
-      />
+        <ConfirmDialog
+          open={showPermissionDialog}
+          onOpenChange={setShowPermissionDialog}
+          title={t("integrations.googleCalendar.systemAudioRequired")}
+          description={t("integrations.googleCalendar.systemAudioDescription")}
+          confirmText={
+            systemAudio.mode === "native"
+              ? t("integrations.googleCalendar.openSettings")
+              : t("onboarding.permissions.grantAccess")
+          }
+          onConfirm={systemAudio.mode === "native" ? systemAudio.openSettings : systemAudio.request}
+        />
 
-      <ConfirmDialog
-        open={appleConnectError === "denied"}
-        onOpenChange={(open) => !open && setAppleConnectError(null)}
-        title={t("integrations.appleCalendar.permissionDenied")}
-        description={t("integrations.appleCalendar.permissionDeniedDescription")}
-        confirmText={t("integrations.appleCalendar.openSettings")}
-        onConfirm={() => window.electronAPI?.openCalendarPrivacySettings?.()}
-      />
+        <ConfirmDialog
+          open={confirmAppleDisconnect}
+          onOpenChange={setConfirmAppleDisconnect}
+          title={t("integrations.appleCalendar.disconnectConfirm")}
+          description={t("integrations.appleCalendar.disconnectDescription")}
+          confirmText={t("integrations.appleCalendar.disconnect")}
+          variant="destructive"
+          onConfirm={handleAppleDisconnect}
+        />
 
-      <AlertDialog
-        open={appleConnectError === "failed"}
-        onOpenChange={(open) => !open && setAppleConnectError(null)}
-        title={t("integrations.appleCalendar.connectFailed")}
-        description={t("integrations.appleCalendar.connectFailedDescription")}
-        onOk={() => {}}
-      />
+        <ConfirmDialog
+          open={appleConnectError === "denied"}
+          onOpenChange={(open) => !open && setAppleConnectError(null)}
+          title={t("integrations.appleCalendar.permissionDenied")}
+          description={t("integrations.appleCalendar.permissionDeniedDescription")}
+          confirmText={t("integrations.appleCalendar.openSettings")}
+          onConfirm={() => window.electronAPI?.openCalendarPrivacySettings?.()}
+        />
 
-      <AlertDialog
-        open={!!oauthErrorKey}
-        onOpenChange={(open) => !open && setOauthErrorKey(null)}
-        title={oauthErrorKey ? t(`${oauthErrorKey}.connectFailed`) : ""}
-        description={oauthErrorKey ? t(`${oauthErrorKey}.connectFailedDescription`) : ""}
-        onOk={() => {}}
-      />
+        <AlertDialog
+          open={appleConnectError === "failed"}
+          onOpenChange={(open) => !open && setAppleConnectError(null)}
+          title={t("integrations.appleCalendar.connectFailed")}
+          description={t("integrations.appleCalendar.connectFailedDescription")}
+          onOk={() => {}}
+        />
+
+        <AlertDialog
+          open={!!oauthErrorKey}
+          onOpenChange={(open) => !open && setOauthErrorKey(null)}
+          title={oauthErrorKey ? t(`${oauthErrorKey}.connectFailed`) : ""}
+          description={oauthErrorKey ? t(`${oauthErrorKey}.connectFailedDescription`) : ""}
+          onOk={() => {}}
+        />
+      </div>
     </div>
   );
 }

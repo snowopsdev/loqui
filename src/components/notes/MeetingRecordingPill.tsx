@@ -16,6 +16,8 @@ interface MeetingRecordingPillProps {
    * when no top bar is on screen to hold it.
    */
   placement?: "inline" | "floating";
+  /** The adjacent capture control already stops this meeting. */
+  hasCaptureStop?: boolean;
   activeView: string;
   activeNoteId: number | null;
   onReturnToNote: () => void;
@@ -27,6 +29,7 @@ const truncateTitle = (title: string) =>
 export default function MeetingRecordingPill({
   workspaceActive = true,
   placement = "floating",
+  hasCaptureStop = false,
   activeView,
   activeNoteId,
   onReturnToNote,
@@ -129,23 +132,25 @@ export default function MeetingRecordingPill({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={handleStop}
-          disabled={isStopping}
-          aria-label={stopLabel}
-          title={stopLabel}
-          className={cn(
-            "flex shrink-0 items-center justify-center w-7 h-7 rounded-lg",
-            "transition-colors duration-(--motion-fast)",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/30",
-            isStopping
-              ? "bg-primary/6 text-primary/40 cursor-not-allowed"
-              : "bg-primary/10 hover:bg-primary/18 active:bg-primary/25 text-primary"
-          )}
-        >
-          <Square size={12} fill="currentColor" />
-        </button>
+        {(!inline || !hasCaptureStop || isWaitingForMic) && (
+          <button
+            type="button"
+            onClick={handleStop}
+            disabled={isStopping}
+            aria-label={stopLabel}
+            title={stopLabel}
+            className={cn(
+              "flex shrink-0 items-center justify-center w-7 h-7 rounded-lg",
+              "transition-colors duration-(--motion-fast)",
+              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/30",
+              isStopping
+                ? "bg-primary/6 text-primary/40 cursor-not-allowed"
+                : "bg-primary/10 hover:bg-primary/18 active:bg-primary/25 text-primary"
+            )}
+          >
+            <Square size={12} fill="currentColor" />
+          </button>
+        )}
       </div>
     </div>
   );

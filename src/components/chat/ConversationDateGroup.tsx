@@ -8,8 +8,8 @@ export default function ConversationDateGroup({ label }: ConversationDateGroupPr
   return (
     <div
       className={cn(
-        "px-3 pt-3 pb-1",
-        "text-caption font-semibold text-muted-foreground uppercase tracking-wider",
+        "margin-chat__group px-3 pt-3 pb-1",
+        "text-caption text-muted-foreground",
         "select-none"
       )}
     >

@@ -1,5 +1,6 @@
 import { useWorkspaceActive } from "../hooks/useWorkspaceActive";
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
+import "./commandSearch/marginSearch.css";
 import { useTranslation } from "react-i18next";
 import { useUiLocale } from "../hooks/useUiLocale";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -25,6 +26,7 @@ import {
   resolvePaletteSelection,
   type PaletteRow,
 } from "./commandSearch/paletteSections";
+import { SearchPreview } from "./commandSearch/SearchPreview";
 import { highlightSegments, type MatchRange } from "../lib/fuzzyMatch";
 import { shortcutHint } from "../lib/workspaceShortcuts";
 import { showHomeQuery } from "../stores/homeViewStore";
@@ -92,15 +94,38 @@ export default function CommandSearch({
   const [scopeSpaceId, setScopeSpaceId] = useState<number | null>(null);
   const [paletteChats, setPaletteChats] = useState<ConversationResult[]>([]);
   const [conversations, setConversations] = useState<ConversationResult[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  // Only explicit selections stick as independently loaded sections arrive.
+  // With no selection, the first result always leads.
+  const [selectedKey, setSelectedKey] = useState<string | number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Streaming in a result can remove the focused row or preview action.
+  // Return to the query before the dialog's focus trap takes over.
+  const restoreQueryOnRemoval = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    return () => {
+      if (node.contains(node.ownerDocument.activeElement))
+        inputRef.current?.focus({ preventScroll: true });
+    };
+  }, []);
   const listRef = useRef<HTMLDivElement>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchVersionRef = useRef(0);
   const isConversationsMode = mode === "conversations";
+  // A hidden preview would still parse the complete transcript on every
+  // keystroke. Only mount it at the same breakpoint as the second pane.
+  const narrowQuery = useMemo(
+    () => (typeof window === "undefined" ? undefined : window.matchMedia?.("(width < 960px)")),
+    []
+  );
+  const [narrow, setNarrow] = useState(() => Boolean(narrowQuery?.matches));
+  useEffect(() => {
+    if (!narrowQuery) return;
+    const update = () => setNarrow(narrowQuery.matches);
+    narrowQuery.addEventListener("change", update);
+    return () => narrowQuery.removeEventListener("change", update);
+  }, [narrowQuery]);
+  const hasPreview = !isConversationsMode && !narrow;
   const [prevOpen, setPrevOpen] = useState(open);
-  const [prevNotes, setPrevNotes] = useState(notes);
-  const [prevQuery, setPrevQuery] = useState(query);
 
   useEffect(() => {
     if (isConversationsMode) return;
@@ -121,7 +146,7 @@ export default function CommandSearch({
     if (isConversationsMode) setConversations([]);
     setQuery("");
     setScopeSpaceId(null);
-    setSelectedIndex(0);
+    setSelectedKey(null);
   } else if (open !== prevOpen) {
     setPrevOpen(open);
   }
@@ -197,6 +222,7 @@ export default function CommandSearch({
                 id: c.id,
                 title: c.title || t("chat.untitled"),
                 updated_at: c.updated_at,
+                last_message: c.last_message,
               }))
             );
         })
@@ -212,11 +238,10 @@ export default function CommandSearch({
     };
   }, [open, isConversationsMode, query, scopeSpaceId, t]);
 
-  if (notes !== prevNotes || query !== prevQuery) {
-    setPrevNotes(notes);
-    setPrevQuery(query);
-    setSelectedIndex(0);
-  }
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    setSelectedKey(null);
+  };
 
   const folderMap = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
   const spaceMap = useMemo(() => new Map(spaces.map((s) => [s.id, s])), [spaces]);
@@ -226,7 +251,7 @@ export default function CommandSearch({
   // highlight must restart from the top.
   const selectScope = useCallback((spaceId: number | null) => {
     setScopeSpaceId(spaceId);
-    setSelectedIndex(0);
+    setSelectedKey(null);
   }, []);
 
   // The search leg scopes at the DB; this also covers browsed (empty-query)
@@ -300,9 +325,76 @@ export default function CommandSearch({
   );
   const rows = useMemo(() => sections.flatMap((section) => section.rows), [sections]);
   const rowCount = isConversationsMode ? conversations.length : rows.length;
-  const activeIndex = Math.max(0, Math.min(selectedIndex, rowCount - 1));
-  // Keep the stored index valid as independently resolved sections grow/shrink.
-  if (!isConversationsMode && selectedIndex !== activeIndex) setSelectedIndex(activeIndex);
+  // A late result can move under a stationary pointer. Only real mouse movement
+  // changes the selection on hover.
+  const selectedIndex = isConversationsMode
+    ? conversations.findIndex((chat) => chat.id === selectedKey)
+    : rows.findIndex((row) => row.key === selectedKey);
+  const activeIndex = Math.max(0, selectedIndex);
+  if (selectedKey !== null && selectedIndex < 0) setSelectedKey(null);
+
+  // One description per row, shared by the list and the margin preview so the
+  // preview always names exactly what Enter or a click would open.
+  const describeRow = (row: PaletteRow) => {
+    const title =
+      row.kind === "command"
+        ? row.label
+        : row.kind === "note" || row.kind === "meeting"
+          ? row.note.title || t("notes.list.untitled")
+          : row.kind === "transcript"
+            ? row.transcript.text
+            : row.kind === "conversation"
+              ? row.conversation.title
+              : row.kind === "container"
+                ? row.target.label
+                : row.kind === "seeAllTranscripts"
+                  ? t("commandSearch.seeAllTranscripts", { count: row.total })
+                  : row.kind === "ask"
+                    ? t("commandSearch.askAssistant", { query: row.query })
+                    : "";
+    const Icon =
+      row.kind === "command"
+        ? row.command.icon
+        : row.kind === "transcript" || row.kind === "seeAllTranscripts"
+          ? Mic
+          : row.kind === "conversation"
+            ? MessageSquare
+            : row.kind === "container"
+              ? Folder
+              : row.kind === "ask"
+                ? Sparkles
+                : FileText;
+    const containingSpace = row.kind === "container" ? spaceMap.get(row.target.spaceId) : undefined;
+    const meta =
+      row.kind === "meeting"
+        ? t("commandSearch.meta.meeting")
+        : row.kind === "note"
+          ? noteBreadcrumb(row.note)
+          : row.kind === "conversation"
+            ? t("commandSearch.meta.chat")
+            : row.kind === "container" && row.target.folderId != null && containingSpace
+              ? spaceLabel(containingSpace)
+              : "";
+    const when =
+      row.kind === "note" || row.kind === "meeting"
+        ? formatRelativeTime(row.note.updated_at, t, locale)
+        : row.kind === "transcript"
+          ? formatRelativeTime(row.transcript.created_at, t, locale)
+          : row.kind === "conversation"
+            ? formatRelativeTime(row.conversation.updated_at, t, locale)
+            : "";
+    const hint =
+      row.kind === "command"
+        ? row.command.shortcut
+          ? shortcutHint(row.command.shortcut, platform)
+          : row.command.usesHotkey
+            ? formatHotkeyLabel(parseHotkeyList(hotkey)[0])
+            : ""
+        : row.kind === "ask"
+          ? "↵"
+          : "";
+    return { title, Icon, meta, when, hint };
+  };
 
   const selectRow = (row: PaletteRow) => {
     const selection = resolvePaletteSelection(row, query);
@@ -330,16 +422,17 @@ export default function CommandSearch({
     onOpenChange(false);
   };
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((i) => Math.max(0, Math.min(i + 1, rowCount - 1)));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIndex((i) => Math.max(i - 1, 0));
+      const next = Math.max(
+        0,
+        Math.min(activeIndex + (e.key === "ArrowDown" ? 1 : -1), rowCount - 1)
+      );
+      setSelectedKey((isConversationsMode ? conversations[next]?.id : rows[next]?.key) ?? null);
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (isConversationsMode) {
-        const item = conversations[selectedIndex];
+        const item = conversations[activeIndex];
         if (item) selectConversation(item);
       } else if (rows[activeIndex]) selectRow(rows[activeIndex]);
     } else if (!isConversationsMode && e.key === "Tab" && spaces.length > 1) {
@@ -372,15 +465,26 @@ export default function CommandSearch({
             inputRef.current?.focus();
           }}
           onCloseAutoFocus={returnFocus.restore}
+          onKeyDown={(event) => {
+            // Tab cycles search scopes. F6 moves between panes without changing scope.
+            if (!hasPreview || event.key !== "F6" || event.defaultPrevented) return;
+            const preview = event.currentTarget.querySelector(".margin-search__margin");
+            const next = preview?.contains(event.target as Node)
+              ? inputRef.current
+              : preview?.querySelector("button");
+            if (!next) return;
+            event.preventDefault();
+            next.focus();
+          }}
           onInteractOutside={(e) => {
             // The filter dropdown makes this panel inert while it is open, so
             // the click that closes it lands on the overlay — see useDismissGuard.
             if (shouldBlockDismiss(e)) e.preventDefault();
           }}
+          data-preview={!isConversationsMode}
           className={cn(
-            "fixed left-[50%] top-[18%] z-50 w-full max-w-xl translate-x-[-50%]",
-            "rounded-xl border border-border/70 bg-card shadow-2xl overflow-hidden",
-            "dark:bg-surface-2 dark:border-border dark:shadow-modal",
+            "margin-search fixed left-[50%] top-[18%] z-50 w-full max-w-xl translate-x-[-50%]",
+            "rounded-xl border shadow-2xl overflow-hidden dark:shadow-modal",
             isConversationsMode
               ? "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
               : "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-(--motion-base) motion-reduce:animate-none"
@@ -393,264 +497,243 @@ export default function CommandSearch({
             {t("commandSearch.description")}
           </DialogPrimitive.Description>
 
-          {/* Search input */}
-          <div className="flex items-center gap-2.5 px-3.5 py-3 border-b border-border/70">
-            <Search size={14} className="shrink-0 text-muted-foreground" />
-            {!isConversationsMode && spaces.length > 1 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1 shrink-0 rounded-md border border-border/70 bg-muted/40",
-                      "px-1.5 py-0.5 text-ui transition-colors duration-(--motion-fast) outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      scopeSpace ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <span className="truncate max-w-32">
-                      {scopeSpace ? (
-                        <span dir="auto">{spaceLabel(scopeSpace)}</span>
-                      ) : (
-                        t("commandSearch.allSpaces")
+          <div className="margin-search__paper">
+            {/* Search input */}
+            <div className="margin-search__query flex items-center gap-2.5 px-3.5 py-3 transition-shadow duration-(--motion-fast)">
+              <Search size={14} className="shrink-0 text-muted-foreground" />
+              {!isConversationsMode && spaces.length > 1 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(
+                        "flex items-center gap-1 shrink-0 rounded-md border border-border/70 bg-muted/40",
+                        "px-1.5 py-0.5 text-ui transition-colors duration-(--motion-fast) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        scopeSpace
+                          ? "text-foreground"
+                          : "text-muted-foreground hover:text-foreground"
                       )}
-                    </span>
-                    <ChevronDown size={11} className="shrink-0 text-muted-foreground" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  className="duration-(--motion-base) motion-reduce:animate-none"
-                  align="start"
-                  onCloseAutoFocus={(e) => {
-                    e.preventDefault();
-                    inputRef.current?.focus();
-                  }}
-                >
-                  <DropdownMenuItem
-                    className="text-ui duration-(--motion-fast) focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-                    onSelect={() => selectScope(null)}
+                    >
+                      <span className="truncate max-w-32">
+                        {scopeSpace ? (
+                          <span dir="auto">{spaceLabel(scopeSpace)}</span>
+                        ) : (
+                          t("commandSearch.allSpaces")
+                        )}
+                      </span>
+                      <ChevronDown size={11} className="shrink-0 text-muted-foreground" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    className="duration-(--motion-base) motion-reduce:animate-none"
+                    align="start"
+                    onCloseAutoFocus={(e) => {
+                      e.preventDefault();
+                      inputRef.current?.focus();
+                    }}
                   >
-                    {t("commandSearch.allSpaces")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {spaces.map((space) => (
                     <DropdownMenuItem
                       className="text-ui duration-(--motion-fast) focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-                      key={space.id}
-                      onSelect={() => selectScope(space.id)}
+                      onSelect={() => selectScope(null)}
                     >
-                      <span dir="auto">{spaceLabel(space)}</span>
+                      {t("commandSearch.allSpaces")}
                     </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-            <input
-              dir="auto"
-              ref={inputRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                isConversationsMode ? t("chat.search") : t("commandSearch.placeholderAll")
-              }
-              className="min-w-0 flex-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              style={{
-                background: "transparent",
-                border: "none",
-                outline: "none",
-                padding: 0,
-              }}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label={t("commandSearch.clear")}
-                onClick={() => setQuery("")}
-                className="rounded text-ui text-muted-foreground hover:text-foreground transition-colors duration-(--motion-fast) outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          {/* Results list */}
-          <div ref={listRef} className="overflow-y-auto max-h-[340px] p-1.5">
-            {!hasResults ? (
-              <div className="flex items-center justify-center py-10">
-                <p className="text-caption text-muted-foreground">
-                  {query.trim()
-                    ? t("commandSearch.noResults")
-                    : isConversationsMode
-                      ? t("chat.noConversations")
-                      : t("commandSearch.emptyState")}
-                </p>
-              </div>
-            ) : isConversationsMode ? (
-              conversations.map((conv, idx) => (
-                <button
-                  key={conv.id}
-                  type="button"
-                  data-idx={idx}
-                  onClick={() => selectConversation(conv)}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={cn(
-                    "flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-start transition-colors duration-(--motion-fast) motion-reduce:transition-none outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selectedIndex === idx
-                      ? "bg-foreground/5 dark:bg-foreground/5"
-                      : "hover:bg-foreground/4 dark:hover:bg-white/4"
-                  )}
-                >
-                  <MessageSquare
-                    size={13}
-                    className={cn(
-                      "shrink-0 mt-px transition-colors",
-                      selectedIndex === idx ? "text-link" : "text-muted-foreground"
-                    )}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p dir="auto" className="text-xs font-medium text-foreground truncate">
-                      {conv.title}
-                    </p>
-                    {conv.last_message && (
-                      <p dir="auto" className="text-caption text-muted-foreground truncate mt-px">
-                        {conv.last_message.slice(0, 90)}
-                      </p>
-                    )}
-                  </div>
-                  <span className="text-caption text-muted-foreground tabular-nums shrink-0">
-                    {formatRelativeTime(conv.updated_at, t, locale)}
-                  </span>
-                </button>
-              ))
-            ) : (
-              sections.map((section) => (
-                <div key={section.id}>
-                  {section.id === "nothing" ? (
-                    <p className="px-3 pt-3 text-ui text-muted-foreground">
-                      {t("commandSearch.nothingMatches", { query: query.trim() })}
-                    </p>
-                  ) : (
-                    <SectionHeader label={t(`commandSearch.sections.${section.id}`)} />
-                  )}
-                  {section.rows.map((row) => {
-                    const idx = rows.indexOf(row);
-                    const title =
-                      row.kind === "command"
-                        ? row.label
-                        : row.kind === "note" || row.kind === "meeting"
-                          ? row.note.title || t("notes.list.untitled")
-                          : row.kind === "transcript"
-                            ? row.transcript.text
-                            : row.kind === "conversation"
-                              ? row.conversation.title
-                              : row.kind === "container"
-                                ? row.target.label
-                                : row.kind === "seeAllTranscripts"
-                                  ? t("commandSearch.seeAllTranscripts", { count: row.total })
-                                  : row.kind === "ask"
-                                    ? t("commandSearch.askAssistant", { query: row.query })
-                                    : "";
-                    const Icon =
-                      row.kind === "command"
-                        ? row.command.icon
-                        : row.kind === "transcript" || row.kind === "seeAllTranscripts"
-                          ? Mic
-                          : row.kind === "conversation"
-                            ? MessageSquare
-                            : row.kind === "container"
-                              ? Folder
-                              : row.kind === "ask"
-                                ? Sparkles
-                                : FileText;
-                    const containingSpace =
-                      row.kind === "container" ? spaceMap.get(row.target.spaceId) : undefined;
-                    const meta =
-                      row.kind === "meeting"
-                        ? t("commandSearch.meta.meeting")
-                        : row.kind === "note"
-                          ? noteBreadcrumb(row.note)
-                          : row.kind === "conversation"
-                            ? t("commandSearch.meta.chat")
-                            : row.kind === "container" &&
-                                row.target.folderId != null &&
-                                containingSpace
-                              ? spaceLabel(containingSpace)
-                              : row.kind === "transcript"
-                                ? formatRelativeTime(row.transcript.created_at, t, locale)
-                                : "";
-                    const hint =
-                      row.kind === "command"
-                        ? row.command.shortcut
-                          ? shortcutHint(row.command.shortcut, platform)
-                          : row.command.usesHotkey
-                            ? formatHotkeyLabel(parseHotkeyList(hotkey)[0])
-                            : ""
-                        : row.kind === "ask"
-                          ? "↵"
-                          : "";
-                    return (
-                      <button
-                        type="button"
-                        key={row.key}
-                        data-idx={idx}
-                        onClick={() => selectRow(row)}
-                        onMouseEnter={() => setSelectedIndex(idx)}
-                        className={cn(
-                          "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-(--motion-fast) motion-reduce:transition-none",
-                          activeIndex === idx
-                            ? "bg-muted ring-1 ring-inset ring-muted-foreground"
-                            : "hover:bg-muted/60"
-                        )}
+                    <DropdownMenuSeparator />
+                    {spaces.map((space) => (
+                      <DropdownMenuItem
+                        className="text-ui duration-(--motion-fast) focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                        key={space.id}
+                        onSelect={() => selectScope(space.id)}
                       >
-                        <span
-                          className={cn(
-                            "flex size-[18px] shrink-0 items-center justify-center text-muted-foreground",
-                            row.kind === "ask" && "text-ai-text"
-                          )}
+                        <span dir="auto">{spaceLabel(space)}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <input
+                dir="auto"
+                ref={inputRef}
+                value={query}
+                onChange={(e) => changeQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  isConversationsMode ? t("chat.search") : t("commandSearch.placeholderAll")
+                }
+                aria-label={isConversationsMode ? t("chat.search") : t("commandSearch.title")}
+                className="input-inline min-w-0 flex-1 text-sm text-foreground placeholder:text-muted-foreground"
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  outline: "none",
+                  padding: 0,
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label={t("commandSearch.clear")}
+                  onClick={() => changeQuery("")}
+                  className="rounded text-ui text-muted-foreground hover:text-foreground transition-colors duration-(--motion-fast) outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Results list */}
+            <div ref={listRef} className="margin-search__list overflow-y-auto max-h-[340px] p-1.5">
+              {!hasResults ? (
+                <div className="flex items-center justify-center py-10">
+                  <p className="text-caption text-muted-foreground">
+                    {query.trim()
+                      ? t("commandSearch.noResults")
+                      : isConversationsMode
+                        ? t("chat.noConversations")
+                        : t("commandSearch.emptyState")}
+                  </p>
+                </div>
+              ) : isConversationsMode ? (
+                conversations.map((conv, idx) => (
+                  <button
+                    key={conv.id}
+                    ref={restoreQueryOnRemoval}
+                    type="button"
+                    data-idx={idx}
+                    onClick={() => selectConversation(conv)}
+                    onFocus={() => setSelectedKey(conv.id)}
+                    onMouseMove={(event) => {
+                      if (event.movementX || event.movementY) setSelectedKey(conv.id);
+                    }}
+                    data-active={activeIndex === idx}
+                    className="margin-search__row flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <MessageSquare
+                      size={13}
+                      className="margin-search__icon mt-px shrink-0 text-muted-foreground transition-colors duration-(--motion-fast)"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p dir="auto" className="text-xs font-medium text-foreground truncate">
+                        {conv.title}
+                      </p>
+                      {conv.last_message && (
+                        <p dir="auto" className="text-caption text-muted-foreground truncate mt-px">
+                          {conv.last_message.slice(0, 90)}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-caption text-muted-foreground tabular-nums shrink-0">
+                      {formatRelativeTime(conv.updated_at, t, locale)}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                sections.map((section) => (
+                  <div key={section.id}>
+                    {section.id === "nothing" ? (
+                      <p className="px-3 pt-3 text-ui text-muted-foreground">
+                        {t("commandSearch.nothingMatches", { query: query.trim() })}
+                      </p>
+                    ) : (
+                      <SectionHeader label={t(`commandSearch.sections.${section.id}`)} />
+                    )}
+                    {section.rows.map((row) => {
+                      const idx = rows.indexOf(row);
+                      const { title, Icon, meta, when, hint } = describeRow(row);
+                      return (
+                        <button
+                          type="button"
+                          key={row.key}
+                          ref={restoreQueryOnRemoval}
+                          data-idx={idx}
+                          data-active={activeIndex === idx}
+                          onClick={() => selectRow(row)}
+                          onFocus={() => setSelectedKey(row.key)}
+                          onMouseMove={(event) => {
+                            if (event.movementX || event.movementY) setSelectedKey(row.key);
+                          }}
+                          className="margin-search__row flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Icon size={16} />
-                        </span>
-                        <span className="min-w-0 flex-1 text-ui text-foreground">
-                          <Highlighted text={title} ranges={"ranges" in row ? row.ranges : []} />
-                          {meta && (
-                            <span
-                              dir="auto"
-                              className="block truncate text-caption text-muted-foreground"
-                            >
-                              {meta}
+                          <span
+                            className={cn(
+                              "margin-search__icon flex size-[18px] shrink-0 items-center justify-center text-muted-foreground transition-colors duration-(--motion-fast)",
+                              row.kind === "ask" && "text-ai-text"
+                            )}
+                          >
+                            <Icon size={16} />
+                          </span>
+                          <span className="min-w-0 flex-1 text-ui font-medium text-foreground">
+                            <Highlighted text={title} ranges={"ranges" in row ? row.ranges : []} />
+                            {meta && (
+                              <span
+                                dir="auto"
+                                className="block truncate text-caption font-normal text-muted-foreground"
+                              >
+                                {meta}
+                              </span>
+                            )}
+                          </span>
+                          {when && !hint && (
+                            <span className="margin-search__time text-caption text-muted-foreground">
+                              {when}
                             </span>
                           )}
-                        </span>
-                        {hint && (
-                          <kbd
-                            dir="ltr"
-                            className="shrink-0 rounded border border-border bg-muted px-1 py-px font-mono text-micro leading-tight text-muted-foreground"
-                          >
-                            {hint}
-                          </kbd>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-2 border-t border-border/70 bg-muted/15">
-            <FooterHint keys={["↑", "↓"]} label={t("commandSearch.footer.navigate")} />
-            <FooterHint keys={["↵"]} label={t("commandSearch.footer.open")} />
-            {!isConversationsMode && spaces.length > 1 && (
-              <FooterHint keys={["Tab"]} label={t("commandSearch.footer.scope")} />
-            )}
-            <FooterHint
-              keys={["Esc"]}
-              label={t(
-                isConversationsMode ? "commandSearch.footer.dismiss" : "commandSearch.footer.close"
+                          {hint && (
+                            <kbd
+                              dir="ltr"
+                              className="shrink-0 rounded border border-border bg-muted px-1 py-px font-mono text-micro leading-tight text-muted-foreground"
+                            >
+                              {hint}
+                            </kbd>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))
               )}
-            />
+            </div>
+
+            {/* Footer */}
+            <div className="margin-search__footer flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-2 border-t border-(--ms-divider)">
+              <FooterHint keys={["↑", "↓"]} label={t("commandSearch.footer.navigate")} />
+              <FooterHint keys={["↵"]} label={t("commandSearch.footer.open")} />
+              {hasPreview && rows.length > 0 && (
+                <FooterHint keys={["F6"]} label={t("transcriptionPreview.label")} />
+              )}
+              {!isConversationsMode && spaces.length > 1 && (
+                <FooterHint keys={["Tab"]} label={t("commandSearch.footer.scope")} />
+              )}
+              <FooterHint
+                keys={["Esc"]}
+                label={t(
+                  isConversationsMode
+                    ? "commandSearch.footer.dismiss"
+                    : "commandSearch.footer.close"
+                )}
+              />
+            </div>
           </div>
+          {hasPreview &&
+            (() => {
+              const row = rows[activeIndex];
+              const described = row ? describeRow(row) : null;
+              return (
+                <SearchPreview
+                  row={row}
+                  query={query}
+                  title={described?.title ?? ""}
+                  meta={described?.meta ?? ""}
+                  hint={described?.hint ?? ""}
+                  // Focusing an action also selects its result if it was the implicit first row.
+                  onFocus={() => setSelectedKey(row?.key ?? null)}
+                  actionsRef={restoreQueryOnRemoval}
+                  onOpen={() => {
+                    if (row) selectRow(row);
+                  }}
+                />
+              );
+            })()}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -658,9 +741,7 @@ export default function CommandSearch({
 }
 
 function SectionHeader({ label }: { label: string }) {
-  return (
-    <div className="px-2.5 pb-1 pt-2 text-caption font-semibold text-muted-foreground">{label}</div>
-  );
+  return <div className="margin-search__group text-caption text-muted-foreground">{label}</div>;
 }
 
 function Highlighted({ text, ranges }: { text: string; ranges: MatchRange[] }) {
@@ -668,7 +749,7 @@ function Highlighted({ text, ranges }: { text: string; ranges: MatchRange[] }) {
     <span dir="auto" className="block truncate">
       {highlightSegments(text, ranges).map((segment, index) =>
         segment.match ? (
-          <mark key={index} className="rounded-sm bg-link/12 font-semibold text-foreground">
+          <mark key={index} className="font-semibold text-foreground">
             {segment.text}
           </mark>
         ) : (

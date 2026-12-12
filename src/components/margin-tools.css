@@ -1,0 +1,632 @@
+/* Loqui Margin for the workspace utility views: Dictionary, Snippets,
+   Insights, Integrations and Upload.
+
+   A view is paper. Lists are rows separated by hairlines; a chosen or edited
+   row is lavender with a violet marker at its reading edge. Where a view has
+   context or actions beside its list (Dictionary, Snippets), that context sits
+   in a lavender detail pane: beside the list from 760px of content width, and
+   below it in a narrow window. Colours come from the --margin-* roles on :root
+   and .dark; the fallbacks only matter if those roles are missing. Motion uses
+   the shared --motion-* durations, and reduced motion keeps the colours and
+   markers while dropping the movement. Every edge is logical, so RTL mirrors. */
+
+.margin-tool {
+  --mt-paper: var(--margin-paper, #fff);
+  --mt-source: var(--margin-source, #efedf5);
+  --mt-selected: var(--margin-selected, #f2ebfa);
+  --mt-accent: var(--margin-accent, #6b229e);
+  --mt-divider: var(--margin-divider, #dedbe3);
+  --mt-hover: color-mix(in srgb, var(--mt-accent) 7%, transparent);
+  /* Focus in these views uses the violet marker (≥ 3:1 on paper and lavender). */
+  --color-ring: var(--mt-accent);
+  color: var(--color-foreground);
+  background: var(--mt-paper);
+}
+
+.dark .margin-tool {
+  --mt-paper: var(--margin-paper, #1b191e);
+  --mt-source: var(--margin-source, #24212c);
+  --mt-selected: var(--margin-selected, #3b264b);
+  --mt-accent: var(--margin-accent, #d9a6ff);
+  --mt-divider: var(--margin-divider, #494351);
+  --mt-hover: color-mix(in srgb, var(--mt-accent) 9%, transparent);
+}
+
+/* ── Page frame and the index/detail split ──────────────────────────────── */
+
+.margin-tool-frame {
+  container-type: inline-size;
+  height: 100%;
+  min-height: 0;
+}
+
+.margin-tool-split {
+  --mt-pad: 1.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.margin-tool-index {
+  min-width: 0;
+  padding: var(--mt-pad) var(--mt-pad) 2.25rem;
+}
+
+.margin-tool-detail {
+  min-width: 0;
+  padding: var(--mt-pad) calc(var(--mt-pad) * 0.88) 2.25rem;
+  background: var(--mt-source);
+  border-top: 1px solid var(--mt-divider);
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 760px) {
+  .margin-tool-split {
+    grid-template-columns: minmax(0, 58fr) minmax(17rem, 42fr);
+    align-content: stretch;
+    overflow: hidden;
+  }
+
+  .margin-tool-index,
+  .margin-tool-detail {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .margin-tool-detail {
+    border-top: 0;
+    border-inline-start: 1px solid var(--mt-divider);
+  }
+}
+
+@container (max-width: 520px) {
+  .margin-tool-split,
+  .margin-tool-page {
+    --mt-pad: 1rem;
+  }
+}
+
+/* A single-column view (Insights, Integrations, Upload) on the same paper. */
+.margin-tool-page {
+  --mt-pad: 1.75rem;
+  padding: var(--mt-pad) var(--mt-pad) 2.5rem;
+}
+
+/* New detail content arrives; the list beside it stays still. */
+.margin-tool-arrive {
+  animation: margin-tool-arrive var(--motion-base) var(--motion-ease-enter);
+}
+
+@keyframes margin-tool-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes margin-tool-cue {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Type ────────────────────────────────────────────────────────────────── */
+
+/* Headings set type only, so spacing utilities beside them still apply. */
+.margin-tool-title {
+  font-size: 1.75rem;
+  line-height: 1.16;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.margin-tool-subtitle {
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+
+.margin-tool-heading {
+  font-size: 1.125rem;
+  line-height: 1.28;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.margin-tool-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block: 1.5rem 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+}
+
+.margin-tool-label.margin-tool-flush {
+  margin-top: 0;
+}
+
+.margin-tool-label > :last-child:not(:first-child) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 520;
+}
+
+.margin-tool-note {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--color-muted-foreground);
+}
+
+/* ── Filters: pill tabs; the current one is set in ink ──────────────────── */
+
+.margin-tool-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  height: auto;
+  margin-top: 1.25rem;
+  padding: 0;
+  background: transparent;
+}
+
+.dark .margin-tool-filters {
+  background: transparent;
+}
+
+.margin-tool-filters [role="tab"] {
+  height: auto;
+  padding: 0.3125rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 540;
+  color: var(--color-muted-foreground);
+  box-shadow: none;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    color var(--motion-fast) var(--motion-ease-std),
+    transform var(--motion-instant) var(--motion-ease-std);
+}
+
+.margin-tool-filters [role="tab"]:hover {
+  background: var(--mt-hover);
+  color: var(--color-foreground);
+}
+
+.margin-tool-filters [role="tab"]:active {
+  transform: scale(0.976);
+}
+
+.margin-tool-filters [role="tab"][data-state="active"] {
+  background: var(--color-foreground);
+  color: var(--mt-paper);
+  box-shadow: none;
+}
+
+.margin-tool-filters [role="tab"]:focus-visible {
+  outline: 2px solid var(--mt-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* ── Fields: a rounded entry line with a violet edge while typing ───────── */
+
+.margin-tool-field {
+  display: flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-inline: 0.875rem 0.75rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: 999px;
+  background: var(--mt-paper);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-std),
+    box-shadow var(--motion-fast) var(--motion-ease-std);
+}
+
+.margin-tool-field:focus-within {
+  border-color: var(--mt-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mt-accent) 20%, transparent);
+}
+
+.margin-tool-field input {
+  font-size: 0.875rem;
+}
+
+.margin-tool-field-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3125rem;
+  min-height: 1.75rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  color: var(--mt-accent);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    color var(--motion-fast) var(--motion-ease-std);
+}
+
+.margin-tool-field-action:hover:not(:disabled) {
+  background: var(--mt-hover);
+}
+
+.margin-tool-field-action:disabled {
+  color: var(--color-muted-foreground);
+  cursor: default;
+}
+
+.margin-tool-field-action:focus-visible,
+.margin-tool-row-action:focus-visible,
+.margin-tool-action:focus-visible {
+  outline: 2px solid var(--mt-accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* An inline composer (bulk import, a snippet's text) opened under a field. */
+.margin-tool-composer {
+  margin-top: 0.625rem;
+  padding: 0.75rem 0.875rem 0.5rem;
+  border: 1px solid var(--mt-accent);
+  border-radius: 0.75rem;
+  background: var(--mt-paper);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mt-accent) 14%, transparent);
+  animation: margin-tool-arrive var(--motion-base) var(--motion-ease-enter);
+}
+
+.margin-tool-composer textarea {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ── Lists: paper rows on hairlines ──────────────────────────────────────── */
+
+.margin-tool-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--mt-divider);
+}
+
+.margin-tool-row {
+  position: relative;
+  display: flex;
+  min-height: 2.875rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-bottom: 1px solid var(--mt-divider);
+  transition: background-color var(--motion-fast) var(--motion-ease-std);
+}
+
+.margin-tool-row:hover {
+  background: var(--mt-hover);
+}
+
+.margin-tool-row[data-selected="true"] {
+  background: var(--mt-selected);
+  border-bottom-color: transparent;
+  border-radius: 0.375rem;
+}
+
+.margin-tool-row[data-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.625rem;
+  inset-inline-start: 0;
+  width: 0.1875rem;
+  border-radius: 0.25rem;
+  background: var(--mt-accent);
+  animation: margin-tool-cue var(--motion-fast) var(--motion-ease-enter);
+}
+
+/* Denser rows for queues of files. */
+.margin-tool-row.margin-tool-row-compact {
+  min-height: 2.5rem;
+  padding-block: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.margin-tool-row-icon {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+
+.margin-tool-row[data-selected="true"] .margin-tool-row-icon {
+  color: var(--mt-accent);
+}
+
+.margin-tool-row-body {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.margin-tool-row-title {
+  display: block;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.36;
+  font-weight: 540;
+  letter-spacing: -0.006em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.margin-tool-row-meta {
+  display: block;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--color-muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.margin-tool-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.margin-tool-row-action {
+  display: inline-grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 0.375rem;
+  color: var(--color-muted-foreground);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    color var(--motion-fast) var(--motion-ease-std);
+}
+
+.margin-tool-row-action:hover {
+  background: var(--mt-hover);
+  color: var(--color-foreground);
+}
+
+.margin-tool-row-action[data-destructive="true"]:hover {
+  color: var(--color-destructive);
+}
+
+/* ── Detail actions: full-width rows, as in Settings ─────────────────────── */
+
+.margin-tool-actions {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--mt-divider);
+}
+
+.margin-tool-action {
+  display: flex;
+  width: 100%;
+  min-height: 2.875rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.125rem;
+  border-bottom: 1px solid var(--mt-divider);
+  font-size: 0.875rem;
+  font-weight: 520;
+  text-align: start;
+  color: var(--color-foreground);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    color var(--motion-fast) var(--motion-ease-std);
+}
+
+button.margin-tool-action:hover {
+  background: var(--mt-hover);
+}
+
+.margin-tool-action > svg {
+  flex-shrink: 0;
+  color: var(--mt-accent);
+}
+
+.margin-tool-action[data-destructive="true"] > svg {
+  color: currentColor;
+}
+
+button.margin-tool-action[data-destructive="true"]:hover {
+  color: var(--color-destructive);
+}
+
+.margin-tool-action-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.margin-tool-action-body > small {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+}
+
+/* A row that names something always present (the assistant's name). */
+.margin-tool-fixed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.5rem;
+  background: var(--mt-paper);
+  box-shadow: inset 0 0 0 1px var(--mt-divider);
+  font-size: 0.8125rem;
+}
+
+/* A worked example: trigger, then what it becomes. */
+.margin-tool-example {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--mt-divider);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.margin-tool-example b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-weight: 600;
+}
+
+.margin-tool-example b > svg {
+  color: var(--mt-accent);
+}
+
+.margin-tool-example span {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--color-muted-foreground);
+}
+
+/* Empty and status blocks: calm, left-aligned paper. */
+.margin-tool-empty {
+  padding: 1.75rem 0.125rem;
+}
+
+.margin-tool-empty h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.margin-tool-empty p {
+  margin: 0.375rem 0 0;
+  max-width: 34rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--color-muted-foreground);
+}
+
+.margin-tool-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  color: var(--mt-accent);
+}
+
+.margin-tool-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.margin-tool-link:focus-visible {
+  outline: 2px solid var(--mt-accent);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* ── Panels reused from Settings (Integrations): paper with hairlines ───── */
+
+.margin-tool .margin-tool-panel {
+  background: var(--mt-paper);
+  border-color: var(--mt-divider);
+  backdrop-filter: none;
+}
+
+.margin-tool .margin-tool-panel > * {
+  border-color: var(--mt-divider);
+}
+
+/* ── Insights ────────────────────────────────────────────────────────────── */
+
+.margin-tool-metric {
+  border-color: var(--mt-divider);
+  background: var(--mt-paper);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    border-color var(--motion-fast) var(--motion-ease-std);
+}
+
+button.margin-tool-metric:hover {
+  background: var(--mt-selected);
+  border-color: transparent;
+}
+
+button.margin-tool-metric:hover svg {
+  color: var(--mt-accent);
+}
+
+/* Activity runs from paper to the violet accent; the cell edge carries the
+   3:1 boundary, so the fill only orders intensity. */
+.margin-tool-heat-0 {
+  background: var(--mt-paper);
+}
+
+.margin-tool-heat-1 {
+  background: color-mix(in srgb, var(--mt-accent) 18%, var(--mt-paper));
+}
+
+.margin-tool-heat-2 {
+  background: color-mix(in srgb, var(--mt-accent) 40%, var(--mt-paper));
+}
+
+.margin-tool-heat-3 {
+  background: color-mix(in srgb, var(--mt-accent) 65%, var(--mt-paper));
+}
+
+.margin-tool-heat-4 {
+  background: var(--mt-accent);
+}
+
+.margin-tool-source {
+  padding: 1rem 1.125rem 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--mt-source);
+}
+
+* + .margin-tool-source {
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .margin-tool-arrive,
+  .margin-tool-detail,
+  .margin-tool-composer,
+  .margin-tool-row[data-selected="true"]::before {
+    animation: none;
+  }
+
+  .margin-tool-filters [role="tab"],
+  .margin-tool-filters [role="tab"]:active {
+    transform: none;
+  }
+
+  .margin-tool-row,
+  .margin-tool-action,
+  .margin-tool-field,
+  .margin-tool-field-action,
+  .margin-tool-row-action,
+  .margin-tool-filters [role="tab"],
+  .margin-tool-metric {
+    transition: none;
+  }
+}

@@ -99,7 +99,6 @@ test("[change-driving] dictionary actions have visible words and auto-learn is i
         "utf8"
       );
       const transitions = source.match(/\btransition(?:-[a-z]+)?\b/g) ?? [];
-      assert.ok(transitions.length > 0);
       const tokened = source.match(/duration-\[var\(--motion-(?:fast|base)\)\]/g) ?? [];
       assert.equal(
         tokened.length,
@@ -107,6 +106,21 @@ test("[change-driving] dictionary actions have visible words and auto-learn is i
         "each transition carries a --motion duration"
       );
       assert.doesNotMatch(source, /\bduration-\d+\b/);
+      // Margin moved the rows' motion into margin-tools.css: the rows use its
+      // action class, and every transition there is timed by a --motion token.
+      assert.match(source, /className="margin-tool-action"/);
+      const css = require("node:fs").readFileSync(
+        require("node:path").join(__dirname, "../../src/components/margin-tools.css"),
+        "utf8"
+      );
+      const cssTransitions = [...css.matchAll(/transition:([^;]+);/g)].map((m) => m[1]);
+      assert.ok(cssTransitions.length > 0);
+      for (const value of cssTransitions) {
+        if (value.trim() === "none") continue;
+        for (const part of value.split(","))
+          assert.match(part, /var\(--motion-(?:instant|fast|base)\)/, part.trim());
+      }
+      assert.doesNotMatch(css, /\b\d+m?s\b/, "durations come from --motion tokens");
     }
   );
 });

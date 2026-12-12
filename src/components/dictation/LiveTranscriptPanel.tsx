@@ -4,8 +4,13 @@ import { useTranslation } from "react-i18next";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import { useStickToBottom } from "../../hooks/useStickToBottom";
 import { splitTranscriptForShimmer } from "../../utils/liveTranscriptPresentation";
+import {
+  LIVE_TRANSCRIPT_STAGE_LABEL_KEY,
+  liveTranscriptStage,
+  type LiveTranscriptPhase,
+} from "./liveTranscriptStage";
 
-export type LiveTranscriptPhase = "listening" | "live" | "cleanup" | "final";
+export type { LiveTranscriptPhase };
 
 interface LiveTranscriptPanelProps {
   text: string;
@@ -19,6 +24,7 @@ interface LiveTranscriptPanelProps {
 }
 
 const COPIED_RESET_MS = 1600;
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function LiveTranscriptPanel({
   text,
@@ -45,6 +51,7 @@ export function LiveTranscriptPanel({
     () => (shouldShimmer ? splitTranscriptForShimmer(text) : { settled: text, active: "" }),
     [shouldShimmer, text]
   );
+  const stage = liveTranscriptStage(phase, processing);
 
   return (
     <>
@@ -68,6 +75,11 @@ export function LiveTranscriptPanel({
         aria-hidden={!contentVisible}
         aria-live="polite"
       >
+        {/* Announced by the pill's own label; this line is for the eye. */}
+        <p className="live-transcript-phase" data-phase={stage} aria-hidden="true">
+          <span className="live-transcript-phase__dot" />
+          <span className="truncate">{t(LIVE_TRANSCRIPT_STAGE_LABEL_KEY[stage])}</span>
+        </p>
         <div>
           {text ? (
             <p
@@ -80,7 +92,7 @@ export function LiveTranscriptPanel({
               )}
             </p>
           ) : (
-            <p className="text-base leading-relaxed text-muted-foreground/55">
+            <p className="text-base leading-relaxed text-muted-foreground">
               {t("transcriptionPreview.waitingForInput")}
             </p>
           )}
@@ -105,7 +117,7 @@ export function LiveTranscriptPanel({
             onClick={() => void handleCopy()}
             disabled={!controlsVisible || !text.trim()}
             tabIndex={controlsVisible ? 0 : -1}
-            className="inline-flex size-9 items-center justify-center rounded-full border border-border/35 bg-surface-1 text-muted-foreground shadow-[var(--shadow-card)] transition-colors hover:border-border/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+            className={`inline-flex size-9 items-center justify-center rounded-full border border-border/35 bg-surface-1 text-muted-foreground shadow-[var(--shadow-card)] transition-colors hover:border-border/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-35 ${FOCUS_RING}`}
             aria-label={copied ? t("transcriptionPreview.copied") : t("transcriptionPreview.copy")}
           >
             {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
@@ -115,7 +127,7 @@ export function LiveTranscriptPanel({
             onClick={onCollapse}
             disabled={!controlsVisible}
             tabIndex={controlsVisible ? 0 : -1}
-            className="inline-flex size-9 items-center justify-center rounded-full border border-border/35 bg-surface-1 text-foreground shadow-[var(--shadow-card)] transition-colors hover:border-border/60 hover:bg-surface-2 disabled:pointer-events-none"
+            className={`inline-flex size-9 items-center justify-center rounded-full border border-border/35 bg-surface-1 text-foreground shadow-[var(--shadow-card)] transition-colors hover:border-border/60 hover:bg-surface-2 disabled:pointer-events-none ${FOCUS_RING}`}
             aria-label={t("transcriptionPreview.collapse", { defaultValue: "Collapse transcript" })}
           >
             <ChevronDown className="size-4" />

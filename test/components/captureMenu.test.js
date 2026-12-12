@@ -238,3 +238,34 @@ test("mounted Capture handlers dispatch the remembered primary, each menu action
   assert.equal(tree.props.children[0].props.disabled, true);
   assert.equal(tree.props.children[0].props.onClick, undefined);
 });
+
+// Loqui Margin: an ink pill at rest, the whole pill orange only while the mic
+// is live (D1), neutral while cleaning up.
+test("Capture is an ink pill at rest, orange only while live, neutral while cleaning up", async (t) => {
+  const group = (html) => html.match(/<div[^>]*role="group"[^>]*>/)[0];
+  const idle = group((await renderCapture(t)).html);
+  assert.match(idle, /data-tone="ink"/);
+  assert.match(idle, /bg-cta/);
+  assert.doesNotMatch(idle, /bg-live/);
+  const live = group(
+    (await renderCapture(t, { status: { kind: "listening", source: "dictation", startedAt: 0 } }))
+      .html
+  );
+  assert.match(live, /data-tone="live"/);
+  assert.match(live, /bg-live/);
+  const busy = group(
+    (
+      await renderCapture(t, {
+        status: { kind: "processing", source: "dictation", startedAt: null },
+      })
+    ).html
+  );
+  assert.match(busy, /data-tone="neutral"/);
+  assert.doesNotMatch(busy, /bg-live|bg-cta/);
+  // Ink segments keep ink text on hover; neutral grey text never sits on ink.
+  const { html } = await renderCapture(t);
+  for (const tag of html.matchAll(/<button\b[^>]*>/g)) {
+    assert.match(tag[0], /text-cta-foreground/);
+    assert.doesNotMatch(tag[0], /(?:^|\s)text-foreground(?:\/80)?(?:\s|")/);
+  }
+});

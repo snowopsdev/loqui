@@ -11,6 +11,7 @@ import SidebarModal, { type SidebarItem } from "./ui/SidebarModal";
 import { SettingsSearchField } from "./settings/SettingsSearchField";
 import { SettingsSearchResults } from "./settings/SettingsSearchResults";
 import { useSettingsSearch } from "./settings/useSettingsSearch";
+import "./settings/margin-settings.css";
 
 export type { SettingsSectionType };
 
@@ -192,10 +193,13 @@ export default function SettingsModal({
         />
       }
       sidebarItems={sidebarItems}
+      // Margin: the section list is a readable paper index, wide enough for
+      // each row's description; margin-settings.css styles it from here.
+      sidebarWidth="w-60"
       activeSection={activeSection}
       onSectionChange={handleSectionChange}
     >
-      <>
+      <div className="margin-settings-detail">
         {search.query && (
           <SettingsSearchResults
             query={search.query}
@@ -215,7 +219,7 @@ export default function SettingsModal({
             activationId={appliedActivationId}
           />
         </div>
-      </>
+      </div>
     </SidebarModal>
   );
 }

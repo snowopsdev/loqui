@@ -6,6 +6,7 @@ import { LOGO_BAR_SHAPE } from "../ui/levelBarsMath";
 import { LocalityRing } from "../ui/LocalityRing";
 import { AgentOrbit } from "./AgentOrbit";
 import { VoiceIdentityIcon } from "./VoiceIdentityIcon";
+import { VOICE_INK } from "./voiceInk";
 import type { PillLocality } from "./pillLocality";
 import {
   VOICE_PILL_FOOTPRINT,
@@ -169,6 +170,7 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
       ref={ref}
       className={cn(
         "voice-pill-control relative flex items-center justify-center overflow-hidden rounded-full border",
+        VOICE_INK,
         showCompactPill && state !== "meeting" && "pe-1.5",
         hasLabel && state !== "meeting" && "ps-1 pe-3",
         "voice-pill-shadow",

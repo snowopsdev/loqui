@@ -44,7 +44,7 @@ async function renderRow(t, props) {
 test("rows read time, words and duration at a glance", async (t) => {
   const html = await renderRow(t, {});
   assert.match(html, /data-transcript-id="311"/);
-  assert.match(html, /grid-cols-\[64px_1fr_auto\]/);
+  assert.match(html, /grid-cols-\[16px_minmax\(0,1fr\)_auto\]/);
   assert.match(html, />7:51 PM</);
   assert.doesNotMatch(html, />07:51/);
   assert.match(html, /0:07/);

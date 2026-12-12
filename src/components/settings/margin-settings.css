@@ -1,0 +1,294 @@
+/* Loqui Margin for Settings: the section list is paper, the open section is the
+   lavender detail pane, and the chosen row carries the violet marker.
+
+   SidebarModal and SettingsNav are shared primitives, so this sheet styles them
+   from outside. Everything is scoped to the Settings dialog that renders
+   SettingsModal's .margin-settings-detail, through :has(), and only sets visual
+   properties (colour, type, spacing, borders). Display and visibility stay with
+   the components, so the "hidden" utilities that keep sections mounted still
+   win. Colours come from the --margin-* roles on :root and .dark; the fallbacks
+   only matter if those roles are missing. */
+
+[data-settings-dialog]:has(.margin-settings-detail) {
+  --ms-paper: var(--margin-paper, #fff);
+  --ms-source: var(--margin-source, #efedf5);
+  --ms-selected: var(--margin-selected, #f2ebfa);
+  --ms-accent: var(--margin-accent, #6b229e);
+  --ms-divider: var(--margin-divider, #dedbe3);
+  --ms-hover: color-mix(in srgb, var(--ms-accent) 7%, transparent);
+  /* Quiet roles inside the dialog read as hairlines on paper, and focus uses
+     the violet marker (≥ 3:1 on paper and lavender in both themes). Field
+     edges keep --color-input-border, so inputs stay at 3:1. */
+  --color-border: var(--ms-divider);
+  --color-border-subtle: var(--ms-divider);
+  --color-card: var(--ms-paper);
+  --color-ring: var(--ms-accent);
+  background: var(--ms-paper);
+  border-color: var(--ms-divider);
+}
+
+.dark [data-settings-dialog]:has(.margin-settings-detail) {
+  --ms-paper: var(--margin-paper, #1b191e);
+  --ms-source: var(--margin-source, #24212c);
+  --ms-selected: var(--margin-selected, #3b264b);
+  --ms-accent: var(--margin-accent, #d9a6ff);
+  --ms-divider: var(--margin-divider, #494351);
+  --ms-hover: color-mix(in srgb, var(--ms-accent) 9%, transparent);
+}
+
+/* ── Index: the section list ─────────────────────────────────────────────── */
+
+[data-settings-dialog]:has(.margin-settings-detail)
+  div:has(> nav > div > div > button[data-section-id]) {
+  background: var(--ms-paper);
+  border-inline-end-color: var(--ms-divider);
+}
+
+/* Group label: a quiet heading, not a capsule. */
+[data-settings-dialog]:has(.margin-settings-detail) nav > div > div:not(.space-y-px) > span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: var(--color-muted-foreground);
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) button[data-section-id] {
+  border-radius: 0.375rem;
+  color: var(--color-foreground);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    color var(--motion-fast) var(--motion-ease-std);
+}
+
+/* Wide list: two-line paper rows separated by hairlines. The compact rail
+   (labelled with aria-label) keeps its centred icon geometry. */
+[data-settings-dialog]:has(.margin-settings-detail) button[data-section-id]:not([aria-label]) {
+  gap: 0.625rem;
+  padding-block: 0.5rem;
+  padding-inline: 0.625rem;
+  border-bottom: 1px solid var(--ms-divider);
+  border-radius: 0;
+}
+
+[data-settings-dialog]:has(.margin-settings-detail)
+  button[data-section-id]:not([aria-label])
+  > span
+  > span:first-child {
+  font-size: 0.8125rem;
+  font-weight: 560;
+  letter-spacing: -0.005em;
+}
+
+[data-settings-dialog]:has(.margin-settings-detail)
+  button[data-section-id]:not([aria-label])
+  > span
+  > span
+  + span {
+  margin-top: 0.125rem;
+  font-size: 0.6875rem;
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) button[data-section-id]:hover {
+  background: var(--ms-hover);
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) button[data-section-id]:hover > svg {
+  color: var(--ms-accent);
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) button[data-section-id][aria-current="page"] {
+  background: var(--ms-selected);
+  border-bottom-color: transparent;
+  border-radius: 0.375rem;
+}
+
+[data-settings-dialog]:has(.margin-settings-detail)
+  button[data-section-id][aria-current="page"]
+  > svg {
+  color: var(--ms-accent);
+}
+
+/* The violet marker at the reading edge of the chosen row. */
+[data-settings-dialog]:has(.margin-settings-detail)
+  button[data-section-id][aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 0.1875rem;
+  border-radius: 0.25rem;
+  background: var(--ms-accent);
+  animation: margin-settings-cue var(--motion-fast) var(--motion-ease-enter);
+}
+
+[data-settings-dialog]:has(.margin-settings-detail)
+  button[data-section-id][aria-label][aria-current="page"]::before {
+  inset-block: 0.625rem;
+  width: 0.125rem;
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) button[data-section-id]:focus-visible {
+  outline: 2px solid var(--ms-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+@keyframes margin-settings-cue {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Search: a rounded field with a violet edge while typing. */
+[data-settings-dialog]:has(.margin-settings-detail) .margin-settings-search {
+  height: 2.125rem;
+  border-radius: 999px;
+  border-color: var(--color-input-border);
+  background: var(--ms-paper);
+  padding-inline: 0.75rem;
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) .margin-settings-search:focus-within {
+  border-color: var(--ms-accent);
+  background: var(--ms-paper);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ms-accent) 22%, transparent);
+}
+
+[data-settings-dialog]:has(.margin-settings-detail) .margin-settings-search kbd {
+  border: 1px solid var(--ms-divider);
+  border-radius: 0.25rem;
+  padding: 0.0625rem 0.3125rem;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 520;
+}
+
+/* ── Detail: the open section on lavender ───────────────────────────────── */
+
+[data-settings-dialog]:has(.margin-settings-detail) div:has(> div > .margin-settings-detail) {
+  background: var(--ms-source);
+}
+
+/* Title bar: the section name set with confidence, over a hairline. */
+[data-settings-dialog]:has(.margin-settings-detail)
+  div:has(> div > .margin-settings-detail)
+  > .sticky {
+  margin-bottom: 1.25rem;
+  padding-block: 1rem 0.875rem;
+  border-bottom-color: var(--ms-divider);
+  background: color-mix(in srgb, var(--ms-source) 90%, transparent);
+}
+
+[data-settings-dialog]:has(.margin-settings-detail)
+  div:has(> div > .margin-settings-detail)
+  > .sticky
+  h2 {
+  font-size: 1.25rem;
+  line-height: 1.28;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.margin-settings-detail {
+  color: var(--color-foreground);
+}
+
+/* Section headings inside a pane. */
+.margin-settings-detail h3.text-xs {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* SettingsPanel (the only rounded, blurred, divided list): paper on lavender,
+   with hairline rows instead of a translucent card. */
+.margin-settings-detail .backdrop-blur-sm.divide-y {
+  background: var(--ms-paper);
+  border-color: var(--ms-divider);
+  backdrop-filter: none;
+}
+
+.margin-settings-detail .backdrop-blur-sm.divide-y > * {
+  border-color: var(--ms-divider);
+}
+
+/* Section rules between groups read as hairlines. */
+.margin-settings-detail .border-t {
+  border-top-color: var(--ms-divider);
+}
+
+/* Sub-tabs: pills with the violet selection rather than an orange halo. */
+.margin-settings-detail [role="tablist"] > [aria-hidden="true"]:first-child {
+  background: var(--ms-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ms-accent) 55%, transparent);
+}
+
+.margin-settings-detail [role="tab"][aria-selected="true"] {
+  color: var(--color-foreground);
+}
+
+.margin-settings-detail [role="tab"][aria-selected="true"] svg {
+  color: var(--ms-accent);
+}
+
+.margin-settings-detail [role="tab"][aria-selected="false"]:not(:disabled):hover {
+  background: var(--ms-hover);
+}
+
+/* Search results: a paper list with the same selection as the section list. */
+.margin-settings-detail [data-result] {
+  position: relative;
+  border-color: var(--ms-divider);
+  background: var(--ms-paper);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-std),
+    border-color var(--motion-fast) var(--motion-ease-std);
+}
+
+.margin-settings-detail [data-result][data-active="true"] {
+  border-color: transparent;
+  background: var(--ms-selected);
+  box-shadow: none;
+}
+
+.margin-settings-detail [data-result][data-active="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.625rem;
+  inset-inline-start: 0;
+  width: 0.1875rem;
+  border-radius: 0.25rem;
+  background: var(--ms-accent);
+  animation: margin-settings-cue var(--motion-fast) var(--motion-ease-enter);
+}
+
+.margin-settings-detail [data-result]:focus-within {
+  border-color: var(--ms-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ms-accent) 22%, transparent);
+}
+
+.margin-settings-detail [data-result] [data-result-jump] > span:nth-child(2) {
+  font-size: 0.8125rem;
+}
+
+/* Staged connection changes (StagedRouteBar, the modal footer after the
+   detail): paper with a violet edge, so pending changes read as a selection
+   waiting to be applied rather than as another settings card. */
+.margin-settings-detail ~ [role="region"] {
+  border-color: color-mix(in srgb, var(--ms-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--ms-paper) 96%, transparent);
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--ms-accent) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-settings-dialog]:has(.margin-settings-detail) button[data-section-id],
+  .margin-settings-detail [data-result] {
+    transition: none;
+  }
+
+  [data-settings-dialog]:has(.margin-settings-detail) button[data-section-id]::before,
+  .margin-settings-detail [data-result]::before {
+    animation: none;
+  }
+}

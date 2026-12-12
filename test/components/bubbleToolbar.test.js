@@ -74,7 +74,11 @@ test("Ask AI opens a visible composer and seeds it, disarming any queue (I05)", 
     1,
     "one persistent composer receives the current seed across placements"
   );
-  assert.match(editor, /mode=\{chatMode\}/);
+  assert.match(editor, /mode=\{visibleChatMode\}/);
+  assert.match(
+    editor,
+    /visibleChatMode = chatMode === "sidebar" && !canDock \? "floating" : chatMode/
+  );
   assert.match(editor, /chatHasOpened/);
   assert.doesNotMatch(editor, /<NoteBottomBar[^>]*\bseed=/);
   assert.match(

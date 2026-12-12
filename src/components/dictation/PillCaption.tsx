@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { VOICE_INK } from "./voiceInk";
 
 export function PillCaption({
   children,
@@ -22,6 +23,9 @@ export function PillCaption({
   useLayoutEffect(() => {
     const element = captionRef.current;
     if (!element) return;
+    // The sampler below runs while a caption is up; write only real changes so
+    // a resting caption costs reads, not style invalidations.
+    let placed = "";
     const fit = () => {
       const anchor = element.parentElement?.getBoundingClientRect();
       if (!anchor) return;
@@ -32,10 +36,13 @@ export function PillCaption({
           : horizontalDirection === "center"
             ? anchor.x + (anchor.width - width) / 2
             : anchor.x + anchor.width - width;
-      const left = Math.max(12, Math.min(preferred, window.innerWidth - 12 - width));
-      element.style.left = `${left - anchor.x}px`;
+      const left = `${Math.max(12, Math.min(preferred, window.innerWidth - 12 - width)) - anchor.x}px`;
+      const maxHeight = `${Math.max(0, anchor.y - gapPx - 12)}px`;
+      if (placed === `${left} ${maxHeight}`) return;
+      placed = `${left} ${maxHeight}`;
+      element.style.left = left;
       element.style.right = "auto";
-      element.style.maxHeight = `${Math.max(0, anchor.y - gapPx - 12)}px`;
+      element.style.maxHeight = maxHeight;
     };
     fit();
     // Track actual moving dock/footprint geometry, including CSS travel during
@@ -50,7 +57,7 @@ export function PillCaption({
   return (
     <div
       ref={captionRef}
-      className={`pill-caption${className ? ` ${className}` : ""}`}
+      className={`pill-caption ${VOICE_INK}${className ? ` ${className}` : ""}`}
       style={gapPx === 8 ? undefined : { bottom: `calc(100% + ${gapPx}px)` }}
       tabIndex={0}
       data-direction={horizontalDirection}

@@ -155,7 +155,7 @@ for (const [name, target, alsoSentTo] of [
         },
       },
     });
-    assert.match(html, /class="pill-caption" tabindex="0"/);
+    assert.match(html, /class="pill-caption voice-ink dark" tabindex="0"/);
     assert.match(html, /data-pill-state="cancelled"[^>]*role="button"/);
     if (alsoSentTo.length) {
       for (const receiver of ["OpenAI", "Anthropic", "Google Gemini"])
@@ -169,7 +169,7 @@ test("live words render in the caption layer, after the pill and outside it (D9)
     isRecording: true,
     liveText: { committed: "hey maya can", partial: "you", cleaned: null },
   });
-  const caption = html.indexOf('class="pill-caption"');
+  const caption = html.indexOf('class="pill-caption voice-ink dark"');
   assert.ok(caption > html.indexOf("voice-pill-glow-anchor"), "the caption follows the pill");
   assert.doesNotMatch(html.slice(0, caption), /condense-word/);
   assert.equal((html.slice(caption).match(/class="condense-word/g) || []).length, 4);
@@ -183,7 +183,10 @@ for (const stage of ["transcribing", "cleaning"]) {
       liveText: { committed: "raw committed", partial: "tail", cleaned: null },
     });
     assert.match(html, /class="condense-word is-partial"[^>]*>tail</);
-    assert.doesNotMatch(html.slice(0, html.indexOf('class="pill-caption"')), /condense-word/);
+    assert.doesNotMatch(
+      html.slice(0, html.indexOf('class="pill-caption voice-ink dark"')),
+      /condense-word/
+    );
   });
 }
 

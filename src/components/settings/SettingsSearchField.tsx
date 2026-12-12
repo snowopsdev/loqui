@@ -19,7 +19,7 @@ export const SettingsSearchField = forwardRef<
   // The label keeps whole-field click-to-focus; its inline input shares one wrapper edge/focus cue.
   return (
     <label
-      className="flex h-8 w-full items-center gap-2 rounded-md border border-input-border bg-background px-2.5 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease-std)] focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background dark:bg-input dark:focus-within:bg-background"
+      className="margin-settings-search flex h-8 w-full items-center gap-2 rounded-md border border-input-border bg-background px-2.5 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--motion-ease-std)] focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background dark:bg-input dark:focus-within:bg-background"
       data-escape-active={value ? "true" : "false"}
     >
       <Search

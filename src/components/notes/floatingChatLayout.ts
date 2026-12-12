@@ -49,34 +49,30 @@ export function observeFloatingChatLayout(
     nearBottomThreshold: SCROLL_BOTTOM_THRESHOLD_PX,
   });
   let frameId: number | null = null;
-  let forcePinPending = false;
   let touchY: number | null = null;
 
   const pinActiveScroller = (): void => {
     const scroller = getActiveScroller();
-    if (!scroller) return;
+    if (!scroller || scroller.scrollTop === 0) return;
     scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
     follower.follow();
   };
 
-  const schedulePin = (force: boolean): void => {
-    forcePinPending ||= force;
-    if (!forcePinPending && !follower.isFollowing()) return;
+  const schedulePin = (): void => {
+    if (!follower.isFollowing()) return;
     if (frameId !== null) cancelFrame(frameId);
     frameId = requestFrame((): void => {
       frameId = null;
-      const shouldForce = forcePinPending;
-      forcePinPending = false;
-      if (shouldForce || follower.isFollowing()) pinActiveScroller();
+      if (follower.isFollowing()) pinActiveScroller();
     });
   };
 
-  const applyInset = (force = false): void => {
+  const applyInset = (): void => {
     container.style.setProperty(
       "--floating-inset",
       `${panel.offsetHeight + FLOATING_CHAT_INSET_EXTRA_PX}px`
     );
-    schedulePin(force);
+    schedulePin();
   };
 
   const updateFollowState = (): void => {
@@ -95,7 +91,6 @@ export function observeFloatingChatLayout(
     // no DOM globals; wheel/touch targets are always nodes in the renderer.
     if (target == null || !scroller.contains(target as Node)) return;
     follower.leaveBottom();
-    forcePinPending = false;
     if (frameId !== null) {
       cancelFrame(frameId);
       frameId = null;
@@ -126,7 +121,10 @@ export function observeFloatingChatLayout(
   contentRoot.addEventListener("touchstart", handleTouchStart, { capture: true, passive: true });
   contentRoot.addEventListener("touchmove", handleTouchMove, { capture: true, passive: true });
   contentRoot.addEventListener("touchend", handleTouchEnd, { capture: true, passive: true });
-  applyInset(true);
+  // Opening or automatically undocking chat should preserve a reader's place.
+  // Read the previous position before the new inset shortens the viewport.
+  updateFollowState();
+  applyInset();
 
   const observer = createResizeObserver((): void => applyInset());
   observer.observe(panel);

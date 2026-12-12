@@ -512,11 +512,11 @@ export function AssistantPanel({
 
         <div className="flex min-w-0 flex-1 items-center justify-end text-end text-xs text-muted-foreground/70">
           {selectedContext ? (
-            <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border/55 bg-foreground/[0.06] py-1 ps-2.5 pe-1.5 text-foreground/75">
+            <div className="voice-source-chip inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border py-1 ps-2.5 pe-1.5">
               <span className="truncate">{t("assistant.panel.selectedContext")}</span>
               <button
                 type="button"
-                className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-current transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={t("assistant.panel.removeSelectedContext")}
                 onPointerDown={(event) => {
                   event.preventDefault();

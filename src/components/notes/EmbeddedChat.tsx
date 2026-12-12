@@ -31,6 +31,9 @@ interface EmbeddedChatProps {
   onNewChat?: () => void;
   /** Floating panel ref; NoteEditor reserves scroll space with it. */
   floatingPanelRef?: React.Ref<HTMLDivElement>;
+  /** Grid column of the docked sidebar; 3 when a source pane takes column 2. */
+  sidebarColumn?: 2 | 3;
+  canDock?: boolean;
 }
 
 function EmptyState() {
@@ -58,6 +61,8 @@ export default function EmbeddedChat({
   onSwitchConversation,
   onNewChat,
   floatingPanelRef,
+  sidebarColumn = 2,
+  canDock = true,
 }: EmbeddedChatProps) {
   const workspaceActive = useWorkspaceActive();
   const { t } = useTranslation();
@@ -119,13 +124,15 @@ export default function EmbeddedChat({
       <div className="flex-1" />
       <div className="flex items-center gap-0.5">
         {mode === "floating" ? (
-          <button
-            onClick={() => onModeChange("sidebar")}
-            className="h-6 w-6 flex items-center justify-center rounded-md text-foreground/45 hover:bg-foreground/6 transition-colors"
-            aria-label={t("embeddedChat.dock")}
-          >
-            <PanelRight size={13} className="rtl:scale-x-[-1]" />
-          </button>
+          canDock && (
+            <button
+              onClick={() => onModeChange("sidebar")}
+              className="h-6 w-6 flex items-center justify-center rounded-md text-foreground/45 hover:bg-foreground/6 transition-colors"
+              aria-label={t("embeddedChat.dock")}
+            >
+              <PanelRight size={13} className="rtl:scale-x-[-1]" />
+            </button>
+          )
         ) : (
           <button
             onClick={() => onModeChange("floating")}
@@ -179,14 +186,16 @@ export default function EmbeddedChat({
       className={cn(
         mode === "hidden" ? "hidden" : "flex flex-col min-h-0",
         mode === "floating" && [
-          "absolute col-start-1 row-start-2 bottom-4 start-5 end-5 z-20 mx-auto max-w-[600px]",
+          "absolute col-start-1 col-end-2 row-start-2 row-end-3 bottom-4 start-5 end-5 z-20 mx-auto max-w-[600px]",
           "min-h-50 bg-background/95 dark:bg-surface-2/95",
           "border border-black/15 dark:border-white/18",
           "ring-1 ring-inset ring-white/60 dark:ring-white/8 rounded-xl shadow-elevated backdrop-blur-2xl",
           "animate-[scale-in_200ms_ease-out]",
         ],
-        mode === "sidebar" &&
-          "col-start-2 row-start-1 row-span-2 w-85 border-s border-black/12 dark:border-white/14 bg-surface-1 dark:bg-surface-2"
+        mode === "sidebar" && [
+          sidebarColumn === 3 ? "col-start-3" : "col-start-2",
+          "row-start-1 row-span-2 w-85 border-s border-black/12 dark:border-white/14 bg-surface-1 dark:bg-surface-2",
+        ]
       )}
     >
       {chatContent}

@@ -24,7 +24,7 @@ function all(node, pred) {
   if (!node || typeof node !== "object") return [];
   return [...(pred(node) ? [node] : []), ...all(node.props?.children, pred)];
 }
-async function mount(t, { api = {}, mode = "all", transcriptions = [] } = {}) {
+async function mount(t, { api = {}, mode = "all", transcriptions = [], matchMedia } = {}) {
   let root;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
@@ -32,6 +32,7 @@ async function mount(t, { api = {}, mode = "all", transcriptions = [] } = {}) {
   const calls = [];
   installBrowserGlobals(t, {
     window: {
+      matchMedia,
       electronAPI: {
         getPlatform: () => "linux",
         getNotes: async () => [],
@@ -117,6 +118,9 @@ async function mount(t, { api = {}, mode = "all", transcriptions = [] } = {}) {
     routes,
     render,
     rows,
+    input,
+    dialog: () => all(tree, (n) => n.props && "data-preview" in n.props)[0],
+    preview: () => all(tree, (n) => n.props && "onOpen" in n.props && "hint" in n.props)[0],
     query: async (value) => React.act(async () => input().props.onChange({ target: { value } })),
     wait: async () => React.act(async () => new Promise((resolve) => setTimeout(resolve, 230))),
     key: async (key, shiftKey = false) => {
@@ -489,4 +493,110 @@ test("scope changes retire both pending streams even when old notes belong to th
   assert.ok(h.rows().some((r) => r.key === "note-2"));
   assert.ok(h.rows().some((r) => r.key === "conversation-2"));
   assert.ok(!h.rows().some((r) => r.key === "note-1" || r.key === "conversation-1"));
+});
+
+test("the margin preview follows the keyboard selection without opening, running or fetching", async (t) => {
+  const reads = [];
+  const results = deferred();
+  const h = await mount(t, {
+    api: {
+      searchNotes: async (q) => {
+        reads.push(q);
+        return results.promise;
+      },
+      semanticSearchConversations: async () => [
+        { ...conv(30, "mic check chat"), last_message: "Ship once the mic check works" },
+      ],
+    },
+  });
+  // Empty query: the first suggestion is a command; previewing it must not run it.
+  assert.equal(h.preview().props.row.kind, "command");
+  assert.equal(h.preview().props.title, "New note");
+  await h.query("mic check");
+  await h.wait();
+  const chat = h.rows().at(-1);
+  await React.act(async () => chat.props.onFocus());
+  await React.act(async () =>
+    results.resolve([
+      note(9, "mic check notes"),
+      { ...note(10, "mic check sync"), note_type: "meeting" },
+    ])
+  );
+  assert.equal(h.preview().props.row.key, chat.key, "late results keep the focused chat");
+  await h.key("ArrowUp");
+  await h.key("ArrowUp");
+  const before = { calls: h.calls.length, reads: reads.length };
+  const seen = [];
+  for (let i = 0; i < h.rows().length; i++) {
+    seen.push(h.preview().props.row.key);
+    await h.key("ArrowDown");
+  }
+  assert.deepEqual(
+    seen,
+    h.rows().map((r) => r.key),
+    "every row previews in list order"
+  );
+  assert.equal(h.calls.length, before.calls, "moving the selection dispatches nothing");
+  assert.equal(reads.length, before.reads, "previewing performs no searches or note reads");
+  await React.act(async () => h.rows().at(-1).props.onFocus());
+  assert.equal(h.preview().props.row.conversation.last_message, "Ship once the mic check works");
+  assert.equal(h.preview().props.meta, "Chat");
+  await React.act(async () => h.preview().props.onOpen());
+  assert.deepEqual(h.calls.slice(-2), [
+    ["open", false],
+    ["conversation", 30],
+  ]);
+});
+
+test("the preview's Open runs a command once through the same path as Enter", async (t) => {
+  const h = await mount(t);
+  await h.query("Start dictation");
+  await h.wait();
+  assert.equal(h.preview().props.row.command.id, "startDictation");
+  assert.equal(h.calls.filter((c) => c[0] === "toggle").length, 0);
+  await React.act(async () => h.preview().props.onOpen());
+  assert.equal(h.calls.filter((c) => c[0] === "toggle").length, 1);
+  assert.ok(h.calls.some((c) => c[0] === "open" && c[1] === false));
+});
+
+test("the conversations picker keeps its single list without a preview", async (t) => {
+  const h = await mount(t, {
+    mode: "conversations",
+    api: { getAgentConversationsWithPreview: async () => [conv(1, "picker")] },
+  });
+  await h.wait();
+  assert.equal(h.preview(), undefined);
+  assert.equal(h.rows()[0].props["data-active"], true);
+});
+
+test("narrow search skips the preview, and F6 switches panes without running a command", async (t) => {
+  let resize;
+  const media = {
+    matches: true,
+    addEventListener(_, callback) {
+      resize = callback;
+    },
+    removeEventListener() {},
+  };
+  const h = await mount(t, { matchMedia: () => media });
+  assert.equal(h.preview(), undefined);
+  const initialCalls = h.calls.length;
+  media.matches = false;
+  await React.act(async () => resize());
+  assert.equal(h.preview().props.row.kind, "command");
+  const focused = [];
+  const query = { focus: () => focused.push("query") };
+  const action = { focus: () => focused.push("preview") };
+  h.input().props.ref.current = query;
+  const preview = { contains: (target) => target === action, querySelector: () => action };
+  for (const target of [query, action]) {
+    h.dialog().props.onKeyDown({
+      key: "F6",
+      target,
+      currentTarget: { querySelector: () => preview },
+      preventDefault() {},
+    });
+  }
+  assert.deepEqual(focused, ["preview", "query"]);
+  assert.equal(h.calls.length, initialCalls);
 });

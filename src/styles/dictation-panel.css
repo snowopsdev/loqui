@@ -3,6 +3,82 @@
    index.css ahead of its own rules; nothing here shares selectors with the
    app-wide styles that remain there. */
 
+/* Margin ink (VOICE_INK in components/dictation/voiceInk.ts). Every floating
+   voice surface carries `voice-ink dark`. `.dark` (index.css) supplies the full
+   dark token set, including Margin's shared dark roles (--margin-paper, -source,
+   -selected, -accent, -divider), and this compound selector outranks it to
+   build the surface from those roles in both app themes. Only custom
+   properties live here, so Tailwind utilities keep resolving through them and
+   no geometry, hit area or measurement changes. */
+.voice-ink.dark {
+  color-scheme: dark;
+  --color-background: var(--margin-paper);
+  --color-foreground: #faf7fc;
+  --color-card: var(--margin-source);
+  --color-card-foreground: #faf7fc;
+  --color-popover: var(--margin-source);
+  --color-popover-foreground: #faf7fc;
+  --color-secondary: #2b2732;
+  --color-secondary-foreground: #ece7f2;
+  --color-muted: #2b2732;
+  --color-muted-foreground: #c8c0d3;
+  --color-border: var(--margin-divider);
+  --color-border-subtle: #36313d;
+  --color-border-hover: #5c5265;
+  --color-input: #16141a;
+  --color-input-border: #7d7087;
+  --color-surface-0: var(--margin-paper);
+  --color-surface-1: #1f1c24;
+  --color-surface-2: var(--margin-source);
+  --color-surface-3: #322d38;
+  --color-surface-raised: #3a3441;
+  --color-surface-window: #141217;
+}
+
+/* Source details (the context a command reads from) carry Margin's violet. */
+.voice-source-chip {
+  color: var(--margin-accent);
+  border-color: color-mix(in oklab, var(--margin-accent) 38%, transparent);
+  background-color: var(--margin-selected);
+}
+
+/* Live Transcript reads like Margin's floating dictation: a quiet stage line
+   above the words, then the words. The line sits in the scroll region's
+   existing top padding (its negative top margin and height cancel), so the
+   measured height and the data-panel-size-source mirror are unchanged. */
+.live-transcript-phase {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 1.5rem;
+  margin-top: -1.75rem;
+  margin-bottom: 0.25rem;
+  font: 600 12px/1 var(--font-family-sans);
+  color: var(--color-muted-foreground);
+  transition: color var(--motion-fast) var(--motion-ease-std);
+}
+.live-transcript-phase[data-phase="listening"] {
+  color: var(--color-foreground);
+}
+/* A capture marker, not a meter: the pill in the footer carries the real
+   level signal, so this dot never fakes motion. */
+.live-transcript-phase__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--color-live);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--motion-ease-std);
+}
+.live-transcript-phase[data-phase="listening"] .live-transcript-phase__dot {
+  opacity: 1;
+}
+.live-transcript-panel ::selection {
+  background: var(--margin-selected);
+  color: var(--color-foreground);
+}
+
 /* Shared pill-to-panel surface. Each mode chooses the pill corner it grows from. */
 .expanding-panel-surface {
   clip-path: inset(calc(100% - 52px) 0 0 calc(100% - 114px) round 24px);
@@ -13,9 +89,9 @@
      or two in — it must stay visible long enough for the condense-into-the-
      pill motion to read. */
   transition:
-    clip-path 280ms cubic-bezier(0.2, 0, 0, 1),
+    clip-path 280ms var(--motion-ease-std),
     opacity 240ms ease-out,
-    transform 280ms cubic-bezier(0.2, 0, 0, 1);
+    transform 280ms var(--motion-ease-std);
   will-change: clip-path, opacity, transform;
 }
 
@@ -38,9 +114,9 @@
   /* Entrance: turn solid fast so the expansion reads as a surface growing,
      not a ghost inflating. The exit reads the base rule's slower fade. */
   transition:
-    clip-path 280ms cubic-bezier(0.2, 0, 0, 1),
+    clip-path 280ms var(--motion-ease-std),
     opacity 140ms ease-out,
-    transform 280ms cubic-bezier(0.2, 0, 0, 1);
+    transform 280ms var(--motion-ease-std);
 }
 
 /* Agent close first fades its complex inner tree while the surface is still
@@ -67,10 +143,10 @@
       var(--live-transcript-footer-inline-padding)
   );
   transition:
-    height 180ms cubic-bezier(0.2, 0, 0, 1),
-    clip-path var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
+    height 180ms var(--motion-ease-std),
+    clip-path var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std),
     opacity 140ms ease-out,
-    transform var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1);
+    transform var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std);
   border-color: transparent;
 }
 
@@ -93,11 +169,11 @@
   opacity: 0;
   pointer-events: none;
   transition:
-    width var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
-    height var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
-    right var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
-    bottom var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
-    border-radius var(--live-transcript-stage-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
+    width var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std),
+    height var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std),
+    right var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std),
+    bottom var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std),
+    border-radius var(--live-transcript-stage-duration, 320ms) var(--motion-ease-std),
     border-color 180ms ease-out,
     opacity 140ms ease-out;
 }
@@ -205,7 +281,7 @@
 .assistant-response-actions[data-assistant-footer-phase="actions-entering"] {
   pointer-events: none;
   animation: assistant-footer-enter var(--assistant-actions-entrance-duration, 220ms)
-    cubic-bezier(0.16, 1, 0.3, 1) both;
+    var(--motion-ease-enter) both;
 }
 
 .assistant-response-actions[data-assistant-footer-phase="actions-exiting"] {
@@ -216,7 +292,7 @@
 
 .assistant-pill-presence[data-assistant-footer-phase="pill-entering"] {
   animation: assistant-footer-enter var(--assistant-pill-entrance-duration, 180ms)
-    cubic-bezier(0.16, 1, 0.3, 1) both;
+    var(--motion-ease-enter) both;
 }
 
 .assistant-pill-presence[data-assistant-footer-phase="pill-exiting"] {
@@ -461,9 +537,9 @@
    from any resting dock into either panel footer; no left/right auto jump. */
 .voice-pill-position {
   transition:
-    left var(--voice-pill-travel-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
-    bottom var(--voice-pill-travel-duration, 320ms) cubic-bezier(0.2, 0, 0, 1),
-    transform var(--voice-pill-travel-duration, 320ms) cubic-bezier(0.2, 0, 0, 1);
+    left var(--voice-pill-travel-duration, 320ms) var(--motion-ease-std),
+    bottom var(--voice-pill-travel-duration, 320ms) var(--motion-ease-std),
+    transform var(--voice-pill-travel-duration, 320ms) var(--motion-ease-std);
   will-change: left, bottom, transform;
 }
 
@@ -605,7 +681,7 @@
 }
 
 .assistant-tool-invocation-verb {
-  animation: assistant-tool-invocation-verb-enter 200ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: assistant-tool-invocation-verb-enter 200ms var(--motion-ease-std) both;
 }
 
 @keyframes assistant-tool-invocation-pulse {
@@ -1156,6 +1232,11 @@
 }
 .dark .voice-pill-control {
   --pill-hairline: rgb(0 0 0 / 0.4);
+}
+/* Ink already separates from light wallpapers; a faint light rim keeps the
+   pill's edge on dark ones without ringing it in white. */
+.voice-pill-control.voice-ink {
+  --pill-hairline: rgb(255 255 255 / 0.12);
 }
 .voice-pill-control[data-pill-state="idle"]:not([data-liquid-fused]) {
   box-shadow:

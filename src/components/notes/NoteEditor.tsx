@@ -2,12 +2,22 @@ import { useWorkspaceActive } from "../../hooks/useWorkspaceActive";
 import { askAiTransition } from "../ui/editor/BubbleToolbar";
 import type { ComposerSeed } from "../chat/chatRequest";
 import { useChatRouteKey } from "../chat/chatRouteKey";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useUiLocale } from "../../hooks/useUiLocale";
 import {
   AlignLeft,
   Check,
+  Download,
   FolderOpen,
   LinkIcon,
   Loader2,
@@ -63,6 +73,8 @@ import {
   folderMatchesQuery,
   shouldOfferMeetingSummary,
 } from "./shared";
+import { formatPassageQuote, insertPassageQuote, type PassageQuote } from "./passageQuote";
+import "./marginNote.css";
 
 const SEGMENT_BUTTON_CLASS =
   "focus-visible:ring-2 focus-visible:ring-ring relative z-1 flex h-[26px] items-center gap-1.5 rounded-full px-2.5 text-caption font-medium transition-colors duration-150";
@@ -84,7 +96,18 @@ interface Enhancement {
   onChange: (sourceNoteId: number, content: string) => void;
 }
 
-type MeetingViewMode = "raw" | "transcript" | "enhanced";
+/** Which document the paper shows: the person's notes or the AI summary. */
+type NoteDocMode = "raw" | "enhanced";
+/** On narrow windows only one pane shows at a time; wide windows show both. */
+type NotePane = "doc" | "source";
+
+// Below this width (excluding a docked chat) the transcript moves behind a tab.
+const MARGIN_SPLIT_MIN_WIDTH_PX = 760;
+// EmbeddedChat's docked sidebar (w-85).
+const DOCKED_CHAT_WIDTH_PX = 340;
+// Keep room for the note's metadata and actions beside a docked conversation.
+const MIN_PAGE_WIDTH_PX = 400;
+const QUOTE_NOTICE_MS = 4000;
 
 type SpeakerProfileOption = { id?: number; display_name: string; email: string | null };
 
@@ -226,8 +249,9 @@ export default function NoteEditor({
   const workspaceActive = useWorkspaceActive();
   const { t } = useTranslation();
   const locale = useUiLocale();
-  const defaultViewMode: MeetingViewMode = enhancement ? "enhanced" : "raw";
-  const [viewMode, setViewMode] = useState<MeetingViewMode>(defaultViewMode);
+  const defaultDocMode: NoteDocMode = enhancement ? "enhanced" : "raw";
+  const [docMode, setDocMode] = useState<NoteDocMode>(defaultDocMode);
+  const [pane, setPane] = useState<NotePane>("doc");
   const [chatMode, setChatMode] = useState<EmbeddedChatMode>("hidden");
   const [chatSeed, setChatSeed] = useState<ComposerSeed | null>(null);
   const [chatHasOpened, setChatHasOpened] = useState(false);
@@ -246,6 +270,7 @@ export default function NoteEditor({
     Array<{ id: number; display_name: string; email: string | null }>
   >([]);
   const editorRef = useRef<Editor | null>(null);
+  const enhancedEditorRef = useRef<Editor | null>(null);
 
   const embeddedChat = useEmbeddedChat({
     noteId: note.id,
@@ -282,6 +307,42 @@ export default function NoteEditor({
   }, [diarizedSegments, note.transcript]);
 
   const hasChatSegments = displaySegments.length > 0;
+  const hasSource = hasChatSegments || isRecording || hasMeetingTranscript;
+
+  // Wide windows set the transcript beside the page. The measurement leaves out
+  // a docked chat, which takes its own column.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const chatModeRef = useRef(chatMode);
+  chatModeRef.current = chatMode;
+  const [wide, setWide] = useState(true);
+  const [canDock, setCanDock] = useState(true);
+  const measureLayout = useCallback(() => {
+    const node = rootRef.current;
+    if (!node) return;
+    const width = node.getBoundingClientRect().width;
+    const fitsSidebar = width >= DOCKED_CHAT_WIDTH_PX + MIN_PAGE_WIDTH_PX;
+    const docked = fitsSidebar && chatModeRef.current === "sidebar" ? DOCKED_CHAT_WIDTH_PX : 0;
+    setCanDock(fitsSidebar);
+    setWide(width - docked >= MARGIN_SPLIT_MIN_WIDTH_PX);
+  }, []);
+  useLayoutEffect(() => {
+    const node = rootRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    measureLayout();
+    const observer = new ResizeObserver(measureLayout);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [measureLayout]);
+  useLayoutEffect(() => {
+    measureLayout();
+  }, [chatMode, measureLayout]);
+
+  const visibleChatMode = chatMode === "sidebar" && !canDock ? "floating" : chatMode;
+  const split = wide && hasSource;
+  const showDoc = split || pane === "doc";
+  const showSource = split || pane === "source";
+  const effectiveDocMode: NoteDocMode = docMode === "enhanced" && enhancement ? "enhanced" : "raw";
+  const activeSegment = showDoc ? effectiveDocMode : "transcript";
   const showSummaryCallout =
     !!onGenerateSummary &&
     shouldOfferMeetingSummary({
@@ -336,7 +397,7 @@ export default function NoteEditor({
     if (!container) return;
 
     const buttons = container.querySelectorAll<HTMLButtonElement>("[data-segment-button]");
-    const activeBtn = Array.from(buttons).find((btn) => btn.dataset.segmentValue === viewMode);
+    const activeBtn = Array.from(buttons).find((btn) => btn.dataset.segmentValue === activeSegment);
     if (!activeBtn) return;
 
     const cr = container.getBoundingClientRect();
@@ -347,7 +408,7 @@ export default function NoteEditor({
       transform: `translateX(${br.left - cr.left}px)`,
       opacity: 1,
     });
-  }, [viewMode]);
+  }, [activeSegment]);
 
   useEffect(() => {
     updateSegmentIndicator();
@@ -364,7 +425,10 @@ export default function NoteEditor({
     let cancelScheduledUpdate: (() => void) | undefined;
 
     if (prevProcessingStateRef.current === "processing" && actionProcessingState === "success") {
-      cancelScheduledUpdate = scheduleUiUpdate(() => setViewMode("enhanced"));
+      cancelScheduledUpdate = scheduleUiUpdate(() => {
+        setDocMode("enhanced");
+        setPane("doc");
+      });
     }
     prevProcessingStateRef.current = actionProcessingState;
 
@@ -383,14 +447,15 @@ export default function NoteEditor({
         setDiarizedSegments(null);
         setIsDiarizing(false);
         setSpeakerMappings({});
-        setViewMode(defaultViewMode);
+        setDocMode(defaultDocMode);
+        setPane("doc");
         if (titleRef.current && titleRef.current.textContent !== note.title) {
           titleRef.current.textContent = note.title || "";
         }
         editorRef.current?.commands.focus();
       });
     }
-  }, [note.id, note.title, defaultViewMode, scheduleUiUpdate]);
+  }, [note.id, note.title, defaultDocMode, scheduleUiUpdate]);
 
   useEffect(() => {
     window.electronAPI?.getSpeakerMappings?.(note.id).then((mappings) => {
@@ -602,19 +667,9 @@ export default function NoteEditor({
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
 
-  const getActiveScroller = useCallback((root: HTMLDivElement): HTMLElement | null => {
-    const candidates = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].filter(
-      (el) => el.scrollHeight - el.clientHeight > 2
-    );
-    if (!candidates.length) return null;
-    return candidates.reduce((a, b) =>
-      b.scrollHeight - b.clientHeight > a.scrollHeight - a.clientHeight ? b : a
-    );
-  }, []);
-
   const floatingChatPanelRef = useCallback(
     (panel: HTMLDivElement | null): (() => void) | undefined => {
-      const container = contentScrollRef.current?.parentElement;
+      const container = rootRef.current;
       const contentRoot = contentScrollRef.current;
       if (!panel || !container || !contentRoot) return undefined;
 
@@ -622,10 +677,13 @@ export default function NoteEditor({
         panel,
         container,
         contentRoot,
-        getActiveScroller: (): HTMLElement | null => getActiveScroller(contentRoot),
+        // The current editor owns scrolling. Avoid walking and measuring every
+        // paragraph and task in the document on each scroll event.
+        getActiveScroller: () =>
+          contentRoot.querySelector<HTMLElement>("[data-editor-scroller]") ?? contentRoot,
       });
     },
-    [getActiveScroller]
+    []
   );
 
   const handleContentChange = useCallback(
@@ -674,194 +732,340 @@ export default function NoteEditor({
   const noteDate = formatNoteDate(note.created_at, locale);
   const shortDate = formatShortDate(note.created_at, locale);
 
-  const exportOptions = useMemo<Array<{ id: string; label: string; onSelect: () => void }>>(() => {
-    if (viewMode === "transcript" && onExportTranscript) {
-      return (["txt", "srt", "md", "json"] as const).map((format) => ({
-        id: format,
-        label: t(TRANSCRIPT_EXPORT_LABEL_KEYS[format]),
-        onSelect: () => onExportTranscript(format),
-      }));
-    }
+  const transcriptExportOptions = useMemo<
+    Array<{ id: string; label: string; onSelect: () => void }>
+  >(() => {
+    if (!onExportTranscript) return [];
+    return (["txt", "srt", "md", "json"] as const).map((format) => ({
+      id: format,
+      label: t(TRANSCRIPT_EXPORT_LABEL_KEYS[format]),
+      onSelect: () => onExportTranscript(format),
+    }));
+  }, [onExportTranscript, t]);
+  const noteExportOptions = useMemo<
+    Array<{ id: string; label: string; onSelect: () => void }>
+  >(() => {
     if (!onExportNote) return [];
     return (["md", "txt"] as const).map((format) => ({
       id: format,
       label: t(NOTE_EXPORT_LABEL_KEYS[format]),
       onSelect: () => onExportNote(format),
     }));
-  }, [viewMode, onExportTranscript, onExportNote, t]);
+  }, [onExportNote, t]);
+  // The header exports what the page shows; beside the page, the transcript
+  // pane carries its own.
+  const exportOptions = showDoc ? noteExportOptions : transcriptExportOptions;
+
+  // Quoting a passage lands at the caret of the document on the page. Until the
+  // person has placed a caret there, the quote goes to the end instead of
+  // before the first heading.
+  const caretPlacedRef = useRef(false);
+  useEffect(() => {
+    caretPlacedRef.current = false;
+  }, [effectiveDocMode]);
+  const handleDocFocus = useCallback((event: React.FocusEvent) => {
+    if (event.target instanceof Element && event.target.closest(".ProseMirror")) {
+      caretPlacedRef.current = true;
+    }
+  }, []);
+  const [quoteNotice, setQuoteNotice] = useState("");
+  useEffect(() => {
+    if (!quoteNotice) return;
+    const timer = window.setTimeout(() => setQuoteNotice(""), QUOTE_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [quoteNotice]);
+  const quoteAvailable =
+    canEditNote && (effectiveDocMode === "enhanced" || actionProcessingState !== "processing");
+  const handleQuotePassage = useCallback(
+    (passage: PassageQuote) => {
+      const target =
+        effectiveDocMode === "enhanced" ? enhancedEditorRef.current : editorRef.current;
+      if (!target || target.isDestroyed || !target.isEditable) return;
+      const text = formatPassageQuote(passage, t);
+      const append = !caretPlacedRef.current && !target.isFocused;
+      if (!insertPassageQuote(target, text, { append })) return;
+      caretPlacedRef.current = true;
+      setPane("doc");
+      setQuoteNotice(t("notes.margin.quoteAdded"));
+      // After a narrow layout has brought the page back into view.
+      window.requestAnimationFrame(() => {
+        if (target.isDestroyed) return;
+        target.view.focus();
+        target.commands.scrollIntoView();
+      });
+    },
+    [effectiveDocMode, t]
+  );
+  const sourceTitleId = useId();
+
+  const exportMenu = (options: typeof exportOptions, target: string) =>
+    options.length > 0 && (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${t("notes.editor.export")} · ${target}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-caption font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-foreground/5"
+          >
+            <Download size={14} aria-hidden />
+            {t("notes.editor.export")}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {options.map((option) => (
+            <DropdownMenuItem key={option.id} onSelect={option.onSelect}>
+              {option.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+
+  const transcriptList =
+    hasChatSegments || isRecording ? (
+      isRecording ? (
+        <LiveMeetingTranscriptChat
+          contentClassName={split ? undefined : PAGE_CONTENT_WIDTH_CLASS}
+          speakerMappings={speakerMappings}
+          speakerProfiles={speakerProfiles}
+          participants={parsedParticipants}
+          isDiarizing={isDiarizing}
+          sessionDiarizationEnabled={sessionDiarizationEnabled}
+          sessionExpectedCount={sessionExpectedCount}
+          userTouchedStepper={userTouchedStepper}
+          onSetSessionDiarizationEnabled={onSetSessionDiarizationEnabled}
+          onSetSessionExpectedCount={onSetSessionExpectedCount}
+          onMapSpeaker={handleMapSpeaker}
+          onConfirmSuggestion={handleConfirmSuggestion}
+          onDismissSuggestion={handleDismissSuggestion}
+          onAttachSpeakerEmail={handleAttachSpeakerEmail}
+          onQuotePassage={quoteAvailable ? handleQuotePassage : undefined}
+        />
+      ) : (
+        <MeetingTranscriptChat
+          contentClassName={split ? undefined : PAGE_CONTENT_WIDTH_CLASS}
+          segments={displaySegments}
+          speakerMappings={speakerMappings}
+          speakerProfiles={knownSpeakers}
+          participants={parsedParticipants}
+          isDiarizing={isDiarizing}
+          sessionDiarizationEnabled={sessionDiarizationEnabled}
+          sessionExpectedCount={sessionExpectedCount}
+          userTouchedStepper={userTouchedStepper}
+          onSetSessionDiarizationEnabled={onSetSessionDiarizationEnabled}
+          onSetSessionExpectedCount={onSetSessionExpectedCount}
+          onMapSpeaker={handleMapSpeaker}
+          onConfirmSuggestion={handleConfirmSuggestion}
+          onDismissSuggestion={handleDismissSuggestion}
+          onAttachSpeakerEmail={handleAttachSpeakerEmail}
+          selectedSegmentIds={selectedSegmentIds}
+          onToggleSelect={handleToggleSelect}
+          onQuotePassage={quoteAvailable ? handleQuotePassage : undefined}
+        />
+      )
+    ) : hasMeetingTranscript ? (
+      <RichTextEditor value={note.transcript || ""} disabled />
+    ) : (
+      <EmptyStateCard
+        icon={Mic}
+        title={t("notes.editor.transcriptEmptyTitle")}
+        description={t("notes.editor.transcriptEmptyDescription")}
+        className={cn(PAGE_CONTENT_WIDTH_CLASS, "mt-2")}
+      >
+        {canEditNote && recordingAllowed && (
+          <Button variant="live" size="sm" onClick={onStartRecording} disabled={isProcessing}>
+            <Mic size={13} />
+            {t("notes.editor.startRecording")}
+          </Button>
+        )}
+      </EmptyStateCard>
+    );
 
   return (
-    <div className="relative grid h-full min-h-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)]">
-      <div className="contents">
+    <div
+      ref={rootRef}
+      className="margin-note"
+      data-layout={split ? "split" : "single"}
+      style={
+        visibleChatMode === "sidebar"
+          ? ({ "--margin-note-dock": `${DOCKED_CHAT_WIDTH_PX}px` } as React.CSSProperties)
+          : undefined
+      }
+    >
+      {/* Outside both panes, so a narrow window that swaps panes still announces it. */}
+      <span className="sr-only" role="status">
+        {quoteNotice}
+      </span>
+      <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "margin-note-head px-5 pt-5 pb-0")}>
         <div
-          className={cn(PAGE_CONTENT_WIDTH_CLASS, "col-start-1 row-start-1 min-w-0 px-5 pt-5 pb-0")}
-        >
-          <div
-            dir="auto"
-            ref={titleRef}
-            contentEditable={canEditNote}
-            suppressContentEditableWarning
-            onInput={handleTitleInput}
-            onKeyDown={handleTitleKeyDown}
-            onPaste={handleTitlePaste}
-            data-placeholder={t("notes.editor.untitled")}
-            className="text-display font-semibold text-foreground bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground empty:before:pointer-events-none"
-            role="textbox"
-            aria-label={t("notes.editor.noteTitle")}
+          dir="auto"
+          ref={titleRef}
+          contentEditable={canEditNote}
+          suppressContentEditableWarning
+          onInput={handleTitleInput}
+          onKeyDown={handleTitleKeyDown}
+          onPaste={handleTitlePaste}
+          data-placeholder={t("notes.editor.untitled")}
+          className="text-display font-semibold text-foreground bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground empty:before:pointer-events-none"
+          role="textbox"
+          aria-label={t("notes.editor.noteTitle")}
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-2 [&_button]:focus-visible:ring-2! [&_button]:focus-visible:ring-ring!">
+          <NoteParticipants
+            noteId={note.id}
+            participants={parsedParticipants}
+            dateLabel={shortDate || undefined}
+            dateTitle={noteDate}
           />
-          <div className="mt-3 flex flex-wrap items-center gap-2 [&_button]:focus-visible:ring-2! [&_button]:focus-visible:ring-ring!">
-            <NoteParticipants
-              noteId={note.id}
-              participants={parsedParticipants}
-              dateLabel={shortDate || undefined}
-              dateTitle={noteDate}
-            />
-            {calendarEventName && (
-              <span className={cn(NOTE_META_CHIP_CLASS, "cursor-default")}>
-                <LinkIcon size={14} className="shrink-0 text-muted-foreground" />
-                <span className="max-w-40 truncate">{calendarEventName}</span>
-              </span>
-            )}
+          {calendarEventName && (
+            <span className={cn(NOTE_META_CHIP_CLASS, "cursor-default")}>
+              <LinkIcon size={14} className="shrink-0 text-muted-foreground" />
+              <span className="max-w-40 truncate">{calendarEventName}</span>
+            </span>
+          )}
 
-            {folders && onMoveToFolder && !canMoveToFolders && folderName && (
-              <span className={cn(NOTE_META_CHIP_CLASS, "cursor-default")}>
-                <FolderOpen size={14} className="shrink-0 text-muted-foreground" />
-                <span dir="auto">{folderName}</span>
-              </span>
-            )}
-            {folders && onMoveToFolder && canMoveToFolders && (
-              <DropdownMenu
-                onOpenChange={(open) => {
-                  if (!open) {
-                    setFolderSearch("");
-                    setIsCreatingFolder(false);
-                    setNewFolderName("");
-                  }
-                }}
-              >
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className={cn(
-                      NOTE_META_CHIP_CLASS,
-                      "focus-visible:ring-2 focus-visible:ring-ring"
-                    )}
-                  >
-                    <FolderOpen size={14} className="shrink-0 text-muted-foreground" />
-                    {folderName ? <span dir="auto">{folderName}</span> : t("notes.editor.noFolder")}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" sideOffset={6} className="min-w-44 p-1">
-                  {folders.length > 5 && (
-                    <>
-                      <div className="relative px-1.5 py-0.5">
-                        <Search
-                          size={9}
-                          className="absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-                        />
+          {folders && onMoveToFolder && !canMoveToFolders && folderName && (
+            <span className={cn(NOTE_META_CHIP_CLASS, "cursor-default")}>
+              <FolderOpen size={14} className="shrink-0 text-muted-foreground" />
+              <span dir="auto">{folderName}</span>
+            </span>
+          )}
+          {folders && onMoveToFolder && canMoveToFolders && (
+            <DropdownMenu
+              onOpenChange={(open) => {
+                if (!open) {
+                  setFolderSearch("");
+                  setIsCreatingFolder(false);
+                  setNewFolderName("");
+                }
+              }}
+            >
+              <DropdownMenuTrigger asChild>
+                <button
+                  className={cn(
+                    NOTE_META_CHIP_CLASS,
+                    "focus-visible:ring-2 focus-visible:ring-ring"
+                  )}
+                >
+                  <FolderOpen size={14} className="shrink-0 text-muted-foreground" />
+                  {folderName ? <span dir="auto">{folderName}</span> : t("notes.editor.noFolder")}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" sideOffset={6} className="min-w-44 p-1">
+                {folders.length > 5 && (
+                  <>
+                    <div className="relative px-1.5 py-0.5">
+                      <Search
+                        size={9}
+                        className="absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                      />
+                      <input
+                        dir="auto"
+                        value={folderSearch}
+                        onChange={(e) => setFolderSearch(e.target.value)}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        placeholder={t("notes.context.searchFolders")}
+                        className="focus-visible:ring-2 focus-visible:ring-ring input-inline w-full ps-4.5 pe-1 py-0.5 text-caption text-foreground placeholder:text-muted-foreground outline-none border-none appearance-none"
+                      />
+                    </div>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <div className="overflow-y-auto max-h-48">
+                  {filteredFolders.map((folder) => {
+                    const isCurrent = folder.id === note.folder_id;
+                    return (
+                      <DropdownMenuItem
+                        key={folder.id}
+                        disabled={isCurrent}
+                        onClick={() => onMoveToFolder(note.id, folder.id)}
+                        className="focus-visible:ring-2 focus-visible:ring-ring text-caption gap-2 rounded-md px-2 py-1.5"
+                      >
+                        <FolderOpen size={11} className="text-muted-foreground shrink-0" />
+                        <span dir="auto" className="truncate flex-1">
+                          {defaultFolderDisplayName(folder, t)}
+                        </span>
+                        {isCurrent && <Check size={9} className="text-link shrink-0" />}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                  {folderSearch && filteredFolders.length === 0 && (
+                    <p className="text-caption text-muted-foreground text-center py-1.5">
+                      {t("notes.context.noResults")}
+                    </p>
+                  )}
+                </div>
+                {onCreateFolderAndMove && (
+                  <>
+                    <DropdownMenuSeparator />
+                    {isCreatingFolder ? (
+                      <div className="px-1">
                         <input
                           dir="auto"
-                          value={folderSearch}
-                          onChange={(e) => setFolderSearch(e.target.value)}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          placeholder={t("notes.context.searchFolders")}
-                          className="focus-visible:ring-2 focus-visible:ring-ring input-inline w-full ps-4.5 pe-1 py-0.5 text-caption text-foreground placeholder:text-muted-foreground outline-none border-none appearance-none"
+                          autoFocus
+                          value={newFolderName}
+                          onChange={(e) => setNewFolderName(e.target.value)}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === "Enter" && newFolderName.trim()) {
+                              onCreateFolderAndMove(note.id, newFolderName.trim());
+                              setNewFolderName("");
+                              setIsCreatingFolder(false);
+                            }
+                            if (e.key === "Escape") {
+                              setIsCreatingFolder(false);
+                              setNewFolderName("");
+                            }
+                          }}
+                          placeholder={t("notes.folders.folderName")}
+                          className="focus-visible:ring-2 focus-visible:ring-ring input-inline w-full px-2 py-1.5 rounded-md bg-transparent text-caption text-foreground placeholder:text-muted-foreground outline-none border-none appearance-none"
                         />
                       </div>
-                      <DropdownMenuSeparator />
-                    </>
-                  )}
-                  <div className="overflow-y-auto max-h-48">
-                    {filteredFolders.map((folder) => {
-                      const isCurrent = folder.id === note.folder_id;
-                      return (
-                        <DropdownMenuItem
-                          key={folder.id}
-                          disabled={isCurrent}
-                          onClick={() => onMoveToFolder(note.id, folder.id)}
-                          className="focus-visible:ring-2 focus-visible:ring-ring text-caption gap-2 rounded-md px-2 py-1.5"
-                        >
-                          <FolderOpen size={11} className="text-muted-foreground shrink-0" />
-                          <span dir="auto" className="truncate flex-1">
-                            {defaultFolderDisplayName(folder, t)}
-                          </span>
-                          {isCurrent && <Check size={9} className="text-link shrink-0" />}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                    {folderSearch && filteredFolders.length === 0 && (
-                      <p className="text-caption text-muted-foreground text-center py-1.5">
-                        {t("notes.context.noResults")}
-                      </p>
+                    ) : (
+                      <DropdownMenuItem
+                        onSelect={(e) => {
+                          e.preventDefault();
+                          setIsCreatingFolder(true);
+                        }}
+                        className="focus-visible:ring-2 focus-visible:ring-ring text-caption gap-2 rounded-md px-2 py-1.5 text-muted-foreground"
+                      >
+                        <Plus size={10} />
+                        {t("notes.context.newFolder")}
+                      </DropdownMenuItem>
                     )}
-                  </div>
-                  {onCreateFolderAndMove && (
-                    <>
-                      <DropdownMenuSeparator />
-                      {isCreatingFolder ? (
-                        <div className="px-1">
-                          <input
-                            dir="auto"
-                            autoFocus
-                            value={newFolderName}
-                            onChange={(e) => setNewFolderName(e.target.value)}
-                            onKeyDown={(e) => {
-                              e.stopPropagation();
-                              if (e.key === "Enter" && newFolderName.trim()) {
-                                onCreateFolderAndMove(note.id, newFolderName.trim());
-                                setNewFolderName("");
-                                setIsCreatingFolder(false);
-                              }
-                              if (e.key === "Escape") {
-                                setIsCreatingFolder(false);
-                                setNewFolderName("");
-                              }
-                            }}
-                            placeholder={t("notes.folders.folderName")}
-                            className="focus-visible:ring-2 focus-visible:ring-ring input-inline w-full px-2 py-1.5 rounded-md bg-transparent text-caption text-foreground placeholder:text-muted-foreground outline-none border-none appearance-none"
-                          />
-                        </div>
-                      ) : (
-                        <DropdownMenuItem
-                          onSelect={(e) => {
-                            e.preventDefault();
-                            setIsCreatingFolder(true);
-                          }}
-                          className="focus-visible:ring-2 focus-visible:ring-ring text-caption gap-2 rounded-md px-2 py-1.5 text-muted-foreground"
-                        >
-                          <Plus size={10} />
-                          {t("notes.context.newFolder")}
-                        </DropdownMenuItem>
-                      )}
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
-            {isSaving && (
-              <span className="inline-flex items-center gap-1 text-caption text-muted-foreground tabular-nums">
-                <Loader2 size={10} className="animate-spin" />
-                {t("notes.editor.saving")}
-              </span>
-            )}
-          </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center">
+          {isSaving && (
+            <span className="inline-flex items-center gap-1 text-caption text-muted-foreground tabular-nums">
+              <Loader2 size={10} className="animate-spin" />
+              {t("notes.editor.saving")}
+            </span>
+          )}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center">
+            <div
+              ref={segmentContainerRef}
+              className="relative flex min-w-0 flex-wrap items-center rounded-2xl bg-surface-3 p-0.5 dark:bg-surface-2"
+            >
               <div
-                ref={segmentContainerRef}
-                className="relative flex min-w-0 flex-wrap items-center rounded-2xl bg-surface-3 p-0.5 dark:bg-surface-2"
-              >
-                <div
-                  className="pointer-events-none absolute top-0.5 left-0 rounded-full bg-background shadow-sm transition-[width,height,transform,opacity] duration-200 ease-out dark:bg-surface-3"
-                  style={indicatorStyle}
-                />
+                className="pointer-events-none absolute top-0.5 left-0 rounded-full bg-background shadow-sm transition-[width,height,transform,opacity] duration-200 ease-out dark:bg-surface-3"
+                style={indicatorStyle}
+              />
+              {/* Beside the page on wide windows, the transcript needs no tab. */}
+              {!split && (
                 <button
                   data-segment-button
                   data-segment-value="transcript"
-                  onClick={() => setViewMode("transcript")}
+                  aria-pressed={activeSegment === "transcript"}
+                  onClick={() => setPane("source")}
                   className={cn(
                     SEGMENT_BUTTON_CLASS,
-                    viewMode === "transcript"
+                    activeSegment === "transcript"
                       ? "text-foreground"
                       : "text-muted-foreground hover:text-foreground/80"
                   )}
@@ -869,170 +1073,140 @@ export default function NoteEditor({
                   {isRecording ? <RecordingWave /> : <MessageSquareText size={12} />}
                   {t("notes.editor.transcript")}
                 </button>
+              )}
+              <button
+                data-segment-button
+                data-segment-value="raw"
+                aria-pressed={activeSegment === "raw"}
+                onClick={() => {
+                  setDocMode("raw");
+                  setPane("doc");
+                }}
+                className={cn(
+                  SEGMENT_BUTTON_CLASS,
+                  activeSegment === "raw"
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground/80"
+                )}
+              >
+                <AlignLeft size={12} />
+                {t("notes.editor.notes")}
+              </button>
+              {enhancement && (
                 <button
                   data-segment-button
-                  data-segment-value="raw"
-                  onClick={() => setViewMode("raw")}
+                  data-segment-value="enhanced"
+                  aria-pressed={activeSegment === "enhanced"}
+                  onClick={() => {
+                    setDocMode("enhanced");
+                    setPane("doc");
+                  }}
                   className={cn(
                     SEGMENT_BUTTON_CLASS,
-                    viewMode === "raw"
+                    activeSegment === "enhanced"
                       ? "text-foreground"
                       : "text-muted-foreground hover:text-foreground/80"
                   )}
                 >
-                  <AlignLeft size={12} />
-                  {t("notes.editor.notes")}
+                  <Sparkles size={12} />
+                  {t("notes.editor.aiSummary")}
+                  {enhancement.isStale && (
+                    <span
+                      className="h-1 w-1 rounded-full bg-warning"
+                      title={t("notes.editor.staleIndicator")}
+                    />
+                  )}
                 </button>
-                {enhancement && (
-                  <button
-                    data-segment-button
-                    data-segment-value="enhanced"
-                    onClick={() => setViewMode("enhanced")}
-                    className={cn(
-                      SEGMENT_BUTTON_CLASS,
-                      viewMode === "enhanced"
-                        ? "text-foreground"
-                        : "text-muted-foreground hover:text-foreground/80"
-                    )}
-                  >
-                    <Sparkles size={12} />
-                    {t("notes.editor.aiSummary")}
-                    {enhancement.isStale && (
-                      <span
-                        className="h-1 w-1 rounded-full bg-warning"
-                        title={t("notes.editor.staleIndicator")}
-                      />
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {canEditNote && (
-                <NoteRecordControl
-                  isRecording={isRecording}
-                  isProcessing={isProcessing}
-                  disabled={!recordingAllowed}
-                  onStart={onStartRecording}
-                  onStop={onStopRecording}
-                />
               )}
-              <div className="flex flex-wrap items-center gap-1">
-                {exportOptions.map((option) => (
-                  <button
-                    key={option.id}
-                    onClick={option.onSelect}
-                    className="focus-visible:ring-2 focus-visible:ring-ring px-2 py-1 text-caption rounded border hover:bg-muted"
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
             </div>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {canEditNote && (
+              <NoteRecordControl
+                isRecording={isRecording}
+                isProcessing={isProcessing}
+                disabled={!recordingAllowed}
+                onStart={onStartRecording}
+                onStop={onStopRecording}
+              />
+            )}
+            {exportMenu(
+              exportOptions,
+              !showDoc
+                ? t("notes.editor.transcript")
+                : effectiveDocMode === "enhanced"
+                  ? t("notes.editor.aiSummary")
+                  : t("notes.editor.notes")
+            )}
           </div>
         </div>
+      </div>
 
-        <div className="relative col-start-1 row-start-2 min-h-0 min-w-0">
-          <div
-            ref={contentScrollRef}
-            className="overflow-y-auto"
-            style={{
-              height: "max(80px, calc(100% - max(var(--floating-inset, 0px), 9rem)))",
-            }}
-          >
-            {/* The viewport already excludes the controls. Nested editors must
-                not reserve the same floating inset again as content padding. */}
-            <div className="h-full" style={{ "--floating-inset": "0px" } as React.CSSProperties}>
-              {viewMode === "transcript" && (hasChatSegments || isRecording) ? (
-                isRecording ? (
-                  <LiveMeetingTranscriptChat
-                    contentClassName={PAGE_CONTENT_WIDTH_CLASS}
-                    speakerMappings={speakerMappings}
-                    speakerProfiles={speakerProfiles}
-                    participants={parsedParticipants}
-                    isDiarizing={isDiarizing}
-                    sessionDiarizationEnabled={sessionDiarizationEnabled}
-                    sessionExpectedCount={sessionExpectedCount}
-                    userTouchedStepper={userTouchedStepper}
-                    onSetSessionDiarizationEnabled={onSetSessionDiarizationEnabled}
-                    onSetSessionExpectedCount={onSetSessionExpectedCount}
-                    onMapSpeaker={handleMapSpeaker}
-                    onConfirmSuggestion={handleConfirmSuggestion}
-                    onDismissSuggestion={handleDismissSuggestion}
-                    onAttachSpeakerEmail={handleAttachSpeakerEmail}
-                  />
-                ) : (
-                  <MeetingTranscriptChat
-                    contentClassName={PAGE_CONTENT_WIDTH_CLASS}
-                    segments={displaySegments}
-                    speakerMappings={speakerMappings}
-                    speakerProfiles={knownSpeakers}
-                    participants={parsedParticipants}
-                    isDiarizing={isDiarizing}
-                    sessionDiarizationEnabled={sessionDiarizationEnabled}
-                    sessionExpectedCount={sessionExpectedCount}
-                    userTouchedStepper={userTouchedStepper}
-                    onSetSessionDiarizationEnabled={onSetSessionDiarizationEnabled}
-                    onSetSessionExpectedCount={onSetSessionExpectedCount}
-                    onMapSpeaker={handleMapSpeaker}
-                    onConfirmSuggestion={handleConfirmSuggestion}
-                    onDismissSuggestion={handleDismissSuggestion}
-                    onAttachSpeakerEmail={handleAttachSpeakerEmail}
-                    selectedSegmentIds={selectedSegmentIds}
-                    onToggleSelect={handleToggleSelect}
-                  />
-                )
-              ) : viewMode === "transcript" && hasMeetingTranscript ? (
-                <RichTextEditor value={note.transcript || ""} disabled />
-              ) : viewMode === "transcript" ? (
-                <EmptyStateCard
-                  icon={Mic}
-                  title={t("notes.editor.transcriptEmptyTitle")}
-                  description={t("notes.editor.transcriptEmptyDescription")}
-                  className={cn(PAGE_CONTENT_WIDTH_CLASS, "mt-2")}
-                >
-                  {canEditNote && recordingAllowed && (
-                    <Button
-                      variant="live"
-                      size="sm"
-                      onClick={onStartRecording}
-                      disabled={isProcessing}
-                    >
-                      <Mic size={13} />
-                      {t("notes.editor.startRecording")}
-                    </Button>
-                  )}
-                </EmptyStateCard>
-              ) : viewMode === "enhanced" && enhancement ? (
-                <RichTextEditor
-                  key="enhanced"
-                  onAskAi={handleAskAi}
-                  value={enhancement.content}
-                  onChange={handleEnhancedChange}
-                  disabled={!canEditNote}
-                  mentionPeople={mentionPeople}
-                />
-              ) : (
-                <RichTextEditor
-                  key="raw"
-                  onAskAi={handleAskAi}
-                  value={note.content}
-                  onChange={handleContentChange}
-                  editorRef={editorRef}
-                  slash={slash}
-                  placeholder={t("notes.editor.startWriting")}
-                  disabled={!canEditNote || actionProcessingState === "processing"}
-                  mentionPeople={mentionPeople}
-                />
-              )}
-            </div>
+      <div className="margin-note-body" hidden={!showDoc} onFocusCapture={handleDocFocus}>
+        <div
+          ref={contentScrollRef}
+          className="overflow-y-auto"
+          style={{
+            height: "max(80px, calc(100% - max(var(--floating-inset, 0px), 9rem)))",
+          }}
+        >
+          {/* The viewport already excludes the controls. Nested editors must
+              not reserve the same floating inset again as content padding. */}
+          <div className="h-full" style={{ "--floating-inset": "0px" } as React.CSSProperties}>
+            {effectiveDocMode === "enhanced" && enhancement ? (
+              <RichTextEditor
+                key="enhanced"
+                onAskAi={handleAskAi}
+                value={enhancement.content}
+                onChange={handleEnhancedChange}
+                editorRef={enhancedEditorRef}
+                disabled={!canEditNote}
+                mentionPeople={mentionPeople}
+              />
+            ) : (
+              <RichTextEditor
+                key="raw"
+                onAskAi={handleAskAi}
+                value={note.content}
+                onChange={handleContentChange}
+                editorRef={editorRef}
+                slash={slash}
+                placeholder={t("notes.editor.startWriting")}
+                disabled={!canEditNote || actionProcessingState === "processing"}
+                mentionPeople={mentionPeople}
+              />
+            )}
           </div>
-          <ActionProcessingOverlay
-            state={actionProcessingState ?? "idle"}
-            actionName={actionName ?? null}
-          />
+        </div>
+        <ActionProcessingOverlay
+          state={actionProcessingState ?? "idle"}
+          actionName={actionName ?? null}
+        />
+      </div>
+
+      {(hasSource || pane === "source") && (
+        <section
+          className="margin-note-source"
+          inert={!showSource}
+          aria-hidden={!showSource}
+          aria-labelledby={sourceTitleId}
+        >
+          <div className={cn("margin-note-source-head", !split && PAGE_CONTENT_WIDTH_CLASS)}>
+            <h2 id={sourceTitleId} className="margin-note-source-title">
+              {isRecording ? t("notes.margin.liveTranscript") : t("notes.editor.transcript")}
+            </h2>
+            {split &&
+              hasSource &&
+              exportMenu(transcriptExportOptions, t("notes.editor.transcript"))}
+          </div>
+          <div className="margin-note-source-body">{transcriptList}</div>
           {!isRecording && selectedSegmentIds.size > 0 && (
-            <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+            <div
+              className={cn(
+                "absolute left-1/2 -translate-x-1/2 z-20 pointer-events-auto",
+                split ? "bottom-4" : "bottom-24"
+              )}
+            >
               <SelectionBar
                 count={selectedSegmentIds.size}
                 onClear={handleClearSelection}
@@ -1043,31 +1217,38 @@ export default function NoteEditor({
               />
             </div>
           )}
-          <NoteBottomBar
-            isRecording={isRecording}
-            onAskSubmit={handleAskSubmit}
-            onInputFocus={handleChatInputFocus}
-            actionPicker={isRecording || !canEditNote ? undefined : actionPicker}
-            callout={
-              showSummaryCallout && (
-                <Button
-                  variant="secondary"
-                  className="h-9 gap-2 px-4 text-ui"
-                  onClick={onGenerateSummary}
-                >
-                  <AlignLeft size={16} className="text-ai" />
-                  {t("notes.editor.generateSummary")}
-                </Button>
-              )
-            }
-            hideInput={chatMode !== "hidden"}
-          />
-        </div>
+        </section>
+      )}
+
+      {/* Over whichever pane holds the first column: the page, or on narrow
+          windows the transcript, so Ask stays one step away from either. */}
+      <div className="margin-note-ask">
+        <NoteBottomBar
+          isRecording={isRecording}
+          onAskSubmit={handleAskSubmit}
+          onInputFocus={handleChatInputFocus}
+          actionPicker={isRecording || !canEditNote ? undefined : actionPicker}
+          callout={
+            showDoc &&
+            showSummaryCallout && (
+              <Button
+                variant="secondary"
+                className="h-9 gap-2 px-4 text-ui"
+                onClick={onGenerateSummary}
+              >
+                <AlignLeft size={16} className="text-ai" />
+                {t("notes.editor.generateSummary")}
+              </Button>
+            )
+          }
+          hideInput={chatMode !== "hidden"}
+        />
       </div>
       {chatHasOpened && (
         <EmbeddedChat
           key={note.id}
-          mode={chatMode}
+          mode={visibleChatMode}
+          canDock={canDock}
           floatingPanelRef={floatingChatPanelRef}
           onModeChange={setChatMode}
           messages={embeddedChat.messages}
@@ -1080,6 +1261,7 @@ export default function NoteEditor({
           activeConversationId={embeddedChat.activeConversationId}
           onSwitchConversation={embeddedChat.switchConversation}
           onNewChat={embeddedChat.startNewChat}
+          sidebarColumn={split ? 3 : 2}
         />
       )}
     </div>

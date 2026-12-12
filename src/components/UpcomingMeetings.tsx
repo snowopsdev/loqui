@@ -283,16 +283,19 @@ export default function UpcomingMeetings({
 
       {/* Calendar not connected */}
       {!isLoading && !isConnected && (
-        <EmptyStateCard
-          className="px-4 py-8"
-          icon={Calendar}
-          title={t("upcoming.connectCalendar")}
-          description={t("upcoming.connectCalendarDescription")}
-        >
-          <Button size="sm" onClick={onConnectCalendar} className="h-[30px] px-3.5">
-            {t("upcoming.connectCalendarButton")}
-          </Button>
-        </EmptyStateCard>
+        <div className="flex items-start gap-2 text-ui text-muted-foreground">
+          <Calendar size={16} className="mt-0.5 shrink-0" aria-hidden />
+          <div>
+            <p>{t("upcoming.connectCalendarDescription")}</p>
+            <button
+              type="button"
+              onClick={onConnectCalendar}
+              className="mt-1 min-h-8 rounded text-start font-semibold text-(--margin-accent) hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("upcoming.connectCalendarButton")}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Connected, nothing scheduled */}

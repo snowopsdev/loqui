@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { X } from "../icons";
 import { cn } from "../lib/utils";
 import { emergenceBlend, traceFusedOutline } from "./liquidFusion";
+import { VOICE_INK } from "./voiceInk";
 import type { VoicePillState } from "./VoicePill";
 import { LISTENING_ENTRANCE_TIMING, VOICE_PILL_CANCEL } from "../../helpers/voicePillPresentation";
 
@@ -177,7 +178,10 @@ export function LiquidCancelButton({
   if (t <= 0 && !skinLingers) return null;
 
   return (
-    <div className="relative shrink-0" style={{ width: slotWidth, height: CANCEL_BUTTON_SIZE }}>
+    <div
+      className={cn("relative shrink-0", VOICE_INK)}
+      style={{ width: slotWidth, height: CANCEL_BUTTON_SIZE }}
+    >
       {outline && (
         <svg
           aria-hidden="true"

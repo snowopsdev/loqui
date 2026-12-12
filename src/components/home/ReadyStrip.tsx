@@ -32,7 +32,7 @@ const LABEL: Record<CaptureHeadline, string> = {
   offline: "home.ready.offline",
 };
 
-// WS-R2 A: "is it listening, what's next" in 44px. Status is glyph + word,
+// Readiness stays beside the history metadata. Status is glyph + word,
 // never colour alone. The meeting chip shows only when the container is too
 // narrow for the Coming up column (@container on HistoryView).
 export function ReadyStrip({
@@ -70,11 +70,11 @@ export function ReadyStrip({
       aria-label={t("home.ready.region")}
       data-state={headline}
       className={cn(
-        "mb-3 flex h-11 items-center gap-3 rounded-lg border px-3",
+        "mb-3 flex flex-wrap items-center gap-x-3 gap-y-1",
+        status.kind === "ready" ? "min-h-7" : "min-h-11 rounded-lg border px-3 py-1",
         status.kind === "listening" && "border-live/45 bg-live/8",
         (status.kind === "processing" || status.kind === "offline") &&
-          "border-warning/40 bg-warning/8",
-        status.kind === "ready" && "border-border bg-surface-1 dark:border-white/10"
+          "border-warning/40 bg-warning/8"
       )}
     >
       <span className="flex min-w-0 items-center gap-2">
@@ -120,7 +120,7 @@ export function ReadyStrip({
         )}
       </span>
       {next && startLabel && (
-        <span className="ms-auto flex min-w-0 max-w-[55%] shrink-0 items-center gap-2 @min-[960px]:hidden">
+        <span className="ms-auto flex min-w-0 max-w-full items-center gap-2 @min-[880px]:hidden">
           <span dir="auto" className="truncate text-caption text-muted-foreground">
             {startLabel}
           </span>

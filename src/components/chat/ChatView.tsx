@@ -50,6 +50,7 @@ import { PAGE_CONTENT_WIDTH_CLASS } from "../ui/pageWidth";
 import { useNoticeBottomBoundary } from "../ui/useNoticePlacement";
 import { useDialogs } from "../../hooks/useDialogs";
 import { seedForRequest, type ChatViewRequest, type ComposerSeed } from "./chatRequest";
+import "./marginChat.css";
 export type { ChatViewRequest } from "./chatRequest";
 
 const CONTEXT_KINDS = ["note", "meeting", "dictation", "folder"] as const;
@@ -462,7 +463,7 @@ export default function ChatView({
         )}
       <div
         ref={rootRef}
-        className="grid h-full min-h-0 min-w-0"
+        className="margin-chat grid h-full min-h-0 min-w-0"
         style={{
           gridTemplateColumns: compact
             ? "minmax(0, 1fr)"
@@ -477,10 +478,8 @@ export default function ChatView({
         }}
       >
         <div
-          className={cn(
-            "min-h-0 overflow-y-auto border-e border-border dark:border-white/10",
-            compact && "max-h-28"
-          )}
+          data-compact={compact}
+          className={cn("margin-chat__index min-h-0 overflow-y-auto", compact && "max-h-28")}
         >
           <ConversationList
             activeConversationId={activeConversationId}
@@ -515,7 +514,7 @@ export default function ChatView({
                   {pinned.map((item) => (
                     <span
                       key={`${item.kind}-${item.id}`}
-                      className="inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-border px-2 text-caption text-foreground"
+                      className="margin-chat__chip inline-flex h-7 max-w-full items-center gap-1 rounded-full px-2.5 text-caption text-foreground"
                     >
                       <span dir="auto" className="min-w-0 truncate">
                         {item.label}
@@ -532,7 +531,7 @@ export default function ChatView({
                   ))}
                   <button
                     type="button"
-                    className={cn("h-7 rounded px-2 text-caption text-foreground", FOCUS)}
+                    className={cn("margin-chat__link h-7 px-2 text-caption", FOCUS)}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       changeIntent({
@@ -555,7 +554,7 @@ export default function ChatView({
                     ref={toggleRef}
                     type="button"
                     aria-pressed={railOpen}
-                    className={cn("ms-auto h-7 rounded px-2 text-caption text-foreground", FOCUS)}
+                    className={cn("margin-chat__link ms-auto h-7 px-2 text-caption", FOCUS)}
                     onClick={toggleRail}
                   >
                     {t("chat.rail.toggle")}{" "}
@@ -584,6 +583,7 @@ export default function ChatView({
                     return handled || event.key === "Enter";
                   }}
                   voiceDraft
+                  surface="margin"
                 />
               </div>
             </>
@@ -593,9 +593,10 @@ export default function ChatView({
         </div>
         {railOpen && hasActiveChat && (
           <div
+            data-stacked={!wideRail}
             className={cn(
-              "min-h-0 min-w-0 overflow-y-auto",
-              !wideRail && "max-h-44 border-t border-border"
+              "margin-chat__margin min-h-0 min-w-0 overflow-y-auto",
+              !wideRail && "max-h-44"
             )}
             style={!wideRail ? { gridColumn: "1 / -1" } : undefined}
           >

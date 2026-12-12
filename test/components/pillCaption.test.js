@@ -12,6 +12,12 @@ const {
   createRendererServer,
 } = require("../lib/rendererTestHarness");
 
+// The caption also carries the shared ink scope classes; match its own token.
+const isCaption = (node) =>
+  String(node.attributes?.class ?? "")
+    .split(/\s+/)
+    .includes("pill-caption");
+
 const receivers = "OpenAI, Anthropic, Google Gemini may have received part of this dictation.";
 test("caption preserves every receiver in a focusable, wrapping, bounded scroll surface", async () => {
   const { PillCaption } = await import("../../src/components/dictation/PillCaption.tsx");
@@ -45,9 +51,7 @@ test("mounted caption fits actual viewport/anchor bounds in either dock and foll
     const element = createElement(tag);
     Object.defineProperty(element, "parentElement", { get: () => element.parentNode });
     element.getBoundingClientRect = () =>
-      element.attributes.class === "pill-caption"
-        ? { x: 36, y: 12, width: 184, height: 48 }
-        : anchor;
+      isCaption(element) ? { x: 36, y: 12, width: 184, height: 48 } : anchor;
     return element;
   };
   const vite = await createRendererServer(t, { cachePrefix: "loqui-caption-fit-" });
@@ -65,7 +69,7 @@ test("mounted caption fits actual viewport/anchor bounds in either dock and foll
       )
     );
   await render("right");
-  const caption = tree.find((n) => n.attributes?.class === "pill-caption");
+  const caption = tree.find(isCaption);
   assert.equal(caption.style.left, "-24px", "184px caption starts at viewport12, not pill36");
   assert.equal(caption.style.maxHeight, "48px", "top12 leaves full Undo/control below");
   anchor = { x: 12, y: 52, width: 160, height: 40 };
@@ -76,6 +80,17 @@ test("mounted caption fits actual viewport/anchor bounds in either dock and foll
   await React.act(async () => t.mock.timers.tick(50));
   assert.equal(caption.style.left, "-12px", "in-flight centered geometry is clamped physically");
   assert.equal(caption.style.maxHeight, "48px");
+  const writes = [];
+  caption.style = new Proxy(caption.style, {
+    set(target, key, value) {
+      writes.push(key);
+      target[key] = value;
+      return true;
+    },
+  });
+  await React.act(async () => t.mock.timers.tick(150));
+  assert.deepEqual(writes, [], "a resting caption is sampled without rewriting its style");
+  assert.match(caption.attributes.class, /\bvoice-ink dark\b/, "captions share the ink scope");
   await render("right", 14);
   assert.equal(
     caption.style.maxHeight,

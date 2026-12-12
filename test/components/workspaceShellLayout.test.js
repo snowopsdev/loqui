@@ -12,16 +12,26 @@ test("Notes no longer adds a second navigation column", () => {
   assert.match(read("src/components/ControlPanelSidebar.tsx"), /<SpacesTree/);
 });
 
-test("the title column keeps at least 120px (WS-Q2)", () => {
+test("the title keeps 120px on desktop and gives way to Stop and window controls in narrow panes", () => {
   assert.match(
     read("src/components/ControlPanelTopBar.tsx"),
-    /grid-cols-\[minmax\(120px,1fr\)_minmax\(0,340px\)_minmax\(min-content,1fr\)\]/
+    /grid-cols-\[minmax\(120px,1fr\)_auto\]/
+  );
+  const css = read("src/styles/margin-workspace.css");
+  assert.match(css, /\.margin-paper\s*\{[^}]*container: margin-page \/ inline-size/);
+  assert.match(css, /@container margin-page \(width < 34rem\)[\s\S]*minmax\(2rem, 1fr\) auto/);
+  assert.match(css, /content: attr\(data-elapsed\)/);
+  assert.match(
+    css,
+    /@container margin-page \(width < 24rem\)[\s\S]*\.margin-topbar nav\s*\{\s*display: none/
   );
 });
 
 test("only an inline status gives way in the trailing column; actions and window controls never shrink", () => {
   const bar = read("src/components/ControlPanelTopBar.tsx");
-  assert.match(bar, /col-start-3 flex min-w-0 items-center/);
+  // The auto column's floor is the trailing group's min-content, so the group
+  // itself must not opt out with min-w-0.
+  assert.match(bar, /<div className="flex items-center justify-end gap-2">/);
   assert.match(bar, /className="flex min-w-0 items-center empty:hidden"/);
   assert.match(bar, /className="flex shrink-0 items-center">\s*\{actions\}/);
   assert.match(bar, /className="ms-auto shrink-0">\s*<WindowControls/);
@@ -35,7 +45,16 @@ test("the sidebar footer carries the mic card and the edge carries the capture r
 
 test("the new sidebar keeps Plan 02's full-opacity focus rings (I14)", () => {
   const sidebar = read("src/components/ControlPanelSidebar.tsx");
-  assert.ok((sidebar.match(/focus-visible:ring-2 focus-visible:ring-ring"/g) ?? []).length >= 3);
+  // Rail items share one class; recent notes carry their own ring.
+  const itemClass = sidebar.match(/const itemClass = cn\(([\s\S]*?)\);/)?.[1] ?? "";
+  assert.match(itemClass, /focus-visible:ring-2 focus-visible:ring-ring"/);
+  assert.ok((sidebar.match(/className=\{itemClass\}/g) ?? []).length >= 3);
+  assert.ok((sidebar.match(/focus-visible:ring-2 focus-visible:ring-ring"/g) ?? []).length >= 2);
+  for (const button of sidebar.split(/<button\b/).slice(1))
+    assert.match(
+      button.split("</button>")[0],
+      /className=\{itemClass\}|focus-visible:ring-2 focus-visible:ring-ring/
+    );
   assert.doesNotMatch(sidebar, /ring-(?:ring|primary)\/\d+/);
 });
 

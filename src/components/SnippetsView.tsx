@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CornerDownLeft, Mic, Pencil, Plus, X } from "./icons";
+import { CornerDownLeft, FileText, Mic, Pencil, Plus, X } from "./icons";
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,6 @@ import {
   DialogFooter,
 } from "./ui/dialog";
 import { Button } from "./ui/button";
-import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";
-import { cn } from "./lib/utils";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
@@ -107,8 +105,30 @@ function EditSnippetDialog({
   );
 }
 
-export default function SnippetsView() {
+/** The detail pane beside the snippet list: what a trigger does, with examples. */
+export function SnippetsGuide() {
   const { t } = useTranslation();
+  return (
+    <div className="margin-tool-arrive">
+      <h2 className="margin-tool-heading">{t("settingsPage.dictionary.howItWorksTitle")}</h2>
+      <p className="margin-tool-note">{t("dictionary.snippets.dialogDescription")}</p>
+      <ul className="margin-tool-actions list-none p-0">
+        {EXAMPLE_KEYS.map((key) => (
+          <li key={key} className="margin-tool-example">
+            <b dir="auto">
+              <Mic size={12} aria-hidden="true" />
+              {t(`dictionary.snippets.examples.${key}Trigger`)}
+            </b>
+            <span dir="auto">{t(`dictionary.snippets.examples.${key}Text`)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function SnippetsView() {
+  const { t, i18n } = useTranslation();
   const { snippets, setSnippets } = useSettings();
   const [trigger, setTrigger] = useState("");
   const [expansion, setExpansion] = useState("");
@@ -167,7 +187,7 @@ export default function SnippetsView() {
   const canCreate = !!trimmedTrigger && !!expansion.trim() && !duplicate;
 
   return (
-    <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 py-4 flex flex-col gap-3")}>
+    <div>
       <EditSnippetDialog
         snippet={editing}
         onOpenChange={(open) => {
@@ -177,53 +197,63 @@ export default function SnippetsView() {
         onSave={handleSaveEdit}
       />
 
-      {/* ─── Add snippet ─── */}
-      <div>
-        <div className="flex min-w-0 items-center gap-2 rounded-md border border-input bg-background px-2.5 focus-within:ring-2 focus-within:ring-ring">
-          <Input
-            dir="auto"
-            ref={triggerInputRef}
-            placeholder={t("dictionary.snippets.addPlaceholder")}
-            value={trigger}
-            onChange={(e) => setTrigger(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") openPanel();
-            }}
-            maxLength={80}
-            className="focus-visible:ring-2 focus-visible:ring-ring min-w-0 flex-1 h-8 border-0 px-0 shadow-none text-caption placeholder:text-muted-foreground disabled:opacity-100"
-          />
-          <button
-            onClick={openPanel}
-            disabled={!trimmedTrigger || duplicate}
-            aria-label={t("dictionary.snippets.create")}
-            className="focus-visible:ring-2 focus-visible:ring-ring flex shrink-0 items-center gap-1 text-caption text-muted-foreground enabled:hover:text-link disabled:text-muted-foreground transition-colors"
-          >
-            {t("dictionary.add")}
-            <CornerDownLeft size={10} />
-          </button>
-        </div>
-        {duplicate && (
-          <p className="mt-1.5 text-xs text-destructive">{t("dictionary.snippets.duplicate")}</p>
-        )}
+      {/* ─── Add snippet (also filters the list) ─── */}
+      <div className="margin-tool-field">
+        <Input
+          dir="auto"
+          ref={triggerInputRef}
+          placeholder={t("dictionary.snippets.addPlaceholder")}
+          value={trigger}
+          onChange={(e) => setTrigger(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") openPanel();
+          }}
+          maxLength={80}
+          aria-invalid={duplicate || undefined}
+          className="input-inline min-w-0 flex-1 h-9 border-0 bg-transparent px-0 shadow-none outline-none placeholder:text-muted-foreground disabled:opacity-100 focus-visible:ring-0"
+        />
+        <button
+          type="button"
+          onClick={openPanel}
+          disabled={!trimmedTrigger || duplicate}
+          aria-label={t("dictionary.snippets.create")}
+          className="margin-tool-field-action"
+        >
+          {t("dictionary.add")}
+          <CornerDownLeft size={11} aria-hidden="true" />
+        </button>
       </div>
+      {duplicate && (
+        <p role="alert" className="mt-1.5 ps-3.5 text-xs text-destructive">
+          {t("dictionary.snippets.duplicate")}
+        </p>
+      )}
 
       {/* ─── Expansion panel ─── */}
       {panelOpen && (
-        <div className="rounded-md border border-primary/30 dark:border-primary/40 px-3 pt-2.5 pb-2">
+        <div className="margin-tool-composer">
+          <p dir="auto" className="mb-1.5 flex items-center gap-1.5 text-caption font-semibold">
+            <Mic size={11} className="text-link" aria-hidden="true" />
+            {trimmedTrigger}
+          </p>
           <Textarea
             dir="auto"
             autoFocus
             value={expansion}
             onChange={(e) => setExpansion(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") closePanel();
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                closePanel();
+              }
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canCreate) handleCreate();
             }}
+            aria-label={t("dictionary.snippets.replacementLabel")}
             placeholder={t("dictionary.snippets.replacementPlaceholder")}
             rows={4}
-            className="focus-visible:ring-2 focus-visible:ring-ring min-h-[72px] resize-none border-0 shadow-none rounded-none bg-transparent p-0 text-caption text-foreground placeholder:text-muted-foreground disabled:opacity-100 hover:border-0 focus:border-0"
+            className="input-inline min-h-[72px] resize-none border-0 shadow-none rounded-none bg-transparent p-0 text-foreground placeholder:text-muted-foreground disabled:opacity-100 hover:border-0 focus:border-0 focus-visible:ring-0"
           />
-          <div className="flex items-center justify-between pt-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
             <div dir="ltr" className="flex items-center gap-0.5">
               <kbd className="text-micro px-1 py-px rounded border border-border/70 dark:border-white/10 bg-muted/40 text-muted-foreground font-mono leading-tight">
                 {getCachedPlatform() === "darwin" ? "⌘" : "Ctrl"}
@@ -245,92 +275,74 @@ export default function SnippetsView() {
       )}
 
       {/* ─── Snippet list ─── */}
-      <div className="rounded-md border border-foreground/8 dark:border-white/10 bg-foreground/[0.02] dark:bg-white/[0.03] px-4 py-3">
+      <h2 className="margin-tool-label">
+        <span>{t("dictionary.snippets.title")}</span>
         {snippets.length > 0 && (
-          <>
-            <h3 className="text-caption font-semibold text-muted-foreground">
-              {t("dictionary.snippets.title")}
-            </h3>
-            <div className="mt-2.5 border-t border-dashed border-foreground/10 dark:border-white/10" />
-          </>
+          <span>{new Intl.NumberFormat(i18n?.language).format(snippets.length)}</span>
         )}
+      </h2>
 
-        {snippets.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-5 px-2 py-6">
-            <div className="flex-1 min-w-[220px]">
-              <h4 className="text-sm font-semibold text-foreground leading-snug">
-                {t("dictionary.snippets.emptyTitle")}{" "}
-                <span className="text-link">{t("dictionary.snippets.emptyTitleAccent")}</span>
-              </h4>
-              <p className="mt-1.5 text-caption text-muted-foreground leading-relaxed">
-                {t("dictionary.snippets.emptyDescription")}
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-4"
-                onClick={() => triggerInputRef.current?.focus()}
-              >
-                <Plus size={12} />
-                {t("dictionary.snippets.new")}
-              </Button>
-            </div>
-            <div className="flex-1 min-w-[260px] rounded-md border border-foreground/8 dark:border-white/10 bg-foreground/[0.02] dark:bg-white/[0.03] px-3.5 py-3 flex flex-col gap-2.5">
-              {EXAMPLE_KEYS.map((key) => (
-                <div key={key} className="flex items-start gap-2">
-                  <span className="shrink-0 inline-flex items-center gap-1 rounded-[5px] bg-foreground/5 dark:bg-foreground/5 border border-border dark:border-border px-1.5 py-0.5 text-caption text-foreground">
-                    <Mic size={9} />
-                    {t(`dictionary.snippets.examples.${key}Trigger`)}
-                  </span>
-                  <span className="shrink-0 text-caption text-muted-foreground mt-0.5">→</span>
-                  <span className="min-w-0 text-caption text-muted-foreground leading-relaxed">
-                    {t(`dictionary.snippets.examples.${key}Text`)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : visibleSnippets.length === 0 ? (
-          <p className="py-6 text-caption text-muted-foreground text-center">
-            {t("dictionary.noMatches", { word: trimmedTrigger })}
-          </p>
-        ) : (
-          <ul>
-            {visibleSnippets.map((snippet) => (
-              <li
-                key={snippet.trigger}
-                className="group flex items-center gap-2 h-9 border-b border-foreground/4 dark:border-white/10 last:border-b-0"
-              >
-                <div className="flex-1 min-w-0 flex items-center gap-2">
-                  <span dir="auto" className="text-caption text-muted-foreground shrink-0">
-                    {snippet.trigger}
-                  </span>
-                  <span className="text-caption text-muted-foreground shrink-0">→</span>
-                  <span dir="auto" className="text-caption text-muted-foreground truncate">
-                    {snippet.replacement}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
-                  <button
-                    onClick={() => setEditing(snippet)}
-                    aria-label={t("dictionary.snippets.edit", { trigger: snippet.trigger })}
-                    className="focus-visible:ring-2 focus-visible:ring-ring p-1 text-muted-foreground hover:text-muted-foreground transition-colors"
-                  >
-                    <Pencil size={11} />
-                  </button>
-                  <button
-                    onClick={() => handleRemove(snippet.trigger)}
-                    aria-label={t("dictionary.snippets.remove", { trigger: snippet.trigger })}
-                    className="focus-visible:ring-2 focus-visible:ring-ring p-1 text-muted-foreground hover:text-destructive/70 transition-colors"
-                  >
-                    <X size={11} strokeWidth={2} />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {snippets.length === 0 ? (
+        <div className="margin-tool-empty">
+          <h3>
+            {t("dictionary.snippets.emptyTitle")}{" "}
+            <span className="text-link">{t("dictionary.snippets.emptyTitleAccent")}</span>
+          </h3>
+          <p>{t("dictionary.snippets.emptyDescription")}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-4"
+            onClick={() => triggerInputRef.current?.focus()}
+          >
+            <Plus size={12} />
+            {t("dictionary.snippets.new")}
+          </Button>
+        </div>
+      ) : visibleSnippets.length === 0 ? (
+        <p className="margin-tool-note border-t border-[color:var(--mt-divider)] py-6 text-center">
+          {t("dictionary.noMatches", { word: trimmedTrigger })}
+        </p>
+      ) : (
+        <ul className="margin-tool-list">
+          {visibleSnippets.map((snippet) => (
+            <li
+              key={snippet.trigger}
+              data-selected={editing?.trigger === snippet.trigger ? "true" : undefined}
+              className="margin-tool-row group"
+            >
+              <FileText size={15} className="margin-tool-row-icon" aria-hidden="true" />
+              <div className="margin-tool-row-body">
+                <span dir="auto" className="margin-tool-row-title">
+                  {snippet.trigger}
+                </span>
+                <span dir="auto" className="margin-tool-row-meta">
+                  {snippet.replacement}
+                </span>
+              </div>
+              <div className="margin-tool-row-actions opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity duration-(--motion-fast) motion-reduce:transition-none">
+                <button
+                  type="button"
+                  onClick={() => setEditing(snippet)}
+                  aria-label={t("dictionary.snippets.edit", { trigger: snippet.trigger })}
+                  className="margin-tool-row-action"
+                >
+                  <Pencil size={13} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(snippet.trigger)}
+                  aria-label={t("dictionary.snippets.remove", { trigger: snippet.trigger })}
+                  data-destructive="true"
+                  className="margin-tool-row-action"
+                >
+                  <X size={13} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

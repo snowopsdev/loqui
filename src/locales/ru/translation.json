@@ -2916,6 +2916,16 @@
       "linkUrl": "Адрес ссылки",
       "linkInvalid": "Введите веб-адрес или адрес электронной почты",
       "askAi": "Спросить ИИ"
+    },
+    "margin": {
+      "liveTranscript": "Транскрипция в реальном времени",
+      "addToNotes": "Добавить в заметки",
+      "jumpToLive": "К текущему моменту",
+      "quoteAdded": "Цитата добавлена в заметки",
+      "quoteSpeakerTime": "«{{text}}» — {{speaker}}, {{time}}",
+      "quoteSpeaker": "«{{text}}» — {{speaker}}",
+      "quoteTime": "«{{text}}» — {{time}}",
+      "quoteText": "«{{text}}»"
     }
   },
   "dictionary": {

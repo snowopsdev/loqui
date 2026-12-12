@@ -1,0 +1,111 @@
+/* Home · Margin. A plain white list page and, on wide windows, a lavender
+   margin that shows the chosen entry. The shell defines the shared
+   --margin-* palette on :root and .dark; the fallbacks keep Home legible on
+   their own. Scoped to .home-margin so nothing here reaches other views. */
+.home-margin {
+  --hm-paper: var(--margin-paper, var(--color-background));
+  --hm-source: var(--margin-source, #f3f0f8);
+  --hm-selected: var(--margin-selected, #f2ebfa);
+  --hm-accent: var(--margin-accent, #6b229e);
+  --hm-divider: var(--margin-divider, #e4e0e9);
+  background-color: var(--hm-paper);
+}
+.dark .home-margin {
+  --hm-source: var(--margin-source, #24212c);
+  --hm-selected: var(--margin-selected, #3b264b);
+  --hm-accent: var(--margin-accent, #d6a4ff);
+  --hm-divider: var(--margin-divider, #3a3541);
+}
+
+/* Two scroll regions: the list moves, the margin stays put while reading. */
+.home-margin__pane {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 35%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+
+/* Rows: hairlines between entries, none around the chosen one. */
+.home-list [data-home-entry] + [data-home-entry] {
+  border-top: 1px solid var(--hm-divider);
+}
+.home-list [data-home-entry][data-selected="true"],
+.home-list [data-home-entry][data-selected="true"] + [data-home-entry] {
+  border-top-color: transparent;
+}
+.home-row:hover,
+.home-row[data-selected="true"],
+.home-row:focus-visible {
+  border-radius: var(--radius-md, 8px);
+}
+.home-margin[data-layout="single"] .home-row:hover {
+  background-color: color-mix(in oklab, var(--color-foreground) 3%, transparent);
+}
+.home-margin[data-layout="split"] .home-row:hover:not([data-selected="true"]) {
+  background-color: color-mix(in oklab, var(--hm-selected) 60%, transparent);
+}
+.home-margin[data-layout="split"] .home-row:hover .home-row__title {
+  color: var(--hm-accent);
+}
+.home-row[data-selected="true"] {
+  background-color: var(--hm-selected);
+  transition: background-color var(--motion-fast) var(--motion-ease-std);
+}
+/* A calm accent rule on the reading edge of the chosen entry. */
+.home-row[data-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.7rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 3px;
+  background-color: var(--hm-accent);
+  animation: home-cue var(--motion-fast) var(--motion-ease-enter) both;
+  pointer-events: none;
+}
+.home-row[data-selected="true"] .home-row__glyph {
+  color: var(--hm-accent);
+}
+
+/* The margin's content arrives without moving the list. */
+.home-preview {
+  animation: home-arrive var(--motion-base) var(--motion-ease-enter) both;
+}
+.home-preview mark,
+.home-row mark {
+  background-color: color-mix(in oklab, var(--hm-accent) 18%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding-inline: 1px;
+}
+.home-pill {
+  transition:
+    background-color var(--motion-instant) var(--motion-ease-std),
+    color var(--motion-instant) var(--motion-ease-std),
+    opacity var(--motion-instant) var(--motion-ease-std);
+}
+.home-accent-link {
+  color: var(--hm-accent);
+}
+
+@keyframes home-cue {
+  from {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+}
+@keyframes home-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-row[data-selected="true"],
+  .home-row[data-selected="true"]::before,
+  .home-preview,
+  .home-pill {
+    animation: none;
+    transition: none;
+  }
+}

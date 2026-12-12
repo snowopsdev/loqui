@@ -188,6 +188,7 @@ export function RichTextEditor({
   return (
     <div className={cn("relative w-full h-full", className)} onClick={handleClick}>
       <EditorContent
+        data-editor-scroller=""
         editor={editor}
         className={cn(
           "h-full overflow-y-auto",

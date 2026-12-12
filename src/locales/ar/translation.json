@@ -2026,6 +2026,16 @@
       "linkUrl": "عنوان الرابط",
       "linkInvalid": "استخدم عنوان ويب أو بريد إلكتروني",
       "askAi": "اسأل الذكاء الاصطناعي"
+    },
+    "margin": {
+      "liveTranscript": "النص المفرَّغ المباشر",
+      "addToNotes": "إضافة إلى الملاحظات",
+      "jumpToLive": "الانتقال إلى المباشر",
+      "quoteAdded": "أُضيف الاقتباس إلى ملاحظاتك",
+      "quoteSpeakerTime": "«{{text}}» — {{speaker}}، {{time}}",
+      "quoteSpeaker": "«{{text}}» — {{speaker}}",
+      "quoteTime": "«{{text}}» — {{time}}",
+      "quoteText": "«{{text}}»"
     }
   },
   "onboarding": {

@@ -1,5 +1,5 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
-import { Check, ChevronUp } from "../icons";
+import { Check, ChevronUp, Square } from "../icons";
 import { cn } from "../lib/utils";
 import { LevelBars } from "../ui/LevelBars";
 import { LOGO_BAR_SHAPE } from "../ui/levelBarsMath";
@@ -51,7 +51,14 @@ interface VoicePillProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"
   locality?: PillLocality | null;
   /** Undo window underline for the cancelled state (D3). */
   countdown?: { durationMs: number; paused: boolean; generation?: number } | null;
+  /** Floating recording only: elapsed time beside the meter. */
+  clock?: ReactNode;
+  /** Floating recording only: an explicit Stop target inside the pill. */
+  onStop?: () => void;
+  stopLabel?: string;
 }
+
+const stopPropagation = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
 const COMPACT_CONTENT_GAP_PX = 6;
 const IDENTITY_RING_PX = 30;
@@ -106,6 +113,9 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     meetingInterrupted = false,
     locality = null,
     countdown = null,
+    clock,
+    onStop,
+    stopLabel,
     className,
     style,
     ...props
@@ -121,7 +131,7 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     agentMode &&
     agentPhase === "answering" &&
     (isThinking || state === "idle" || state === "hover");
-  const showSignalGlow = GLOWING.has(state) && !agentMode;
+  const showSignalGlow = GLOWING.has(state) && !agentMode && !integratedWithPanel;
   const isPanel = variant === "panel";
   const collapseToIdentity =
     collapseToLogo || isThinking || state === "failed" || agentListening || agentAnswering;
@@ -129,6 +139,7 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     !collapseToIdentity &&
     (isRecording || hasLabel || expanded || (isPanel && !waveformOnlyWhileRecording));
   const showWaveformSlot = showCompactPill && !hasLabel;
+  const timed = Boolean(onStop) && isRecording && !isPanel && !agentMode && showCompactPill;
   const footprint =
     state === "meeting"
       ? VOICE_PILL_FOOTPRINT[meetingInterrupted ? "meetingInterrupted" : "meeting"]
@@ -136,9 +147,11 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
         ? VOICE_PILL_FOOTPRINT[
             state as "transcribing" | "cleaning" | "pasted" | "cancelled" | "sealedPaused"
           ]
-        : showCompactPill
-          ? VOICE_PILL_FOOTPRINT.recording
-          : VOICE_PILL_FOOTPRINT.idle;
+        : timed
+          ? VOICE_PILL_FOOTPRINT.recordingTimed
+          : showCompactPill
+            ? VOICE_PILL_FOOTPRINT.recording
+            : VOICE_PILL_FOOTPRINT.idle;
   const floatingHover = !isPanel && state === "hover";
   // LevelBars holds readLevel in a ref and treats non-finite or sub-floor
   // input as silence (Plan 01 172f9df), so an inline adapter is enough.
@@ -255,7 +268,8 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
         <div
           className="voice-pill-waveform relative grid shrink-0 place-items-center overflow-hidden"
           style={{
-            width: showWaveformSlot ? 44 : 0,
+            // The timed pill trims the slot to the bars' own 32px.
+            width: showWaveformSlot ? (timed ? 36 : 44) : 0,
             height: showWaveformSlot ? 24 : 32,
             marginInlineStart: showWaveformSlot ? COMPACT_CONTENT_GAP_PX : 0,
             transition: `width ${VOICE_PILL_GROW_TRANSITION}, height ${VOICE_PILL_GROW_TRANSITION}`,
@@ -286,6 +300,32 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
           ) : null}
         </div>
       )}
+
+      {timed ? (
+        <>
+          <span className="voice-pill-clock">{clock}</span>
+          <button
+            type="button"
+            className="voice-pill-stop"
+            aria-label={stopLabel}
+            title={stopLabel}
+            // Stop is its own target: never a drag, a menu or a pill toggle.
+            onPointerDown={stopPropagation}
+            onMouseDown={stopPropagation}
+            onMouseUp={stopPropagation}
+            onKeyDown={stopPropagation}
+            onKeyUp={stopPropagation}
+            onContextMenu={stopPropagation}
+            onClick={(event) => {
+              event.stopPropagation();
+              event.preventDefault();
+              onStop?.();
+            }}
+          >
+            <Square className="size-2.5" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
 
       {countdown ? (
         <span

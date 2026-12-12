@@ -19,9 +19,12 @@ import {
   resolveVoicePillDock,
   resolveVoicePillInteraction,
   shouldOfferLiveTranscriptReopen,
+  shouldShowPillRecordingControls,
 } from "../../helpers/voicePillPresentation";
 import { LiquidCancelButton } from "./LiquidCancelButton";
 import { LiveTranscriptPanel, type LiveTranscriptPhase } from "./LiveTranscriptPanel";
+import { RecordingClock } from "./RecordingClock";
+import { useRecordingStartedAt } from "./useRecordingStartedAt";
 import { VoiceModePanelCore, type VoiceModePanelStage } from "./VoiceModePanelCore";
 import { VoicePill, type VoicePillState } from "./VoicePill";
 import "../../styles/agent-dictation-pill.css";
@@ -89,6 +92,7 @@ export default function AgentDictationPillOverlay() {
   const isRecording = companionState.lifecycle === "recording";
   const isProcessing = companionState.lifecycle === "processing";
   const isPreparing = companionState.lifecycle === "preparing";
+  const recordingStartedAt = useRecordingStartedAt(isRecording);
   const liveTranscript = useLiveTranscriptPanel({
     resizeToContent,
     assistantOpenRef,
@@ -175,7 +179,18 @@ export default function AgentDictationPillOverlay() {
   // skin's geometry tween, and the pill goes headless while the skin owns the
   // fused surface.
   const [cancelSkinActive, setCancelSkinActive] = useState(false);
-  const cancelPillFootprint = expanded ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle;
+  // This window owns a plain dictation started under the open Agent panel.
+  const recordingControls = shouldShowPillRecordingControls({
+    isRecording,
+    panelOpen: liveTranscript.open,
+    agentMode: false,
+  });
+  const stopDictation = () => void window.electronAPI.toggleAgentPanelDictation?.();
+  const cancelPillFootprint = !expanded
+    ? VOICE_PILL_FOOTPRINT.idle
+    : recordingControls
+      ? VOICE_PILL_FOOTPRINT.recordingTimed
+      : VOICE_PILL_FOOTPRINT.recording;
   // The shared rule (a mounted transcript locks the pill except while
   // recording) comes from the tested helper; the companion additionally
   // requires main-process consent and no transcript still processing.
@@ -237,10 +252,13 @@ export default function AgentDictationPillOverlay() {
             showExpandChevron={canReopenLiveTranscript && hovered}
             getAudioLevel={getAudioLevel}
             horizontalDirection={horizontalDirection}
-            role={pillInteractive ? "button" : "status"}
+            role={recordingControls ? "group" : pillInteractive ? "button" : "status"}
             aria-label={label}
             aria-disabled={!pillInteractive}
             onClick={activatePill}
+            clock={<RecordingClock startedAt={recordingStartedAt} />}
+            onStop={recordingControls ? stopDictation : undefined}
+            stopLabel={t("capture.stopRecording")}
           />
           <LiquidCancelButton
             visible={cancelVisible}
@@ -273,7 +291,9 @@ export default function AgentDictationPillOverlay() {
             text={liveTranscript.text}
             measurementText={liveTranscript.measurementText}
             phase={liveTranscript.phase as LiveTranscriptPhase}
-            processing={isProcessing}
+            recording={isRecording}
+            recordingStartedAt={recordingStartedAt}
+            onStop={stopDictation}
             controlsVisible={liveTranscriptEntrance.controlsVisible}
             contentVisible={liveTranscriptEntrance.contentVisible}
             onCollapse={() => liveTranscript.close({ suppress: true })}

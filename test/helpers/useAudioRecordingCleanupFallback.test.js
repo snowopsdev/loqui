@@ -30,7 +30,7 @@ export default class FakeAudioManager {
 }
 `;
 
-test("raw cleanup fallback is reported only after the original dictation is pasted", async (t) => {
+test("cleanup recovery distinguishes pasted and unpasted words and skips private and failed pastes", async (t) => {
   let root = null;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
@@ -114,5 +114,16 @@ test("raw cleanup fallback is reported only after the original dictation is past
   useSettingsStore.setState({ autoPasteEnabled: false, keepTranscriptionInClipboard: false });
   globalThis.__cleanupFallbackPasteOutcome = { success: true, pasted: true };
   await React.act(async () => manager.callbacks.onTranscriptionComplete({ ...result }));
+  assert.equal(useCleanupFailureStore.getState().pending, 1);
+  assert.deepEqual(useCleanupFailureStore.getState().lastFailure, {
+    ...cleanupFailure,
+    rawText: result.text,
+    pasted: false,
+  });
+
+  useCleanupFailureStore.setState({ pending: 0, lastFailure: null });
+  await React.act(async () =>
+    manager.callbacks.onTranscriptionComplete({ ...result }, null, { private: true })
+  );
   assert.equal(useCleanupFailureStore.getState().pending, 0);
 });

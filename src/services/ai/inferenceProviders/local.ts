@@ -1,7 +1,30 @@
 import type { InferenceProvider } from "./types";
+import type { ReasoningConfig } from "../../BaseReasoningService";
 import { wrapCleanupTranscript } from "../../../config/prompts";
 import logger from "../../../utils/logger";
 import { buildLocalInferenceError } from "../../../utils/localInferenceError";
+
+// Route configs also hold non-cloneable store actions, credential references
+// and screen context. Keep IPC limited to the plain options the local engine
+// consumes. Captured operations have a separate, token-bound execution path.
+function localReasoningOptions(config: ReasoningConfig, systemPrompt: string) {
+  const options: ReasoningConfig = { systemPrompt };
+  for (const key of [
+    "maxTokens",
+    "temperature",
+    "topK",
+    "topP",
+    "repeatPenalty",
+    "contextSize",
+  ] as const) {
+    const value = config[key];
+    if (typeof value === "number" && Number.isFinite(value)) options[key] = value;
+  }
+  for (const key of ["disableThinking", "requireCompleteOutput"] as const) {
+    if (typeof config[key] === "boolean") options[key] = config[key];
+  }
+  return options;
+}
 
 export const localProvider: InferenceProvider = {
   id: "local",
@@ -17,16 +40,21 @@ export const localProvider: InferenceProvider = {
 
     const systemPrompt = config.systemPrompt || ctx.getSystemPrompt(agentName);
     const userContent = config.systemPrompt ? text : wrapCleanupTranscript(text);
-    const result = await window.electronAPI.processLocalReasoning(userContent, model, agentName, {
-      ...config,
-      systemPrompt,
-    });
+    const result = await window.electronAPI.processLocalReasoning(
+      userContent,
+      model,
+      agentName,
+      localReasoningOptions(config, systemPrompt)
+    );
 
     const processingTimeMs = Date.now() - startTime;
 
     if (!result.success) {
       logger.logReasoning("LOCAL_ERROR", { model, processingTimeMs, error: result.error });
-      throw buildLocalInferenceError(result);
+      throw buildLocalInferenceError({
+        ...result,
+        details: { modelName: model, ...result.details },
+      });
     }
 
     logger.logReasoning("LOCAL_SUCCESS", {

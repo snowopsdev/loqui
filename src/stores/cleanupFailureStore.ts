@@ -3,6 +3,7 @@ import { create } from "zustand";
 export interface CleanupFailure {
   message: string;
   rawText?: string;
+  pasted?: boolean;
   /** Task 6 binds immutable operation authority; never resolve live settings on Retry. */
   retryCleanup?: (rawText: string) => Promise<string>;
   messageKey?: string;

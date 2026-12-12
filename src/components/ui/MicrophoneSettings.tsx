@@ -5,7 +5,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Button } from "./button";
 import { RefreshCw, Mic } from "../icons";
 import { isBuiltInMicrophone } from "../../utils/audioDeviceUtils";
-import { resolveSystemDefaultMicDevice } from "../../helpers/microphoneSelection";
+import { useMicLevelPreview } from "../onboarding/useMicLevelPreview";
+import { LevelBars } from "./LevelBars";
+import {
+  resolveSystemDefaultMicDevice,
+  resolveMicrophoneSelection,
+} from "../../helpers/microphoneSelection";
 import { resolveMicDeviceSelection } from "../../helpers/micDeviceSelection";
 import { MIC_WARM_HOLD_CHOICES } from "../../stores/settingsStore";
 
@@ -26,6 +31,70 @@ interface MicrophoneSettingsProps {
   onMicWarmHoldSecondsChange: (seconds: number) => void;
 }
 
+function MicrophoneCheck({ deviceId }: { deviceId: string }) {
+  const { t } = useTranslation();
+  const [active, setActive] = useState(false);
+  const preview = useMicLevelPreview(active, deviceId);
+  const [outcome, setOutcome] = useState("");
+  const { status, heardVoice, silent } = preview;
+
+  useEffect(() => {
+    if (!active) return;
+    if (status === "failed") {
+      setOutcome("setupFlow.instrument.micError");
+      setActive(false);
+      return;
+    }
+    const stop = () => setActive(false);
+    const timeout = window.setTimeout(stop, 10000);
+    window.addEventListener("blur", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("blur", stop);
+      document.removeEventListener("visibilitychange", stop);
+    };
+  }, [active, status]);
+  useEffect(() => {
+    if (status === "live")
+      setOutcome(heardVoice ? "setupFlow.instrument.heard" : "setupFlow.instrument.nothingHeard");
+  }, [heardVoice, status]);
+
+  const message = active
+    ? status === "starting"
+      ? "setupFlow.hello.starting"
+      : heardVoice
+        ? "setupFlow.instrument.goodLevel"
+        : silent
+          ? "setupFlow.instrument.nothingHeard"
+          : "setupFlow.instrument.waiting"
+    : outcome;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-(--margin-source) px-3 py-2">
+      <div className="min-w-36 flex-1 text-xs">
+        <div className="flex items-center gap-2 font-medium" role="status">
+          {status === "live" && <LevelBars readLevel={preview.readLevel} height={18} />}
+          {message ? t(message) : t("voiceTest.mic")}
+        </div>
+        <p className="mt-0.5 text-muted-foreground">
+          {preview.deviceLabel || t("voiceTest.micHelp")}
+        </p>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="rounded-full"
+        onClick={() => {
+          if (!active) setOutcome("");
+          setActive(!active);
+        }}
+      >
+        {t(active ? "setupFlow.try.stop" : "settingsPage.permissions.test")}
+      </Button>
+    </div>
+  );
+}
+
 export const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
   microphoneSelectionMode,
   selectedMicDeviceId,
@@ -40,6 +109,7 @@ export const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [systemDefaultLabel, setSystemDefaultLabel] = useState("");
+  const [systemDefaultId, setSystemDefaultId] = useState("");
 
   const loadDevices = useCallback(async () => {
     setIsLoading(true);
@@ -83,6 +153,7 @@ export const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
       }
       const nativeDefault = await window.electronAPI?.getSystemDefaultMicrophone?.();
       const resolvedDefault = resolveSystemDefaultMicDevice(audioInputs, nativeDefault);
+      setSystemDefaultId(resolvedDefault.device?.deviceId || "");
       setSystemDefaultLabel(nativeDefault?.name || resolvedDefault.device?.label || "");
     } catch {
       setError(t("microphoneSettings.errors.unableToAccess"));
@@ -106,6 +177,14 @@ export const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
 
   const builtInDevice = devices.find((d) => d.isBuiltIn);
   const selectedDevice = devices.find((d) => d.deviceId === selectedMicDeviceId);
+  const testDeviceId =
+    microphoneSelectionMode === "system"
+      ? systemDefaultId
+      : resolveMicrophoneSelection(devices, {
+          microphoneSelectionMode,
+          selectedMicDeviceId,
+          selectedMicDeviceLabel,
+        }).device?.deviceId;
   const selectorValue =
     microphoneSelectionMode === "system"
       ? "__system__"
@@ -203,6 +282,9 @@ export const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
         </div>
       )}
 
+      {!isLoading && !error && testDeviceId && (
+        <MicrophoneCheck key={testDeviceId} deviceId={testDeviceId} />
+      )}
       <SettingsRow
         label={t("microphoneSettings.warmHold.label")}
         description={t("microphoneSettings.warmHold.description")}

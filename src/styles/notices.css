@@ -165,7 +165,7 @@
   width: 100%;
   max-height: calc(100vh - 24px);
   overflow-y: auto;
-  padding: 10px 11px;
+  padding: 10px 12px 12px;
   border-radius: 20px;
   background: var(--color-popover);
   color: var(--color-popover-foreground);
@@ -173,19 +173,58 @@
   box-shadow: var(--shadow-elevated, 0 8px 24px rgb(0 0 0 / 0.14));
   animation: notice-in var(--motion-base) var(--motion-ease-enter) both;
 }
-.words-card__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  font: 600 12px/1 var(--font-family-sans);
-  color: var(--color-popover-foreground);
-  background: color-mix(in oklch, var(--color-destructive) 14%, transparent);
+/* Beside the pill: Margin's dark ink voice surface (VOICE_INK) in every theme. */
+.words-card.voice-ink {
+  background: var(--color-background);
+  color: var(--color-foreground);
 }
-.words-card__chip svg {
+.words-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.words-card__header > svg {
   flex: none;
-  color: var(--color-destructive);
+  color: var(--color-warning);
+}
+.words-card__title {
+  flex: 1;
+  min-width: 0;
+  font: 600 13px/1.3 var(--font-family-sans);
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.words-card__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: -4px;
+  border-radius: 999px;
+  color: var(--color-muted-foreground);
+}
+.words-card__close:hover,
+.words-card__close:focus-visible {
+  color: var(--color-foreground);
+  background: color-mix(in oklch, var(--color-foreground) 8%, transparent);
+}
+.words-card__close:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.words-card__status {
+  margin: 0 0 9px;
+  font: 500 12px/1.35 var(--font-family-sans);
+  color: var(--color-muted-foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  user-select: text;
+}
+.words-card[data-tone="warning"] .words-card__status {
+  color: var(--color-warning);
 }
 .words-card__words {
   unicode-bidi: plaintext;
@@ -207,10 +246,16 @@
   transform: scale(1.03);
   box-shadow: var(--shadow-elevated, 0 8px 24px rgb(0 0 0 / 0.14));
 }
+.words-card.voice-ink .words-card__words {
+  padding-inline: 0;
+  background: transparent;
+  font-size: 15px;
+}
 .words-card__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  gap: 6px;
 }
 .words-card__actions > button {
   max-width: 100%;
@@ -222,9 +267,11 @@
   overflow-wrap: anywhere;
 }
 .words-card__kbd {
-  margin-inline-start: 6px;
-  font: 700 10px/1 var(--font-family-sans);
-  opacity: 0.7;
+  margin-inline-start: 4px;
+  font: 500 11px/1 var(--font-family-sans);
+  color: var(--color-muted-foreground);
+  unicode-bidi: isolate;
+  white-space: nowrap;
 }
 .words-card__hint {
   margin-top: 7px;

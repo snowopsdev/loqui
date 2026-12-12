@@ -385,6 +385,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ),
   // System
   item(
+    "dictationTiming",
+    "system",
+    "voiceTest.title",
+    "voiceTest.help",
+    "dictation latency performance diagnostics inference timing frame pacing renderer fps",
+    link
+  ),
+  item(
     "updates",
     "system",
     "updates.automatic",

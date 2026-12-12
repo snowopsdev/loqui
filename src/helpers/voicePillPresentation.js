@@ -9,6 +9,9 @@ export const VOICE_PILL_MAX_WIDTH = 184;
 export const VOICE_PILL_FOOTPRINT = Object.freeze({
   idle: Object.freeze({ width: 40, height: 40 }),
   recording: Object.freeze({ width: 98, height: 36 }),
+  // Floating recording with its own clock and Stop. Still leaves room for the
+  // hover cancel: 148 + VOICE_PILL_CANCEL.gap + size = VOICE_PILL_MAX_WIDTH.
+  recordingTimed: Object.freeze({ width: 148, height: 36 }),
   transcribing: Object.freeze({ width: 144, height: 36 }),
   cleaning: Object.freeze({ width: 144, height: 36 }),
   // Label room = width − 54px (30 ring, 4+12 padding, 6 gap, 2 border).
@@ -276,6 +279,15 @@ export function resolveAgentModeActive({
   assistantPanelMounted,
 }) {
   return Boolean((isAssistantVoice && (isRecording || isProcessing)) || assistantPanelMounted);
+}
+
+/**
+ * The floating pill carries its own elapsed time and Stop only for a plain
+ * dictation it owns. An open panel has its own controls, and Agent listening
+ * keeps the orbit identity.
+ */
+export function shouldShowPillRecordingControls({ isRecording, panelOpen, agentMode }) {
+  return Boolean(isRecording && !panelOpen && !agentMode);
 }
 
 export const PILL_OUTCOME_BEAT_MS = 700;

@@ -15,7 +15,11 @@ interface PillCommandMenuProps {
   onStartMeeting: () => void;
   onHide: () => void;
   onClose: () => void;
+  /** The start shortcut, shown inside the menu instead of a floating hint. */
+  hint?: string;
 }
+
+const ITEM = "w-full px-3 py-2 text-start text-sm hover:bg-muted focus:bg-muted focus:outline-none";
 
 /**
  * The pill's right-click command menu. Mounted only while open; clicking
@@ -33,6 +37,7 @@ export function PillCommandMenu({
   onStartMeeting,
   onHide,
   onClose,
+  hint,
 }: PillCommandMenuProps): React.JSX.Element {
   const { t } = useTranslation();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -54,9 +59,46 @@ export function PillCommandMenu({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [buttonRef, onClose]);
 
+  // Opening lands on the first visible command. Closing from the keyboard
+  // hands focus back to the pill; a pointer choice leaves it alone.
+  const keyboardRef = useRef(false);
+  useEffect(() => {
+    const pill = buttonRef.current;
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    return () => {
+      if (keyboardRef.current) pill?.focus();
+    };
+  }, [buttonRef]);
+
+  const moveFocus = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    keyboardRef.current = true;
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []
+    );
+    const index = items.indexOf(event.target as HTMLButtonElement);
+    const next =
+      event.key === "ArrowDown"
+        ? items[(index + 1) % items.length]
+        : event.key === "ArrowUp"
+          ? items[(index - 1 + items.length) % items.length]
+          : event.key === "Home"
+            ? items[0]
+            : event.key === "End"
+              ? items[items.length - 1]
+              : null;
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+
   return (
     <div
       ref={menuRef}
+      role="menu"
+      onKeyDown={moveFocus}
+      onPointerDown={() => {
+        keyboardRef.current = false;
+      }}
       className={`${VOICE_INK} absolute bottom-full end-0 mb-3 w-48 origin-bottom-right overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg backdrop-blur-sm animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-(--motion-fast) ease-(--motion-ease-enter) rtl:origin-bottom-left`}
       onMouseEnter={() => {
         setWindowInteractivity(true);
@@ -67,10 +109,7 @@ export function PillCommandMenu({
         }
       }}
     >
-      <button
-        className="w-full px-3 py-2 text-start text-sm font-medium hover:bg-muted focus:bg-muted focus:outline-none"
-        onClick={onToggleListening}
-      >
+      <button role="menuitem" className={`${ITEM} font-medium`} onClick={onToggleListening}>
         {isRecording ? t("app.commandMenu.stopListening") : t("app.commandMenu.startListening")}
       </button>
       {/* Opening the Agent panel mid-recording would strand the capture with no
@@ -79,33 +118,29 @@ export function PillCommandMenu({
           panel). Stop or finish the recording first. */}
       {agentAllowed && !isRecording && (
         <>
-          <div className="h-px bg-border" />
-          <button
-            className="w-full px-3 py-2 text-start text-sm hover:bg-muted focus:bg-muted focus:outline-none"
-            onClick={onAskAssistant}
-          >
+          <div role="separator" className="h-px bg-border" />
+          <button role="menuitem" className={ITEM} onClick={onAskAssistant}>
             {t("app.commandMenu.askAssistant")}
           </button>
         </>
       )}
       {meetingAllowed && !isRecording && (
         <>
-          <div className="h-px bg-border" />
-          <button
-            className="w-full px-3 py-2 text-start text-sm hover:bg-muted focus:bg-muted focus:outline-none"
-            onClick={onStartMeeting}
-          >
+          <div role="separator" className="h-px bg-border" />
+          <button role="menuitem" className={ITEM} onClick={onStartMeeting}>
             {t("app.commandMenu.startMeetingRecording")}
           </button>
         </>
       )}
-      <div className="h-px bg-border" />
-      <button
-        className="w-full px-3 py-2 text-start text-sm hover:bg-muted focus:bg-muted focus:outline-none"
-        onClick={onHide}
-      >
+      <div role="separator" className="h-px bg-border" />
+      <button role="menuitem" className={ITEM} onClick={onHide}>
         {t("app.commandMenu.hideForNow")}
       </button>
+      {hint ? (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground" dir="auto">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

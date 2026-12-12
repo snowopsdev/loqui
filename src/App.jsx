@@ -40,6 +40,8 @@ import { buildPillTooltipLines } from "./components/dictation/pillTooltipLines";
 import { PillTooltip } from "./components/dictation/PillTooltip";
 import { PillCommandMenu } from "./components/dictation/PillCommandMenu";
 import { LiquidCancelButton } from "./components/dictation/LiquidCancelButton";
+import { RecordingClock } from "./components/dictation/RecordingClock";
+import { useRecordingStartedAt } from "./components/dictation/useRecordingStartedAt";
 import { createMainWindowResizeCoordinator } from "./utils/mainWindowResizeCoordinator";
 import {
   resolvePillStage,
@@ -62,6 +64,7 @@ import {
   shouldActivateVoicePill,
   shouldOfferLiveTranscriptReopen,
   shouldSuppressPillForAssistantActions,
+  shouldShowPillRecordingControls,
 } from "./helpers/voicePillPresentation";
 
 const formatPillHotkeyLabel = (value) =>
@@ -238,6 +241,7 @@ export default function App() {
     isStopping,
     micCaptureStatus,
     toggleListening,
+    stopRecording,
     cancelRecording,
     cancelProcessing,
     cancelOnboardingTake,
@@ -305,6 +309,7 @@ export default function App() {
     [t]
   );
   const undoHotkey = useUndoCancelHotkey(cancelled, undoCancel);
+  const recordingStartedAt = useRecordingStartedAt(isRecording);
   const isVisuallyProcessing = isProcessing || isPreparing || isStopping;
 
   useLayoutEffect(() => {
@@ -616,6 +621,9 @@ export default function App() {
     t,
   });
   const micTooltipLabel = micTooltipLines.join(" · ");
+  const startHint = t(activationMode === "push" ? "pill.tooltip.hold" : "pill.tooltip.press", {
+    hotkey: formatPillHotkeyLabel(hotkey),
+  });
   const micTooltip = micTooltipLines.map((line, index) => (
     <span key={index} className={index === 0 ? undefined : "text-muted-foreground"}>
       {line}
@@ -733,9 +741,22 @@ export default function App() {
   // targets, not rendered sizes: the pill transitions between footprints over
   // GROW_TRANSITION, and the skin tweens its geometry to match
   // (usePillFootprintTween in LiquidCancelButton).
-  const cancelPillFootprint =
-    VOICE_PILL_FOOTPRINT[pillStage] ??
-    (isCompactPill ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle);
+  // Only the dictation this pill owns gets its clock and Stop (Agent keeps the
+  // orbit; a dictation under the open Agent panel belongs to the companion).
+  const pillRecordingControls = shouldShowPillRecordingControls({
+    isRecording: voicePillIsRecording,
+    panelOpen: anyPanelOpen,
+    agentMode: agentModeActive,
+  });
+  // The open panel already names the processing stage and shows its progress.
+  const panelOwnsStage =
+    liveTranscript.open && (pillStage === "transcribing" || pillStage === "cleaning");
+  const cancelPillFootprint = panelOwnsStage
+    ? VOICE_PILL_FOOTPRINT.idle
+    : pillRecordingControls && isCompactPill
+      ? VOICE_PILL_FOOTPRINT.recordingTimed
+      : (VOICE_PILL_FOOTPRINT[pillStage] ??
+        (isCompactPill ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle));
   const activateVoicePill = () => {
     if (cancelled) {
       if (!hasDragged) void undoCancel();
@@ -894,7 +915,12 @@ export default function App() {
         >
           <PillTooltip
             content={canReopenLiveTranscript ? t("transcriptionPreview.label") : micTooltip}
-            disabled={anyPanelMounted || Boolean(visiblePillCaption) || condensed.length > 0}
+            disabled={
+              anyPanelMounted ||
+              isCommandMenuOpen ||
+              Boolean(visiblePillCaption) ||
+              condensed.length > 0
+            }
             elementRef={pillCaptionRef}
             onVisibilityChange={setIsPillTooltipVisible}
             align={panelStartPosition === "center" ? "center" : voiceHorizontalDirection}
@@ -921,7 +947,7 @@ export default function App() {
                       )
                     }
                   />
-                ) : (
+                ) : panelOwnsStage ? undefined : (
                   stageLabel
                 )
               }
@@ -935,6 +961,9 @@ export default function App() {
                   ? { ...cancelHold, paused: cancelled.paused }
                   : null
               }
+              clock={<RecordingClock startedAt={recordingStartedAt} />}
+              onStop={pillRecordingControls ? () => void stopRecording() : undefined}
+              stopLabel={t("capture.stopRecording")}
               expanded={!anyPanelOpen && isCompactPill}
               collapseToLogo={
                 listeningEntrance.collapseToLogo || assistantFooter.collapsePillToLogo
@@ -949,7 +978,13 @@ export default function App() {
               getAudioLevel={getAudioLevel}
               isDragging={isDragging}
               horizontalDirection={voiceHorizontalDirection}
-              role={pillStage === "meeting" ? "group" : pillIsInteractive ? "button" : "status"}
+              role={
+                pillStage === "meeting" || pillRecordingControls
+                  ? "group"
+                  : pillIsInteractive
+                    ? "button"
+                    : "status"
+              }
               tabIndex={pillIsInteractive ? 0 : undefined}
               aria-label={
                 pillStage === "meeting"
@@ -1073,6 +1108,7 @@ export default function App() {
                 handleClose();
               }}
               onClose={() => setIsCommandMenuOpen(false)}
+              hint={isRecording ? undefined : startHint}
             />
           )}
         </div>
@@ -1124,7 +1160,11 @@ export default function App() {
             text={liveTranscript.mounted ? liveTranscript.text : ""}
             measurementText={liveTranscript.mounted ? liveTranscript.measurementText : ""}
             phase={liveTranscript.phase}
-            processing={liveTranscript.mounted && isProcessing && !isAssistantVoice}
+            recording={isRecording && !isAssistantVoice}
+            processingStage={processingStage}
+            recordingStartedAt={recordingStartedAt}
+            session={pillSession}
+            onStop={() => void stopRecording()}
             controlsVisible={liveTranscript.mounted && liveTranscriptEntrance.controlsVisible}
             contentVisible={liveTranscript.mounted && liveTranscriptEntrance.contentVisible}
             onCollapse={() => liveTranscript.close({ suppress: true })}

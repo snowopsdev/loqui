@@ -29,6 +29,11 @@ interface NoticeBase {
   /** Stable id: a later notify() with the same id replaces this notice. */
   id?: string;
   details?: TechnicalErrorDetailsData;
+  /**
+   * The words card's status colour. "warning" (amber) marks words that were
+   * delivered but not cleaned, unlike words that never arrived (VO-Q7).
+   */
+  tone?: "warning";
   /** Called exactly once per revision, with the reason it left. */
   onDismiss?: (reason: NoticeRemoval) => void;
 }

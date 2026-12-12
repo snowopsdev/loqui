@@ -132,11 +132,12 @@ test("the stack shows at most three chips; a words card owns the pill slot", asy
     words: "keep me",
   });
   const pill = renderStatic(NoticeStack, { placement: "pill", horizontalDirection: "right" });
-  assert.match(pill, /class="words-card"/);
+  // Beside the pill the card is Margin's dark ink voice surface in every app theme.
+  assert.match(pill, /class="words-card voice-ink dark"/);
   // In the 168px pill slot the card owns the space; chips wait until it is dismissed.
   assert.equal((pill.match(/class="notice-chip"/g) || []).length, 0);
   const panel = renderStatic(NoticeStack, { placement: "panel" });
-  assert.match(panel, /class="words-card"/);
+  assert.match(panel, /class="words-card"/, "the panel card keeps the window's own theme");
   // §5.3: at most three visible. The card counts as one.
   assert.equal((panel.match(/class="notice-chip"/g) || []).length, 2);
   assert.doesNotMatch(panel, /class="words-card__more"/, "one held transcript needs no 'N more'");

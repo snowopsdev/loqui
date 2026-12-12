@@ -5,6 +5,7 @@ import { stagedTargetForMode } from "./settings/routing/stagedTarget";
 import { useRouteChange, useRouteCommit } from "./settings/routing/useRouteChange";
 import { RouteSwitch } from "./settings/routing/RouteSwitch";
 import { StorageList } from "./settings/StorageList";
+import DictationDiagnostics from "./settings/DictationDiagnostics";
 import UpdateSettings from "./settings/UpdateSettings";
 import LabsSettings from "./settings/LabsSettings";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -2800,6 +2801,7 @@ EOF`,
       case "system":
         return (
           <div className="space-y-6">
+            <DictationDiagnostics />
             <UpdateSettings />
             <LabsSettings />
             <SettingsPanel>

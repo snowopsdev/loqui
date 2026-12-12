@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { markDictation } from "../lib/dictationTiming";
 import { createLatestValueScheduler } from "../utils/latestValueScheduler";
 import {
   getLiveTranscriptEntranceTimeline,
@@ -454,6 +455,11 @@ export function useLiveTranscriptPanel({
     },
     [clearEntranceTimers, clearFinalHide]
   );
+
+  const showingWords = open && isRecording && phase === "live" && Boolean(text);
+  useEffect(() => {
+    if (showingWords) markDictation("words");
+  }, [showingWords]);
 
   return {
     open,

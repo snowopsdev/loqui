@@ -28,7 +28,9 @@ export async function retryDictationCleanup(rawText, deps) {
     }
     const cleaned = await processText(rawText);
     if (typeof cleaned !== "string" || !cleaned.trim() || cleaned.trim() === rawText.trim()) {
-      notify({ kind: "receipt", title: t("notices.cleanupFailed.noChanges") });
+      const title = t("notices.cleanupFailed.noChanges");
+      if (deps?.onUnchanged) deps.onUnchanged(title);
+      else notify({ kind: "receipt", title });
       return "unchanged";
     }
     if ((await writeClipboard(cleaned)) !== true) {
@@ -47,7 +49,9 @@ export async function retryDictationCleanup(rawText, deps) {
       id: "cleanup-recovery",
       kind: "alert",
       title: t("notices.cleanupFailed.retryFailed"),
-      body: error?.messageKey ? t(error.messageKey) : String(error?.message ?? error),
+      body: error?.messageKey
+        ? t(error.messageKey, error.messageParams)
+        : String(error?.message ?? error),
       words: rawText,
     });
     return "failed";

@@ -19,6 +19,7 @@ export interface SearchPreviewProps {
   title: string;
   meta: string;
   hint: string;
+  onFocus: () => void;
   onOpen: () => void;
 }
 
@@ -53,7 +54,15 @@ const KIND_KEY: Record<PaletteRow["kind"], string> = {
  * opens a note or runs a command. Only the footer button (or Enter in the
  * query field) acts, through the same path as clicking the row.
  */
-export function SearchPreview({ row, query, title, meta, hint, onOpen }: SearchPreviewProps) {
+export function SearchPreview({
+  row,
+  query,
+  title,
+  meta,
+  hint,
+  onFocus,
+  onOpen,
+}: SearchPreviewProps) {
   const { t } = useTranslation();
   const locale = useUiLocale();
   const term = query.trim();
@@ -112,17 +121,15 @@ export function SearchPreview({ row, query, title, meta, hint, onOpen }: SearchP
         <>
           {lines.length > 0 && (
             <div className="margin-search__body" dir="auto">
-              {lines.map((line, index) =>
-                line.heading ? (
-                  <h4 key={index} dir="auto">
+              {lines.map((line, index) => {
+                const Tag = line.heading ? "h4" : "p";
+                return (
+                  <Tag key={index} dir="auto">
+                    {line.omittedBefore && "… "}
                     <Marked text={line.text} ranges={line.ranges} />
-                  </h4>
-                ) : (
-                  <p key={index} dir="auto">
-                    <Marked text={line.text} ranges={line.ranges} />
-                  </p>
-                )
-              )}
+                  </Tag>
+                );
+              })}
             </div>
           )}
           {quote && (
@@ -264,7 +271,7 @@ export function SearchPreview({ row, query, title, meta, hint, onOpen }: SearchP
           {status}
           {body}
         </div>
-        <footer className="margin-search__actions">
+        <footer className="margin-search__actions" onFocus={onFocus}>
           <button type="button" className="margin-search__action" data-primary onClick={onOpen}>
             <span dir="auto" className="truncate">
               {primary}

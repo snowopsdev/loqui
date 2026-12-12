@@ -714,6 +714,8 @@ export default function CommandSearch({
                   title={described?.title ?? ""}
                   meta={described?.meta ?? ""}
                   hint={described?.hint ?? ""}
+                  // Focusing an action also selects its result if it was the implicit first row.
+                  onFocus={() => setSelectedKey(row?.key ?? null)}
                   onOpen={() => {
                     if (row) selectRow(row);
                   }}

@@ -7,6 +7,7 @@ export interface PreviewLine {
   text: string;
   ranges: MatchRange[];
   heading: boolean;
+  omittedBefore?: boolean;
 }
 
 export interface PreviewQuote {
@@ -36,22 +37,34 @@ function rangesFor(query: string, text: string): MatchRange[] {
 // for display so overlapping prefixes never duplicate part of a word.
 const WORD = /[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*/gu;
 
-/** Prefer a phrase hit, then the body matching more search terms. The summary wins ties. */
+// SQLite's default FTS5 tokenizer ignores Latin diacritics. Only fold for
+// comparison: ranges and displayed words stay in the original string.
+function foldWord(word: string): string {
+  return word
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1");
+}
+
+/** Prefer a phrase hit, then the excerpt showing more search terms. The summary wins ties. */
 export function noteExcerpt(
   note: { content?: string | null; enhanced_content?: string | null },
   query: string,
   max = 6
 ): PreviewLine[] {
-  const term = query.trim().normalize("NFC").toLowerCase();
-  const tokens = term.match(WORD)?.filter((word) => /[\p{L}\p{N}]/u.test(word)) ?? [];
+  const term = query.trim().toLowerCase();
+  const tokens =
+    term
+      .match(WORD)
+      ?.filter((word) => /[\p{L}\p{N}]/u.test(word))
+      .map(foldWord) ?? [];
   let best: PreviewLine[] = [];
   let bestScore = 0;
   for (const text of [note.enhanced_content, note.content]) {
     if (!text?.trim()) continue;
-    const lines = text
-      .normalize("NFC")
+    const lines: PreviewLine[] = text
       .split(/\r?\n/)
-      .map((raw) => ({ text: plainLine(raw), heading: HEADING.test(raw) }))
+      .map((raw) => ({ text: plainLine(raw), heading: HEADING.test(raw), ranges: [] }))
       .filter((line) => line.text);
     const phrase = term ? lines.findIndex((line) => line.text.toLowerCase().includes(term)) : -1;
     if (!term || phrase >= 0) {
@@ -62,29 +75,36 @@ export function noteExcerpt(
       }));
     }
 
-    if (!best.length) best = lines.slice(0, max).map((line) => ({ ...line, ranges: [] }));
-    // A missing single word cannot match a prefix either.
-    if (!tokens.length || tokens[0] === term) continue;
+    if (!best.length) best = lines.slice(0, max);
+    if (!tokens.length || (tokens.length === 1 && !foldWord(text).includes(tokens[0]))) continue;
+
+    // Reserve a line for each distinct hit before filling spare space with context.
     const hits = new Set<string>();
-    const matches = lines.map((line) => {
-      const ranges: MatchRange[] = [];
+    const visible = new Set<number>();
+    for (const [i, line] of lines.entries()) {
+      if (visible.size === max) break;
       for (const match of line.text.matchAll(WORD)) {
-        const word = match[0].toLowerCase();
+        const word = foldWord(match[0]);
         let matched = false;
         for (const token of tokens) {
           if (!word.startsWith(token)) continue;
+          if (!hits.has(token)) visible.add(i);
           hits.add(token);
           matched = true;
         }
-        if (matched) ranges.push([match.index, match.index + match[0].length]);
+        if (matched) line.ranges.push([match.index, match.index + match[0].length]);
       }
-      return { ...line, ranges };
-    });
-    if (hits.size > bestScore) {
-      bestScore = hits.size;
-      const start = Math.max(0, matches.findIndex((line) => line.ranges.length) - 1);
-      best = matches.slice(start, start + max);
     }
+    if (hits.size <= bestScore) continue;
+    bestScore = hits.size;
+    const start = Math.max(0, Math.min(...visible) - 1);
+    for (let i = start; visible.size < max && i < lines.length; i++) visible.add(i);
+    best = [...visible]
+      .sort((a, b) => a - b)
+      .map((i, pos, indices) => ({
+        ...lines[i],
+        omittedBefore: pos > 0 && i > indices[pos - 1] + 1,
+      }));
   }
   return best;
 }

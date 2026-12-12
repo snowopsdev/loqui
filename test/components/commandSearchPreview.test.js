@@ -43,6 +43,17 @@ test("excerpts start one line before the hit, drop markdown markers and keep hea
     [0, 6],
     [21, 27],
   ]);
+  const longNote = {
+    content: "Café opening\n1\n2\n3\n4\n5\n6\nLaunch in April",
+    enhanced_content: "Launch overview",
+  };
+  const excerpt = noteExcerpt(longNote, "cafe launch");
+  assert.equal(excerpt.length, 6);
+  assert.deepEqual(
+    excerpt.flatMap(({ text, ranges }) => ranges.map(([a, b]) => text.slice(a, b))),
+    ["Café", "Launch"]
+  );
+  assert.equal(excerpt.at(-1).omittedBefore, true);
   assert.deepEqual(noteExcerpt({ content: null }, "x"), []);
 });
 

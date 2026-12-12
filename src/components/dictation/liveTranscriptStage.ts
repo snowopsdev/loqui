@@ -1,4 +1,4 @@
-export type LiveTranscriptPhase = "listening" | "live" | "cleanup" | "final";
+export type LiveTranscriptPhase = "listening" | "live" | "hold" | "final";
 
 /** Existing transcriptionPreview and pill copy names each stage of the capture. */
 export const LIVE_TRANSCRIPT_STAGE_LABEL_KEY = {

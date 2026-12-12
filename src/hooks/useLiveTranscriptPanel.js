@@ -375,9 +375,10 @@ export function useLiveTranscriptPanel({
       setPhase("live");
       reveal();
     });
-    const disposeHold = window.electronAPI?.onPreviewHold?.((payload) => {
+    const disposeHold = window.electronAPI?.onPreviewHold?.(() => {
       textSchedulerRef.current.flush();
-      setPhase(payload?.showCleanup ? "cleanup" : "final");
+      // Offline recognition may still be running, even without cleanup.
+      setPhase("hold");
       reveal();
     });
     const disposeResult = window.electronAPI?.onPreviewResult?.((payload) => {

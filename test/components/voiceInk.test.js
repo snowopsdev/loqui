@@ -192,15 +192,12 @@ test("Live Transcript names one real stage and keeps its size mirror in step", a
   assert.equal(stage({ phase: "listening", recording: true }), "listening");
   assert.equal(stage({ phase: "live", recording: true }), "listening");
   // A preview hold that only expects cleanup is still transcribing.
-  assert.equal(stage({ phase: "cleanup", recording: false }), "transcribing");
+  assert.equal(stage({ phase: "hold", recording: false }), "transcribing");
   assert.equal(
     stage({ phase: "live", recording: false, processingStage: "transcribing" }),
     "transcribing"
   );
-  assert.equal(
-    stage({ phase: "cleanup", recording: false, processingStage: "cleaning" }),
-    "cleaning"
-  );
+  assert.equal(stage({ phase: "hold", recording: false, processingStage: "cleaning" }), "cleaning");
   assert.equal(stage({ phase: "final", recording: false, processingStage: "cleaning" }), "final");
 
   const markup = renderToStaticMarkup(

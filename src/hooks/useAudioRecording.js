@@ -164,17 +164,17 @@ export const useAudioRecording = (options = {}) => {
   // instance is safe to share between the mount effect (recording/processing
   // transitions) and performStartRecording (the toggle path's own "preparing"
   // report).
-  const reportLifecycle = useCallback((state, inputKindOverride) => {
+  const reportLifecycle = useCallback((state, inputKindOverride, detail) => {
     const inputKind =
       inputKindOverride ??
       resolveLifecycleInputKind({
         voiceAgentRequested: audioManagerRef.current?.voiceAgentRequested,
         translationRequested: audioManagerRef.current?.translationRequested,
       });
-    const signature = `${state}:${inputKind}`;
+    const signature = `${state}:${inputKind}:${detail ?? ""}`;
     if (reportedLifecycleRef.current === signature) return;
     reportedLifecycleRef.current = signature;
-    window.electronAPI?.dictationLifecycleStateChanged?.(state, inputKind);
+    window.electronAPI?.dictationLifecycleStateChanged?.(state, inputKind, detail);
   }, []);
 
   const matchesReservation = useCallback((take) => {
@@ -740,6 +740,7 @@ export const useAudioRecording = (options = {}) => {
       if (opened && !state.paused && pillHoveredRef.current?.()) manager.pauseCancelHold?.();
     };
 
+    let cleaning = false;
     audioManagerRef.current.setCallbacks({
       onStateChange: (
         { isRecording, isProcessing, isStreaming, micCaptureStatus },
@@ -783,6 +784,7 @@ export const useAudioRecording = (options = {}) => {
           escHeldRef.current = false;
           window.electronAPI?.unregisterCancelHotkey?.();
         }
+        if (!isProcessing) cleaning = false;
         if (!busy) setProcessingStage(null);
         reportLifecycle(
           isRecording
@@ -791,7 +793,13 @@ export const useAudioRecording = (options = {}) => {
               ? "processing"
               : cancelledRef.current
                 ? "cancelled"
-                : "idle"
+                : "idle",
+          undefined,
+          isRecording && (micCaptureStatus === "unavailable" || micCaptureStatus === "reconnecting")
+            ? "unavailable"
+            : cleaning
+              ? "cleaning"
+              : undefined
         );
         if (isRecording) {
           onDemoEventRef.current?.({
@@ -853,8 +861,13 @@ export const useAudioRecording = (options = {}) => {
       onCancelledChange: handleCancelledChange,
       onProcessingStage: (stage) => {
         if (!ownsInstallation()) return;
-        if (stage === "cleaning") markDictation("cleaning");
+        cleaning = stage === "cleaning";
+        if (cleaning) markDictation("cleaning");
         setProcessingStage(stage);
+        // A stage update can refine an existing presentation, never open a new lifecycle.
+        if (reportedLifecycleRef.current?.startsWith("processing:dictation:")) {
+          reportLifecycle("processing", "dictation", cleaning ? "cleaning" : undefined);
+        }
       },
       onError: (error, onboardingTake, recording) => {
         if (!ownsInstallation()) return;
@@ -952,7 +965,11 @@ export const useAudioRecording = (options = {}) => {
         const outcomeGeneration = outcomeGenerationRef.current;
         const presentation = pillSessionPresentation(session);
         // Capture the operation before persistence or paste can yield.
-        const retryCleanup = result.cleanupFailure?.retryCleanup;
+        // Never retry expanded snippets or a translated result as the original prompt.
+        const cleanupFailure = result.cleanupFailure && {
+          ...result.cleanupFailure,
+          rawText: result.cleanupFailure.rawText ?? result.rawText ?? result.text,
+        };
         const recording = recordingSnapshot ?? {
           private: manager._recordingPrivate ?? trialModeRef.current,
           ownedAudio: manager._ownedAudioSnapshot({ sessionId, private: sessionPrivate }),
@@ -1226,21 +1243,11 @@ export const useAudioRecording = (options = {}) => {
                 setOutcomePresentation({ outcome: next, session: presentation });
               }
               window.electronAPI?.hideDictationPreview?.();
-              if (result.cleanupFailure)
-                recordCleanupFailure({
-                  ...result.cleanupFailure,
-                  rawText: result.text,
-                  retryCleanup,
-                });
+              if (cleanupFailure) recordCleanupFailure(cleanupFailure);
             }
           } else if (!privateRecording && !result.assistantConversation) {
-            if (result.cleanupFailure && !result.selectionEdit) {
-              recordCleanupFailure({
-                ...result.cleanupFailure,
-                pasted: false,
-                rawText: result.text,
-                retryCleanup,
-              });
+            if (cleanupFailure && !result.selectionEdit) {
+              recordCleanupFailure({ ...cleanupFailure, pasted: false });
             }
             if (keepTranscriptionInClipboard) await keepInClipboard("clipboard-only");
           }

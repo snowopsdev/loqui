@@ -253,8 +253,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     (cb) => (_e, req) => cb(req)
   ),
   replyDictationFlush: (token) => ipcRenderer.send("dictation-flush-reply", token, true),
-  dictationLifecycleStateChanged: (state, inputKind) =>
-    ipcRenderer.send("dictation-lifecycle-state-changed", state, inputKind),
+  dictationLifecycleStateChanged: (state, inputKind, detail) =>
+    ipcRenderer.send("dictation-lifecycle-state-changed", state, inputKind, detail),
   dictationAudioLevelChanged: (level) => ipcRenderer.send("dictation-audio-level-changed", level),
   toggleAgentPanelDictation: () => ipcRenderer.invoke("toggle-agent-panel-dictation"),
   cancelAgentPanelDictation: () => ipcRenderer.invoke("cancel-agent-panel-dictation"),

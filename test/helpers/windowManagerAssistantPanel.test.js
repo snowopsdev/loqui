@@ -291,6 +291,18 @@ test("the Agent companion ignores Agent voice lifecycle and mirrors plain dictat
       payload: { lifecycle: "recording", interactive: true, horizontalDirection: "left" },
     },
   ]);
+  manager.setDictationLifecycleState("recording", "dictation", "unavailable");
+  assert.equal(messages.at(-1).payload.detail, "unavailable");
+  manager.setDictationLifecycleState("processing", "dictation");
+  assert.equal(messages.at(-1).payload.detail, undefined);
+  manager.setDictationLifecycleState("processing", "dictation", "cleaning");
+  assert.equal(messages.at(-1).payload.detail, "cleaning");
+  assert.deepEqual(manager.getControlPanelDictationState(), {
+    state: "processing",
+    inputKind: "dictation",
+  });
+  manager.setDictationLifecycleState("idle", "dictation");
+  assert.equal(messages.at(-1).payload.detail, undefined);
 });
 
 test("the companion receives live audio levels only for ordinary dictation", () => {

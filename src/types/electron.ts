@@ -191,6 +191,13 @@ export interface TranscriptionItem {
   deleted_at: string | null;
 }
 
+export interface AgentDictationPillState {
+  lifecycle: "idle" | "preparing" | "recording" | "processing";
+  interactive: boolean;
+  horizontalDirection: "left" | "right";
+  detail?: "cleaning" | "unavailable";
+}
+
 /** Lifecycle snapshot sent to the control panel; future main-process states pass through. */
 export interface DictationLifecycleSnapshot {
   state: "idle" | "preparing" | "recording" | "processing" | (string & {});
@@ -1166,16 +1173,13 @@ declare global {
       replyDictationFlush?: (token: number) => void;
       dictationLifecycleStateChanged: (
         state: "idle" | "preparing" | "recording" | "processing" | "cancelled",
-        inputKind?: "dictation" | "assistant" | "translation"
+        inputKind?: "dictation" | "assistant" | "translation",
+        detail?: AgentDictationPillState["detail"]
       ) => void;
       dictationAudioLevelChanged?: (level: number) => void;
       toggleAgentPanelDictation?: () => Promise<{ success: boolean }>;
       cancelAgentPanelDictation?: () => Promise<{ success: boolean }>;
-      getAgentDictationPillState?: () => Promise<{
-        lifecycle: "idle" | "preparing" | "recording" | "processing";
-        interactive: boolean;
-        horizontalDirection: "left" | "right";
-      }>;
+      getAgentDictationPillState?: () => Promise<AgentDictationPillState>;
       getDictationLifecycleState?: () => Promise<DictationLifecycleSnapshot>;
       onDictationLifecycleChanged?: (
         callback: (snapshot: DictationLifecycleSnapshot) => void
@@ -1190,11 +1194,7 @@ declare global {
       }>;
       setAgentDictationPillInteractivity?: (interactive: boolean) => Promise<{ success: boolean }>;
       onAgentDictationPillStateChanged?: (
-        callback: (state: {
-          lifecycle: "idle" | "preparing" | "recording" | "processing";
-          interactive: boolean;
-          horizontalDirection: "left" | "right";
-        }) => void
+        callback: (state: AgentDictationPillState) => void
       ) => () => void;
       onAgentDictationPillAudioLevelChanged?: (callback: (level: number) => void) => () => void;
       showAgentDictationFinalTranscript?: (text: string) => void;

@@ -42,7 +42,13 @@ async function mountLiveTranscript(t, initialProps = {}, { withPanel = false } =
   installBrowserGlobals(t, {
     window: {
       electronAPI: Object.fromEntries(
-        ["onPreviewText", "onPreviewAppend", "onPreviewResult", "onPreviewHide"].map((method) => [
+        [
+          "onPreviewText",
+          "onPreviewAppend",
+          "onPreviewHold",
+          "onPreviewResult",
+          "onPreviewHide",
+        ].map((method) => [
           method,
           (listener) => {
             previewListeners.set(method, listener);
@@ -191,7 +197,10 @@ test("rapid consecutive recordings update an already-visible final transcript pa
 
   for (const nextText of ["second recording", "third recording"]) {
     await rerender({ isRecording: false });
+    await emitPreview("onPreviewHold", { showCleanup: false });
+    assert.equal(getPanel().phase, "hold", "Stop is not a result, even without cleanup");
     await emitPreview("onPreviewResult", { text: "previous final result" });
+    assert.equal(getPanel().phase, "final");
     await advance(200);
     assert.equal(getPanel().text, "previous final result");
 

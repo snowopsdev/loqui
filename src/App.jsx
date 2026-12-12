@@ -17,6 +17,7 @@ import { useSetupIncomplete } from "./hooks/useSetupIncomplete";
 import { useAudioRecording } from "./hooks/useAudioRecording";
 import { useAssistantPanel } from "./hooks/useAssistantPanel";
 import { useOnboardingAssistantDemo } from "./hooks/useOnboardingAssistantDemo";
+import { markDictation } from "./lib/dictationTiming";
 import { useLiveTranscriptPanel } from "./hooks/useLiveTranscriptPanel";
 import { useMainWindowSizeOwner } from "./hooks/useMainWindowSizeOwner";
 import { useMainProcessNotifications } from "./hooks/useMainProcessNotifications";
@@ -842,6 +843,12 @@ export default function App() {
     ownership: pillOwnership,
   });
 
+  const showingCompactWords =
+    isRecording && !pillVisuallySuppressed && !visiblePillCaption && condensed.length > 0;
+  useEffect(() => {
+    if (showingCompactWords) markDictation("words");
+  }, [showingCompactWords]);
+
   useLinuxPillInteractivity({
     pillRef: pillPresenceRef,
     captionRef: pillCaptionRef,
@@ -1155,18 +1162,19 @@ export default function App() {
           />
         )}
 
-        {activeVoicePanelMode !== "assistant" && (
+        {activeVoicePanelMode !== "assistant" && liveTranscript.mounted && (
           <LiveTranscriptPanel
-            text={liveTranscript.mounted ? liveTranscript.text : ""}
-            measurementText={liveTranscript.mounted ? liveTranscript.measurementText : ""}
+            text={liveTranscript.text}
+            measurementText={liveTranscript.measurementText}
+            micUnavailable={micState === "unavailable"}
             phase={liveTranscript.phase}
             recording={isRecording && !isAssistantVoice}
             processingStage={processingStage}
             recordingStartedAt={recordingStartedAt}
             session={pillSession}
             onStop={() => void stopRecording()}
-            controlsVisible={liveTranscript.mounted && liveTranscriptEntrance.controlsVisible}
-            contentVisible={liveTranscript.mounted && liveTranscriptEntrance.contentVisible}
+            controlsVisible={liveTranscriptEntrance.controlsVisible}
+            contentVisible={liveTranscriptEntrance.contentVisible}
             onCollapse={() => liveTranscript.close({ suppress: true })}
             onHoldChange={liveTranscript.holdFinal}
           />

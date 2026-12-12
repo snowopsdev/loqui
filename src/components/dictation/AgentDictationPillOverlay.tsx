@@ -29,13 +29,7 @@ import { VoiceModePanelCore, type VoiceModePanelStage } from "./VoiceModePanelCo
 import { VoicePill, type VoicePillState } from "./VoicePill";
 import "../../styles/agent-dictation-pill.css";
 
-type DictationLifecycle = "idle" | "preparing" | "recording" | "processing";
-type HorizontalDirection = "left" | "right";
-type CompanionState = {
-  lifecycle: DictationLifecycle;
-  interactive: boolean;
-  horizontalDirection: HorizontalDirection;
-};
+import type { AgentDictationPillState as CompanionState } from "../../types/electron";
 
 const DEFAULT_STATE: CompanionState = {
   lifecycle: "idle",
@@ -53,7 +47,9 @@ export default function AgentDictationPillOverlay() {
 
   useEffect(() => {
     let disposed = false;
+    let receivedUpdate = false;
     const applyState = (state: CompanionState) => {
+      receivedUpdate = true;
       if (!disposed) setCompanionState(state);
     };
     const disposeState = window.electronAPI.onAgentDictationPillStateChanged?.(applyState);
@@ -62,7 +58,9 @@ export default function AgentDictationPillOverlay() {
     });
     window.electronAPI
       .getAgentDictationPillState?.()
-      .then(applyState)
+      .then((state) => {
+        if (!receivedUpdate) applyState(state);
+      })
       .catch(() => {});
     return () => {
       disposed = true;
@@ -167,13 +165,14 @@ export default function AgentDictationPillOverlay() {
     liveTranscript.open && liveTranscript.entrancePhase === "encapsulate"
       ? LIVE_TRANSCRIPT_ENTRANCE_TIMING.encapsulateMs
       : LIVE_TRANSCRIPT_ENTRANCE_TIMING.horizontalMs;
-  const state = (listeningEntrance.activeState ||
-    voiceActivity.activeState ||
-    (isPreparing
-      ? "processing"
-      : hovered && companionState.interactive
-        ? "hover"
-        : "idle")) as VoicePillState;
+  const processingStage = companionState.detail === "cleaning" ? "cleaning" : "transcribing";
+  const state = (
+    isProcessing
+      ? processingStage
+      : listeningEntrance.activeState ||
+        voiceActivity.activeState ||
+        (isPreparing ? "processing" : hovered && companionState.interactive ? "hover" : "idle")
+  ) as VoicePillState;
   const expanded = isRecording ? listeningEntrance.compactPill : voiceActivity.compactPill;
   // Same liquid cancel as the main pill (App.jsx): footprint targets for the
   // skin's geometry tween, and the pill goes headless while the skin owns the
@@ -186,11 +185,15 @@ export default function AgentDictationPillOverlay() {
     agentMode: false,
   });
   const stopDictation = () => void window.electronAPI.toggleAgentPanelDictation?.();
-  const cancelPillFootprint = !expanded
-    ? VOICE_PILL_FOOTPRINT.idle
-    : recordingControls
-      ? VOICE_PILL_FOOTPRINT.recordingTimed
-      : VOICE_PILL_FOOTPRINT.recording;
+  const cancelPillFootprint = isProcessing
+    ? liveTranscript.open
+      ? VOICE_PILL_FOOTPRINT.idle
+      : VOICE_PILL_FOOTPRINT[processingStage]
+    : !expanded
+      ? VOICE_PILL_FOOTPRINT.idle
+      : recordingControls
+        ? VOICE_PILL_FOOTPRINT.recordingTimed
+        : VOICE_PILL_FOOTPRINT.recording;
   // The shared rule (a mounted transcript locks the pill except while
   // recording) comes from the tested helper; the companion additionally
   // requires main-process consent and no transcript still processing.
@@ -243,6 +246,9 @@ export default function AgentDictationPillOverlay() {
           <VoicePill
             variant={liveTranscript.open ? "panel" : "floating"}
             state={state}
+            label={
+              isProcessing && !liveTranscript.open ? t(`pill.stage.${processingStage}`) : undefined
+            }
             expanded={!liveTranscript.open && expanded}
             collapseToLogo={listeningEntrance.collapseToLogo}
             waveformVisible={listeningEntrance.waveformVisible}
@@ -292,6 +298,8 @@ export default function AgentDictationPillOverlay() {
             measurementText={liveTranscript.measurementText}
             phase={liveTranscript.phase as LiveTranscriptPhase}
             recording={isRecording}
+            processingStage={processingStage}
+            micUnavailable={companionState.detail === "unavailable"}
             recordingStartedAt={recordingStartedAt}
             onStop={stopDictation}
             controlsVisible={liveTranscriptEntrance.controlsVisible}

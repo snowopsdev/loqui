@@ -20,6 +20,7 @@ interface LiveTranscriptPanelProps {
   phase: LiveTranscriptPhase;
   /** The mic is open for this transcript's own dictation. */
   recording: boolean;
+  micUnavailable?: boolean;
   /** The pipeline's reported stage after Stop ("transcribing" | "cleaning"). */
   processingStage?: string | null;
   recordingStartedAt?: number | null;
@@ -45,6 +46,7 @@ export function LiveTranscriptPanel({
   measurementText,
   phase,
   recording,
+  micUnavailable = false,
   processingStage = null,
   recordingStartedAt = null,
   session,
@@ -65,6 +67,7 @@ export function LiveTranscriptPanel({
   } = useStickToBottom<HTMLDivElement>(text, { resetToTop: !text });
   const { copied, copy: handleCopy } = useCopyFeedback(text, { resetMs: COPIED_RESET_MS });
   const stage = liveTranscriptStage({ phase, recording, processingStage });
+  const waitingForMic = recording && micUnavailable;
   const shouldShimmer = Boolean(text) && stage !== "final";
   const shimmerParts = useMemo(
     () => (shouldShimmer ? splitTranscriptForShimmer(text) : { settled: text, active: "" }),
@@ -88,10 +91,14 @@ export function LiveTranscriptPanel({
         aria-hidden={!contentVisible}
       >
         {/* Announced by the pill's own label; this line is for the eye. */}
-        <p className="live-transcript-phase" data-phase={stage}>
+        <p className="live-transcript-phase" data-phase={waitingForMic ? "unavailable" : stage}>
           <span className="live-transcript-phase__dot" aria-hidden="true" />
           <span className="truncate" aria-live="polite">
-            {t(LIVE_TRANSCRIPT_STAGE_LABEL_KEY[stage])}
+            {t(
+              waitingForMic
+                ? "app.mic.waitingForMicrophone"
+                : LIVE_TRANSCRIPT_STAGE_LABEL_KEY[stage]
+            )}
           </span>
           {recording ? (
             <RecordingClock startedAt={recordingStartedAt} className="live-transcript-clock" />
@@ -173,7 +180,10 @@ export function LiveTranscriptPanel({
       ) : null}
 
       {/* The speaking pill docks at this footer's start edge with its cancel. */}
-      <footer {...hold} className="flex h-16 shrink-0 items-center justify-end px-4">
+      <footer
+        {...hold}
+        className="flex h-16 shrink-0 items-center justify-end px-4 rtl:justify-start"
+      >
         {recording && onStop ? (
           <button
             type="button"

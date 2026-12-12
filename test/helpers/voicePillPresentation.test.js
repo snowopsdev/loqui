@@ -73,6 +73,7 @@ test("every pill footprint fits the 184px dock budget", async () => {
   assert.deepEqual(VOICE_PILL_FOOTPRINT, {
     idle: { width: 40, height: 40 },
     recording: { width: 98, height: 36 },
+    recordingTimed: { width: 148, height: 36 },
     transcribing: { width: 144, height: 36 },
     cleaning: { width: 144, height: 36 },
     pasted: { width: 164, height: 36 },
@@ -86,6 +87,24 @@ test("every pill footprint fits the 184px dock budget", async () => {
     assert.ok(size.width <= VOICE_PILL_MAX_WIDTH, name);
     assert.ok(size.height <= 40, name);
   }
+});
+
+test("the timed recording pill still leaves room for the hover cancel", async () => {
+  const { VOICE_PILL_FOOTPRINT, VOICE_PILL_CANCEL, VOICE_PILL_MAX_WIDTH } = await load();
+  const { width } = VOICE_PILL_FOOTPRINT.recordingTimed;
+  assert.ok(width + VOICE_PILL_CANCEL.gap + VOICE_PILL_CANCEL.size <= VOICE_PILL_MAX_WIDTH);
+});
+
+test("only a plain floating recording carries its own clock and Stop", async () => {
+  const { shouldShowPillRecordingControls: show } = await load();
+  assert.equal(show({ isRecording: true, panelOpen: false, agentMode: false }), true);
+  assert.equal(show({ isRecording: false, panelOpen: false, agentMode: false }), false);
+  assert.equal(show({ isRecording: true, panelOpen: true, agentMode: false }), false, "panel Stop");
+  assert.equal(
+    show({ isRecording: true, panelOpen: false, agentMode: true }),
+    false,
+    "Agent orbit"
+  );
 });
 
 test("pill stage priority: live work, then cancel, then outcome, then meeting", async () => {

@@ -261,7 +261,7 @@ test("the pill stack sends observed card content height to the native resize bri
   });
   showCard(stack.notices);
   await stack.render({ placement: "pill" });
-  const card = stack.find((node) => node.attributes?.class === "words-card");
+  const card = stack.find((node) => node.attributes?.class === "words-card voice-ink dark");
   card.offsetHeight = 120;
   card.scrollHeight = 137;
   await React.act(async () => resize());
@@ -410,3 +410,81 @@ for (const diagnostic of [false, true]) {
     );
   });
 }
+
+test("the floating paste card keeps Paste again, Copy, drag, Alt+Enter and a keyboard Dismiss", async (t) => {
+  const stack = await mountStack(t);
+  const pasted = [];
+  stack.notices.notify({
+    id: "dictation-recovery:rec-1",
+    kind: "alert",
+    title: "Couldn't paste",
+    words: WORDS,
+    actions: [
+      {
+        label: "notices.actions.pasteAgain",
+        primary: true,
+        keepOpen: true,
+        onClick() {
+          pasted.push(WORDS);
+        },
+      },
+    ],
+  });
+  await stack.render({ placement: "pill", primaryHotkeyLabel: "Alt+Enter" });
+  const card = stack.find((node) => node.tagName === "SECTION");
+  assert.equal(card.attributes.class, "words-card voice-ink dark");
+  assert.equal(card.attributes.role, "alert");
+  const paste = stack.find(
+    (node) => node.tagName === "BUTTON" && node.textContent === "notices.actions.pasteAgain"
+  );
+  assert.equal(paste.attributes["aria-keyshortcuts"], "Alt+Enter");
+  assert.equal(stack.find((node) => node.tagName === "KBD").textContent, "Alt+Enter");
+  assert.ok(stack.copyButton(), "Copy sits beside Paste again");
+  await stack.clickNode(paste);
+  assert.deepEqual(pasted, [WORDS]);
+  assert.equal(stack.notices.getNotices().length, 1, "a Paste again that may fail keeps the card");
+  const close = stack.find(
+    (node) => node.tagName === "BUTTON" && node.attributes?.["aria-label"] === "notices.dismiss"
+  );
+  assert.equal(close.attributes.type, "button", "Dismiss is a real, focusable button");
+  await stack.clickNode(close);
+  assert.equal(stack.notices.getNotices().length, 0);
+});
+
+test("the hotkey hint only shows while the hotkey is held and a primary exists", async (t) => {
+  const stack = await mountStack(t);
+  stack.notices.notify({ id: "held", kind: "alert", title: "Couldn't paste", words: WORDS });
+  await stack.render({ placement: "pill", primaryHotkeyLabel: "Alt+Enter" });
+  assert.equal(
+    stack.find((node) => node.tagName === "KBD"),
+    null,
+    "no primary, no hint"
+  );
+});
+
+test("delivered-but-uncleaned words are an amber status card, not an alert", async (t) => {
+  const stack = await mountStack(t);
+  stack.notices.notify({
+    id: "cleanup-failed",
+    kind: "alert",
+    tone: "warning",
+    title: "notices.cleanupFailed.title",
+    body: "Qwen3.5 2B timed out after 30s",
+    words: WORDS,
+    actions: [{ label: "notices.cleanupFailed.retry", primary: true, onClick() {} }],
+  });
+  await stack.render({ placement: "pill" });
+  const card = stack.find((node) => node.tagName === "SECTION");
+  assert.equal(card.attributes["data-tone"], "warning");
+  assert.equal(card.attributes.role, "status");
+  assert.equal(card.attributes["aria-live"], "polite");
+  assert.equal(
+    stack.find((node) => node.attributes?.class === "words-card__status").textContent,
+    "Qwen3.5 2B timed out after 30s"
+  );
+  assert.equal(
+    stack.find((node) => node.attributes?.class === "words-card__words").textContent,
+    WORDS
+  );
+  assert.doesNotMatch(stack.text(), /notices\.wordsCard\.hint/, "no 'paste again' hint");
+});

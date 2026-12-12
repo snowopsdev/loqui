@@ -200,7 +200,9 @@ test("App retains original destinations through audio, banked consumption/busy, 
   persistentTrigger.focus();
   await React.act(async () => {
     idlePresence().onFocusCapture({ target: { closest: () => tooltipAnchor() } });
-    tree.props(tooltipAnchor()).onFocusCapture();
+    tree
+      .props(tooltipAnchor())
+      .onFocusCapture({ target: { matches: (selector) => selector === ":focus-visible" } });
   });
   await render({
     isRecording: true,
@@ -231,12 +233,18 @@ test("App retains original destinations through audio, banked consumption/busy, 
     pill().focus();
     await React.act(async () => {
       idlePresence().onFocusCapture({ target: { closest: () => tooltipAnchor() } });
-      tree.props(tooltipAnchor()).onFocusCapture();
+      tree
+        .props(tooltipAnchor())
+        .onFocusCapture({ target: { matches: (selector) => selector === ":focus-visible" } });
     });
     const focusedBubble = tooltip();
     assert.ok(focusedBubble);
     focusedBubble.focus();
-    await React.act(async () => tree.props(tooltipAnchor()).onFocusCapture());
+    await React.act(async () =>
+      tree
+        .props(tooltipAnchor())
+        .onFocusCapture({ target: { matches: (selector) => selector === ":focus-visible" } })
+    );
     assert.equal(globalThis.__pillAppOptions.isPillHovered(), true);
     if (replacement === "caption") {
       await render({

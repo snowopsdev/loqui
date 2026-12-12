@@ -457,7 +457,11 @@ async function smoke() {
     await panel
       .getByPlaceholder(translation.commandSearch.placeholderAll, { exact: true })
       .fill(token);
-    await panel.getByRole("dialog").getByText(`Edited note ${token}`, { exact: true }).waitFor();
+    await panel
+      .getByRole("dialog")
+      .getByRole("button")
+      .getByText(`Edited note ${token}`, { exact: true })
+      .waitFor();
     verify("search results render in the offline desktop UI", true);
     await panel.screenshot({ path: path.join(output, "offline-search.png") });
     await close();

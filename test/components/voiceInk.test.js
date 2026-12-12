@@ -185,55 +185,36 @@ async function loadPanel(t) {
   return vite.ssrLoadModule("/components/dictation/LiveTranscriptPanel.tsx");
 }
 
-test("Live Transcript names the real capture stage without moving its measured text", async (t) => {
+test("Live Transcript names one real stage and keeps its size mirror in step", async (t) => {
   const { LiveTranscriptPanel } = await loadPanel(t);
-  const { liveTranscriptStage } =
+  const { liveTranscriptStage: stage } =
     await import("../../src/components/dictation/liveTranscriptStage.ts");
-  assert.equal(liveTranscriptStage("listening", false), "listening");
-  assert.equal(liveTranscriptStage("live", false), "listening");
-  assert.equal(liveTranscriptStage("live", true), "cleanup", "stopped and still transcribing");
-  assert.equal(liveTranscriptStage("cleanup", false), "cleanup");
-  assert.equal(liveTranscriptStage("final", true), "final");
-
-  const render = (props) =>
-    renderToStaticMarkup(
-      createElement(LiveTranscriptPanel, {
-        text: "",
-        measurementText: "",
-        phase: "listening",
-        processing: false,
-        controlsVisible: true,
-        contentVisible: true,
-        onCollapse: () => {},
-        ...props,
-      })
-    );
-  const listening = render({});
-  assert.match(
-    listening,
-    /<p class="live-transcript-phase" data-phase="listening" aria-hidden="true"><span class="live-transcript-phase__dot"><\/span><span class="truncate">transcriptionPreview\.listening<\/span>/
+  assert.equal(stage({ phase: "listening", recording: true }), "listening");
+  assert.equal(stage({ phase: "live", recording: true }), "listening");
+  // A preview hold that only expects cleanup is still transcribing.
+  assert.equal(stage({ phase: "hold", recording: false }), "transcribing");
+  assert.equal(
+    stage({ phase: "live", recording: false, processingStage: "transcribing" }),
+    "transcribing"
   );
-  assert.match(render({ text: "Hi", phase: "cleanup" }), /transcriptionPreview\.polishing/);
-  assert.match(
-    render({ text: "Hi", phase: "final" }),
-    /data-phase="final"[\s\S]*transcriptionPreview\.ready/
-  );
-  // The waiting copy reads at full muted strength on ink.
-  assert.match(listening, /class="text-base leading-relaxed text-muted-foreground"/);
-  // Both footer controls show a keyboard focus ring.
-  assert.equal((listening.match(/focus-visible:ring-ring\b/g) || []).length, 2);
-  // The size mirror is untouched: it never carries the stage line.
-  const mirror = listening.slice(listening.indexOf("data-panel-size-source"));
-  assert.doesNotMatch(mirror, /live-transcript-phase/);
-  assert.match(listening, /data-panel-scroll-region[^>]*pt-8/);
-  assert.match(mirror, /pb-3 pt-8/);
+  assert.equal(stage({ phase: "hold", recording: false, processingStage: "cleaning" }), "cleaning");
+  assert.equal(stage({ phase: "final", recording: false, processingStage: "cleaning" }), "final");
 
-  // The stage line nets zero flow height inside the scroll region's 2rem top
-  // padding, so ExpandingPanelShell measures exactly what it did before.
-  const rule = Object.fromEntries(declarations(block(pill, ".live-transcript-phase {")));
-  const rem = (v) => Number(v.replace("rem", ""));
-  assert.equal(rem(rule["margin-top"]) + rem(rule.height) + rem(rule["margin-bottom"]), 0);
-  assert.ok(-rem(rule["margin-top"]) <= 2, "stays inside pt-8");
+  const markup = renderToStaticMarkup(
+    createElement(LiveTranscriptPanel, {
+      text: "",
+      measurementText: "",
+      phase: "listening",
+      recording: true,
+      controlsVisible: true,
+      contentVisible: true,
+      onCollapse: () => {},
+    })
+  );
+  // The detached size mirror repeats the scroll region's block padding.
+  const padding = markup.match(/data-panel-scroll-region[^>]*\b(pb-\S+ pt-\S+)/)?.[1];
+  assert.ok(padding);
+  assert.match(markup.slice(markup.indexOf("data-panel-size-source")), new RegExp(padding));
 });
 
 test("the stage dot marks capture with opacity only and no loop", () => {

@@ -48,7 +48,16 @@ export function PillTooltip({
       className="pill-tooltip-anchor relative inline-block"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
+      onPointerDownCapture={(event) => {
+        // A pointer click on an already keyboard-focused trigger emits no new focus event.
+        if (event.target instanceof Element && !event.target.closest('[role="tooltip"]'))
+          setFocused(false);
+      }}
+      onFocusCapture={(event) =>
+        setFocused(
+          event.target.matches(":focus-visible") || event.target.matches('[role="tooltip"]')
+        )
+      }
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}

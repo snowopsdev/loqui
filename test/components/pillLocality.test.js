@@ -257,3 +257,34 @@ test("missing provider IDs never expose a route's English log label in the pill"
     assert.equal(routeProviderLabel(malformed, t), "locality.unknownProvider");
   }
 });
+
+test("the panel names the working model and never assumes a local destination", async (ctx) => {
+  const { liveTranscriptRouteLine: line } = await load(ctx);
+  const session = (routes, settings = { useCleanupModel: true }) => ({
+    routes,
+    settings,
+    intents: { voiceAgentRequested: false, translationRequested: false },
+  });
+  const named = session({
+    dictationStt: { ...route("dictationStt", "device", null), model: "Whisper Base" },
+    dictationCleanup: { ...route("dictationCleanup", "device", null), model: "Qwen3.5 2B" },
+  });
+  assert.equal(line(named, "listening", t), "Whisper Base · locality.device");
+  assert.equal(
+    line(named, "transcribing", t),
+    "Whisper Base · locality.device · transcriptionPreview.micOff|Mic off"
+  );
+  assert.equal(line(named, "cleaning", t), "Qwen3.5 2B · locality.device");
+  assert.equal(line(named, "final", t), "");
+  // Unknown session or route: disclose an unknown provider, not "on this device".
+  assert.equal(
+    line(null, "listening", t),
+    "pill.route.speech|pill.locality.remote|locality.unknownProvider"
+  );
+  assert.equal(
+    line(session({}), "cleaning", t),
+    "pill.route.cleanup|pill.locality.remote|locality.unknownProvider"
+  );
+  // Cleanup that is off is never named.
+  assert.equal(line(session(named.routes, { useCleanupModel: false }), "cleaning", t), "");
+});

@@ -137,6 +137,7 @@ test("WordsFirstCard reports full content height after wrapping", async (t) => {
       "/components/icons": `
         export function AlertTriangle() { return null; }
         export function ScrollText() { return null; }
+        export function X() { return null; }
       `,
       "/hooks/useCopyFeedback": `export const useCopyFeedback = () => ({ copied: false, copyText() {}, confirmCopied() {} });`,
       "react-i18next": `export const useTranslation = () => ({ t: key => key });`,

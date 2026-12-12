@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { markDictation } from "../lib/dictationTiming";
 import { createLatestValueScheduler } from "../utils/latestValueScheduler";
 import {
   getLiveTranscriptEntranceTimeline,
@@ -374,9 +375,10 @@ export function useLiveTranscriptPanel({
       setPhase("live");
       reveal();
     });
-    const disposeHold = window.electronAPI?.onPreviewHold?.((payload) => {
+    const disposeHold = window.electronAPI?.onPreviewHold?.(() => {
       textSchedulerRef.current.flush();
-      setPhase(payload?.showCleanup ? "cleanup" : "final");
+      // Offline recognition may still be running, even without cleanup.
+      setPhase("hold");
       reveal();
     });
     const disposeResult = window.electronAPI?.onPreviewResult?.((payload) => {
@@ -454,6 +456,11 @@ export function useLiveTranscriptPanel({
     },
     [clearEntranceTimers, clearFinalHide]
   );
+
+  const showingWords = open && isRecording && phase === "live" && Boolean(text);
+  useEffect(() => {
+    if (showingWords) markDictation("words");
+  }, [showingWords]);
 
   return {
     open,

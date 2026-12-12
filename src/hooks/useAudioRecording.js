@@ -31,6 +31,7 @@ import { resolveLifecycleInputKind } from "../helpers/dictationRouting";
 import { createAssistantResponseDelivery } from "../helpers/assistantResponseDelivery";
 import { notify, dismissNotice, getNotices } from "../components/ui/notices";
 import { buildDictationErrorNotice, DICTATION_STATUS_NOTICE_ID } from "../components/voiceNotices";
+import { listenForTimingTest, markDictation } from "../lib/dictationTiming";
 import { recordCleanupFailure } from "../stores/cleanupFailureStore";
 
 // Maps a failed selection-replacement code to its `selectionEditing.*` toast
@@ -131,6 +132,8 @@ export const useAudioRecording = (options = {}) => {
     trialMode = false,
   } = options;
 
+  useEffect(listenForTimingTest, []);
+
   const trialModeRef = useRef(trialMode);
   trialModeRef.current = trialMode;
 
@@ -161,17 +164,17 @@ export const useAudioRecording = (options = {}) => {
   // instance is safe to share between the mount effect (recording/processing
   // transitions) and performStartRecording (the toggle path's own "preparing"
   // report).
-  const reportLifecycle = useCallback((state, inputKindOverride) => {
+  const reportLifecycle = useCallback((state, inputKindOverride, detail) => {
     const inputKind =
       inputKindOverride ??
       resolveLifecycleInputKind({
         voiceAgentRequested: audioManagerRef.current?.voiceAgentRequested,
         translationRequested: audioManagerRef.current?.translationRequested,
       });
-    const signature = `${state}:${inputKind}`;
+    const signature = `${state}:${inputKind}:${detail ?? ""}`;
     if (reportedLifecycleRef.current === signature) return;
     reportedLifecycleRef.current = signature;
-    window.electronAPI?.dictationLifecycleStateChanged?.(state, inputKind);
+    window.electronAPI?.dictationLifecycleStateChanged?.(state, inputKind, detail);
   }, []);
 
   const matchesReservation = useCallback((take) => {
@@ -237,6 +240,7 @@ export const useAudioRecording = (options = {}) => {
       stopRequestedDuringStartRef.current = false;
       pushForceStoppedRef.current = false;
       let recordingStarted = false;
+      let timingEligible = false;
       let candidate = null;
       try {
         if (!manager) return false;
@@ -335,6 +339,8 @@ export const useAudioRecording = (options = {}) => {
             return check;
           };
         }
+        timingEligible = !recording.private && !voiceAgentRequested && !translationRequested;
+        if (timingEligible) markDictation("start");
         setIsStopping(false);
         setIsPreparing(true);
         // Preserve the requested identity while Windows is still opening the
@@ -404,6 +410,7 @@ export const useAudioRecording = (options = {}) => {
         // dropped (isRecording was still false), leaving a runaway recording
         // until the next hotkey press. Honor it now that we started.
         if (didStart && stopRequestedDuringStartRef.current) {
+          markDictation("stop");
           // Cue semantics mirror performStopRecording: unconditional for
           // streaming, gated on the stop landing for batch.
           if (manager.getState().isStreaming) {
@@ -433,6 +440,7 @@ export const useAudioRecording = (options = {}) => {
         if (stopRequestedDuringStartRef.current && !recordingStarted) setIsStopping(false);
         stopRequestedDuringStartRef.current = false;
         if (!recordingStarted) {
+          if (timingEligible) markDictation("abort");
           audioManagerRef.current?.cancelPreparedMicCapture?.(candidate);
           if (pressCandidateRef.current === candidate) pressCandidateRef.current = null;
           setIsPreparing(false);
@@ -477,6 +485,7 @@ export const useAudioRecording = (options = {}) => {
         const currentState = manager.getState();
         if (!currentState.isRecording && !currentState.isStreamingStartInProgress) return false;
 
+        markDictation("stop");
         // Esc stays armed through processing; onStateChange releases it at idle.
         setIsPreparing(false);
         setIsStopping(true);
@@ -550,6 +559,7 @@ export const useAudioRecording = (options = {}) => {
     if (audioManagerRef.current) {
       const manager = audioManagerRef.current;
       const didCancel = manager.cancelProcessing();
+      if (didCancel) markDictation("abort");
       const owner = cancelCueOwnerRef.current;
       if (didCancel && !cuedCancellationsRef.current.has(owner)) {
         cuedCancellationsRef.current.add(owner);
@@ -686,6 +696,7 @@ export const useAudioRecording = (options = {}) => {
       cancelledRef.current = state;
       setCancelled(state);
       if (opened) {
+        markDictation("abort");
         outcomeGenerationRef.current += 1;
         setOutcome(null);
         setOutcomePresentation(null);
@@ -729,6 +740,7 @@ export const useAudioRecording = (options = {}) => {
       if (opened && !state.paused && pillHoveredRef.current?.()) manager.pauseCancelHold?.();
     };
 
+    let cleaning = false;
     audioManagerRef.current.setCallbacks({
       onStateChange: (
         { isRecording, isProcessing, isStreaming, micCaptureStatus },
@@ -741,7 +753,9 @@ export const useAudioRecording = (options = {}) => {
           (!wasRecordingRef.current ||
             !busyRef.current ||
             (session?.id ?? null) !== liveTextSessionRef.current);
+        if (isProcessing) markDictation("stop");
         if (newRecording) {
+          markDictation("recording");
           liveTextSessionRef.current = session?.id ?? null;
           setLiveText(emptyLiveText());
         } else if (isProcessing && session && session.id !== liveTextSessionRef.current) {
@@ -770,6 +784,7 @@ export const useAudioRecording = (options = {}) => {
           escHeldRef.current = false;
           window.electronAPI?.unregisterCancelHotkey?.();
         }
+        if (!isProcessing) cleaning = false;
         if (!busy) setProcessingStage(null);
         reportLifecycle(
           isRecording
@@ -778,7 +793,13 @@ export const useAudioRecording = (options = {}) => {
               ? "processing"
               : cancelledRef.current
                 ? "cancelled"
-                : "idle"
+                : "idle",
+          undefined,
+          isRecording && (micCaptureStatus === "unavailable" || micCaptureStatus === "reconnecting")
+            ? "unavailable"
+            : cleaning
+              ? "cleaning"
+              : undefined
         );
         if (isRecording) {
           onDemoEventRef.current?.({
@@ -839,10 +860,18 @@ export const useAudioRecording = (options = {}) => {
       },
       onCancelledChange: handleCancelledChange,
       onProcessingStage: (stage) => {
-        if (ownsInstallation()) setProcessingStage(stage);
+        if (!ownsInstallation()) return;
+        cleaning = stage === "cleaning";
+        if (cleaning) markDictation("cleaning");
+        setProcessingStage(stage);
+        // A stage update can refine an existing presentation, never open a new lifecycle.
+        if (reportedLifecycleRef.current?.startsWith("processing:dictation:")) {
+          reportLifecycle("processing", "dictation", cleaning ? "cleaning" : undefined);
+        }
       },
       onError: (error, onboardingTake, recording) => {
         if (!ownsInstallation()) return;
+        markDictation("abort");
         const sessionId = audioManagerRef.current?.activeSession?.id ?? null;
         setIsPreparing(false);
         setIsStopping(false);
@@ -877,6 +906,7 @@ export const useAudioRecording = (options = {}) => {
       },
       onNoAudio: (onboardingTake, recording) => {
         if (!ownsInstallation()) return;
+        markDictation("abort");
         setIsPreparing(false);
         setIsStopping(false);
         onDemoEventRef.current?.({
@@ -935,13 +965,26 @@ export const useAudioRecording = (options = {}) => {
         const outcomeGeneration = outcomeGenerationRef.current;
         const presentation = pillSessionPresentation(session);
         // Capture the operation before persistence or paste can yield.
-        const retryCleanup = result.cleanupFailure?.retryCleanup;
+        // Never retry expanded snippets or a translated result as the original prompt.
+        const cleanupFailure = result.cleanupFailure && {
+          ...result.cleanupFailure,
+          rawText: result.cleanupFailure.rawText ?? result.rawText ?? result.text,
+        };
         const recording = recordingSnapshot ?? {
           private: manager._recordingPrivate ?? trialModeRef.current,
           ownedAudio: manager._ownedAudioSnapshot({ sessionId, private: sessionPrivate }),
           audioMetadata: manager.lastAudioMetadata,
         };
         const privateRecording = recording.private === true;
+        if (!privateRecording) {
+          markDictation(
+            !result.success || !result.text?.trim()
+              ? "abort"
+              : result.cleanupFailure
+                ? "fallback"
+                : "done"
+          );
+        }
         if (result.success) {
           dismissNotice(DICTATION_STATUS_NOTICE_ID);
           const transcribedText = result.text?.trim();
@@ -1200,15 +1243,13 @@ export const useAudioRecording = (options = {}) => {
                 setOutcomePresentation({ outcome: next, session: presentation });
               }
               window.electronAPI?.hideDictationPreview?.();
-              if (result.cleanupFailure)
-                recordCleanupFailure({
-                  ...result.cleanupFailure,
-                  rawText: result.text,
-                  retryCleanup,
-                });
+              if (cleanupFailure) recordCleanupFailure(cleanupFailure);
             }
-          } else if (keepTranscriptionInClipboard && !result.assistantConversation) {
-            await keepInClipboard("clipboard-only");
+          } else if (!privateRecording && !result.assistantConversation) {
+            if (cleanupFailure && !result.selectionEdit) {
+              recordCleanupFailure({ ...cleanupFailure, pasted: false });
+            }
+            if (keepTranscriptionInClipboard) await keepInClipboard("clipboard-only");
           }
 
           if (result.source === "openai" && getSettings().useLocalWhisper) {

@@ -122,6 +122,35 @@ export function combinePillLocality(routes: ResolvedRoute[], t: T, sealed?: bool
   return { locality, provider, blocked, label, routeLine };
 }
 
+/**
+ * The model doing the current stage and where it runs, from the frozen session.
+ * A missing session or route reads as an unknown provider, never as local.
+ */
+export function liveTranscriptRouteLine(
+  session: PillSession | null,
+  stage: "listening" | "transcribing" | "cleaning" | "final",
+  t: T
+): string {
+  if (stage === "final") return "";
+  const cleaning = stage === "cleaning";
+  const id: PillRouteId = !cleaning
+    ? "dictationStt"
+    : session?.intents.translationRequested
+      ? "translation"
+      : "dictationCleanup";
+  const route = sessionPillRoutes(session).find((r) => r.id === id) ?? unknownRoute(id);
+  if (route.state.status === "off") return "";
+  const where =
+    route.locality === "remote"
+      ? t("pill.locality.remote", { provider: routeProviderLabel(route, t) })
+      : t(`locality.${route.locality}`);
+  const key = id === "dictationStt" ? "speech" : id === "translation" ? "translation" : "cleanup";
+  const head = route.model ? `${route.model} · ${where}` : t(`pill.route.${key}`, { where });
+  return stage === "transcribing"
+    ? `${head} · ${t("transcriptionPreview.micOff", { defaultValue: "Mic off" })}`
+    : head;
+}
+
 export function usePillLocality(session: PillSession | null, busy: boolean): PillLocality {
   const { t } = useTranslation();
   // Keep hooks unconditional. Their live results are consumed only while idle.

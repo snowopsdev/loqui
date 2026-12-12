@@ -4,36 +4,55 @@ const test = require("node:test");
 const t = (key, opts) => (opts ? `${key}:${JSON.stringify(opts)}` : key);
 const load = () => import("../../src/components/voiceNotices.ts");
 
-test("cleanup failure is an amber notice with Retry cleanup first, never red (VO-Q7)", async () => {
+test("cleanup failure keeps the original words on an amber card with Retry cleanup first (VO-Q7)", async () => {
   const { buildCleanupFailureNotice } = await load();
   const notice = buildCleanupFailureNotice(
     { message: "Qwen3.5 2B timed out after 30s", rawText: "hello" },
     t,
     { retry: async () => {}, openSettings: () => {} }
   );
-  assert.equal(notice.kind, "notice");
+  // Words make it the words card (never timed out); the warning tone keeps it amber, not red.
+  assert.equal(notice.kind, "alert");
+  assert.equal(notice.tone, "warning");
+  assert.equal(notice.words, "hello");
   assert.equal(notice.id, "cleanup-failed");
   assert.equal(notice.title, "notices.cleanupFailed.title");
   assert.equal(notice.body, "Qwen3.5 2B timed out after 30s");
+  assert.equal(notice.persistent, undefined, "words alone keep it up until the user acts");
   assert.deepEqual(
-    notice.actions.map((a) => [a.label, !!a.primary]),
+    notice.actions.map((a) => [a.label, !!a.primary, !!a.keepOpen]),
     [
-      ["notices.cleanupFailed.retry", true],
-      ["notices.cleanupFailed.settings", false],
+      ["notices.cleanupFailed.retry", true, false],
+      ["notices.cleanupFailed.settings", false, true],
     ]
   );
 });
 
-test("cleanup failure without the raw words offers Settings only", async () => {
+test("cleanup failure without the raw words is a plain amber chip with Settings only", async () => {
   const { buildCleanupFailureNotice } = await load();
-  const notice = buildCleanupFailureNotice({ message: "x" }, t, {
-    retry: async () => {},
-    openSettings: () => {},
-  });
-  assert.deepEqual(
-    notice.actions.map((a) => a.label),
-    ["notices.cleanupFailed.settings"]
+  for (const rawText of [undefined, "   "]) {
+    const notice = buildCleanupFailureNotice({ message: "x", rawText }, t, {
+      retry: async () => {},
+      openSettings: () => {},
+    });
+    assert.equal(notice.kind, "notice");
+    assert.equal(notice.words, undefined);
+    assert.equal(notice.tone, undefined);
+    assert.deepEqual(
+      notice.actions.map((a) => a.label),
+      ["notices.cleanupFailed.settings"]
+    );
+  }
+});
+
+test("other voice notices keep their tone and shapes", async () => {
+  const { buildDictationErrorNotice } = await load();
+  const notice = buildDictationErrorNotice(
+    { title: "Couldn't paste", words: "Hey Maya", sessionKey: "rec-9" },
+    t,
+    { retry: () => {}, pasteAgain: async () => {} }
   );
+  assert.equal(notice.tone, undefined, "undelivered words stay an alert");
 });
 
 test("a model the user did not pick is a persistent notice with Accept (VO-Q21)", async () => {
@@ -168,9 +187,13 @@ test("a failed cleanup Retry keeps its own words when a later cleanup fails", as
     })
   );
   assert.equal(later, "cleanup-failed");
+  // Each set of words keeps its own card; the later failure never overwrites the first.
   assert.deepEqual(
     notices.wordsNotices(notices.getNotices()).map((n) => [n.id, n.words]),
-    [["cleanup-recovery", "first raw"]]
+    [
+      ["cleanup-recovery", "first raw"],
+      ["cleanup-failed", "second raw"],
+    ]
   );
-  assert.equal(notices.getNotices().find((n) => n.id === later).kind, "notice");
+  assert.equal(notices.getNotices().find((n) => n.id === later).tone, "warning");
 });

@@ -130,6 +130,8 @@ test("cleanup notice localizes AWS details and links to the actual cleanup secti
     throw new Error("live operation must not run");
   };
   const [retryNotice] = notices.getNotices();
+  assert.equal(retryNotice.words, "original raw words", "the original words stay on screen");
+  assert.equal(retryNotice.tone, "warning");
   await notices.runNoticeAction(retryNotice.id, retryNotice.actions[0]);
   assert.deepEqual(
     received,
@@ -138,6 +140,55 @@ test("cleanup notice localizes AWS details and links to the actual cleanup secti
   );
   assert.deepEqual(copied, ["Cleaned original words"]);
   assert.equal(notices.getNotices()[0].kind, "receipt");
+  assert.equal(notices.wordsNotices(notices.getNotices()).length, 0, "a cleaned retry is done");
+
+  notices.__setNoticeClockForTests();
+  await React.act(async () =>
+    recordCleanupFailure({
+      message: "timed out",
+      pasted: false,
+      rawText: "unposted words",
+      retryCleanup: async (raw) => raw,
+    })
+  );
+  const [unposted] = notices.getNotices();
+  assert.equal(unposted.title, i18n.t("voiceTest.cleanupFailed"));
+  await notices.runNoticeAction(unposted.id, unposted.actions[1]);
+  assert.equal(notices.getNotices()[0].words, "unposted words");
+  await notices.runNoticeAction(unposted.id, unposted.actions[0]);
+  assert.equal(notices.getNotices()[0].words, "unposted words");
+  assert.equal(notices.getNotices()[0].title, i18n.t("notices.cleanupFailed.noChanges"));
+
+  // A failed Retry keeps the same card, words and captured operation for another try.
+  notices.__setNoticeClockForTests();
+  copied.length = 0;
+  const attempts = [];
+  let failNext = true;
+  await React.act(async () =>
+    recordCleanupFailure({
+      message: "timed out",
+      rawText: "kept words",
+      retryCleanup: async (raw) => {
+        attempts.push(raw);
+        if (failNext) throw new Error("still timing out");
+        return "Kept, cleaned";
+      },
+    })
+  );
+  const [card] = notices.getNotices();
+  await notices.runNoticeAction(card.id, card.actions[0]);
+  const after = notices.getNotices();
+  assert.equal(after.length, 1, "no second card for the same words");
+  assert.equal(after[0].id, card.id);
+  assert.equal(after[0].words, "kept words");
+  assert.equal(after[0].title, i18n.t("notices.cleanupFailed.retryFailed"));
+  assert.equal(after[0].body, "still timing out");
+  assert.equal(after[0].busy, false);
+  failNext = false;
+  await notices.runNoticeAction(after[0].id, after[0].actions[0]);
+  assert.deepEqual(attempts, ["kept words", "kept words"], "never re-recorded or re-routed");
+  assert.deepEqual(copied, ["Kept, cleaned"]);
+  assert.equal(notices.wordsNotices(notices.getNotices()).length, 0);
 });
 
 test("technical AWS details use the selected UI language", async (t) => {

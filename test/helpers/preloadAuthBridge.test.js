@@ -86,10 +86,12 @@ test("dictation lifecycle and audio levels preserve companion routing metadata",
   const { api, sends } = loadPreloadApi();
 
   api.dictationLifecycleStateChanged("recording", "assistant");
+  api.dictationLifecycleStateChanged("processing", "dictation", "cleaning");
   api.dictationAudioLevelChanged(0.42);
 
   assert.deepEqual(sends, [
-    ["dictation-lifecycle-state-changed", "recording", "assistant"],
+    ["dictation-lifecycle-state-changed", "recording", "assistant", undefined],
+    ["dictation-lifecycle-state-changed", "processing", "dictation", "cleaning"],
     ["dictation-audio-level-changed", 0.42],
   ]);
 });

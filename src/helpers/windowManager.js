@@ -192,6 +192,7 @@ class WindowManager {
     this._activeHorizontalDirection = null;
     this._isDictatingToggle = false;
     this._dictationLifecycleState = DICTATION_LIFECYCLE.IDLE;
+    this._dictationPresentationDetail = undefined;
     this._dictationInputKind = DICTATION_INPUT_KIND.DICTATION;
     this._controlPanelDictationState = DICTATION_LIFECYCLE.IDLE;
     this._controlPanelLevelSentAt = null;
@@ -1073,11 +1074,22 @@ class WindowManager {
     }
   }
 
-  setDictationLifecycleState(state, inputKind = DICTATION_INPUT_KIND.DICTATION) {
+  setDictationLifecycleState(state, inputKind = DICTATION_INPUT_KIND.DICTATION, detail) {
     const nextState = normalizeDictationLifecycle(state);
     const nextInputKind = normalizeDictationInputKind(inputKind);
+    // Presentation changes belong to the companion only. They must never
+    // transition the tray, hotkey gate, control panel or meeting detector.
+    const nextDetail =
+      nextInputKind === DICTATION_INPUT_KIND.DICTATION &&
+      ((nextState === DICTATION_LIFECYCLE.PROCESSING && detail === "cleaning") ||
+        (nextState === DICTATION_LIFECYCLE.RECORDING && detail === "unavailable"))
+        ? detail
+        : undefined;
+    const detailChanged = this._dictationPresentationDetail !== nextDetail;
+    this._dictationPresentationDetail = nextDetail;
     const bridgeState = toBridgeLifecycleState(state);
     if (nextState === this._dictationLifecycleState && nextInputKind === this._dictationInputKind) {
+      if (detailChanged) this._sendAgentDictationPillState();
       if (bridgeState !== this._controlPanelDictationState) {
         this._controlPanelDictationState = bridgeState;
         this._sendControlPanelDictationState();
@@ -1112,6 +1124,7 @@ class WindowManager {
   getAgentDictationPillState() {
     return {
       ...resolveAgentDictationPillState(this._dictationLifecycleState, this._dictationInputKind),
+      ...(this._dictationPresentationDetail ? { detail: this._dictationPresentationDetail } : {}),
       horizontalDirection: this._agentDictationPillHorizontalDirection,
     };
   }

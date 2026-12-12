@@ -30,7 +30,7 @@ export default class FakeAudioManager {
 }
 `;
 
-test("raw cleanup fallback is reported only after the original dictation is pasted", async (t) => {
+test("cleanup recovery distinguishes pasted and unpasted words and skips private and failed pastes", async (t) => {
   let root = null;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
@@ -84,13 +84,14 @@ test("raw cleanup fallback is reported only after the original dictation is past
   await React.act(async () => root.render(React.createElement(Harness)));
   const manager = globalThis.__cleanupFallbackManager;
   const cleanupFailure = {
+    rawText: "captured model input",
     message: "AWS Bedrock is temporarily unavailable.",
     retryCleanup: async () => "Captured operation output",
     technicalDetails: { status: 503, requestId: "request-503" },
   };
   const result = {
     success: true,
-    text: "original dictation",
+    text: "expanded snippet",
     rawText: "original dictation",
     source: "local",
     cleanupFailure,
@@ -100,19 +101,27 @@ test("raw cleanup fallback is reported only after the original dictation is past
   await React.act(async () => manager.callbacks.onTranscriptionComplete({ ...result }));
   assert.equal(manager.pasteCalls, 1);
   assert.equal(useCleanupFailureStore.getState().pending, 1);
-  assert.deepEqual(useCleanupFailureStore.getState().lastFailure, {
-    ...cleanupFailure,
-    rawText: result.text,
-    retryCleanup: cleanupFailure.retryCleanup,
-  });
+  assert.deepEqual(useCleanupFailureStore.getState().lastFailure, cleanupFailure);
 
   useCleanupFailureStore.setState({ pending: 0, lastFailure: null });
   globalThis.__cleanupFallbackPasteOutcome = { success: true, pasted: false };
   await React.act(async () => manager.callbacks.onTranscriptionComplete({ ...result }));
   assert.equal(useCleanupFailureStore.getState().pending, 0);
 
+  delete cleanupFailure.rawText;
   useSettingsStore.setState({ autoPasteEnabled: false, keepTranscriptionInClipboard: false });
   globalThis.__cleanupFallbackPasteOutcome = { success: true, pasted: true };
   await React.act(async () => manager.callbacks.onTranscriptionComplete({ ...result }));
+  assert.equal(useCleanupFailureStore.getState().pending, 1);
+  assert.deepEqual(useCleanupFailureStore.getState().lastFailure, {
+    ...cleanupFailure,
+    pasted: false,
+    rawText: result.rawText,
+  });
+
+  useCleanupFailureStore.setState({ pending: 0, lastFailure: null });
+  await React.act(async () =>
+    manager.callbacks.onTranscriptionComplete({ ...result }, null, { private: true })
+  );
   assert.equal(useCleanupFailureStore.getState().pending, 0);
 });

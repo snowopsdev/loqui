@@ -183,7 +183,18 @@ test("tooltip reuses bounded caption geometry with distinct non-live tooltip sem
   const receivers = "Press Alt+Space to start · Speech: department.company.example";
   await render();
   const anchor = tree.find((n) => n.attributes?.class?.includes("pill-tooltip-anchor"));
-  assert.equal(elementRef.current, null);
+  const keyboardFocus = () =>
+    React.act(async () =>
+      propsOf(anchor).onFocusCapture({
+        target: { matches: (selector) => selector === ":focus-visible" },
+      })
+    );
+  await React.act(async () => propsOf(anchor).onFocusCapture({ target: { matches: () => false } }));
+  assert.equal(
+    elementRef.current,
+    null,
+    "pointer focus alone should not pin a tooltip over a recording"
+  );
   await React.act(async () => propsOf(anchor).onMouseEnter());
   const tooltip = tree.find((n) => n.attributes?.role === "tooltip");
   assert.equal(tooltip, elementRef.current, "same ref joins the existing input region");
@@ -193,7 +204,7 @@ test("tooltip reuses bounded caption geometry with distinct non-live tooltip sem
   assert.equal(tooltip.style.left, "-144px");
   assert.equal(tooltip.style.maxHeight, "48px");
   tooltip.focus();
-  await React.act(async () => propsOf(anchor).onFocusCapture());
+  await keyboardFocus();
   await React.act(async () => propsOf(anchor).onMouseLeave());
   assert.equal(
     elementRef.current,
@@ -219,7 +230,7 @@ test("tooltip reuses bounded caption geometry with distinct non-live tooltip sem
   );
   const trigger = tree.find((n) => n.tagName === "BUTTON");
   trigger.focus();
-  await React.act(async () => propsOf(anchor).onFocusCapture());
+  await keyboardFocus();
   await React.act(async () => propsOf(anchor).onMouseLeave());
   await render(true);
   assert.equal(globalThis.document.activeElement, trigger, "persistent trigger keeps actual focus");

@@ -53,7 +53,8 @@ async function mount(t, electronAPI = {}, hookOptions = {}) {
         onPrepareDictation: noop,
         onCancelDictationPreparation: noop,
         onStopDictation: noop,
-        dictationLifecycleStateChanged: (state) => log.push(["lifecycle", state]),
+        dictationLifecycleStateChanged: (state, kind, detail) =>
+          log.push(["lifecycle", state, kind, detail]),
         captureDictationTarget: async () => ({}),
         registerCancelHotkey: (k) => log.push(`+${k}`),
         unregisterCancelHotkey: () => log.push("-esc"),
@@ -262,6 +263,12 @@ test("busy lifecycle owns reports; stage resets at idle and Esc releases once on
   await fire("onStateChange", { isRecording: false, isProcessing: true });
   await fire("onProcessingStage", "cleaning");
   assert.equal(ref.api.processingStage, "cleaning");
+  assert.deepEqual(log.filter(Array.isArray).at(-1), [
+    "lifecycle",
+    "processing",
+    "dictation",
+    "cleaning",
+  ]);
   const before = log.length;
   await fire("onCancelledChange", STATE);
   assert.equal(
@@ -270,7 +277,12 @@ test("busy lifecycle owns reports; stage resets at idle and Esc releases once on
   );
   await fire("onStateChange", { isRecording: false, isProcessing: false });
   assert.equal(ref.api.processingStage, null);
-  assert.deepEqual(log.filter(Array.isArray).at(-1), ["lifecycle", "cancelled"]);
+  assert.deepEqual(log.filter(Array.isArray).at(-1), [
+    "lifecycle",
+    "cancelled",
+    "dictation",
+    undefined,
+  ]);
   await fire("onStateChange", { isRecording: false, isProcessing: true });
   await unmount();
   assert.deepEqual(

@@ -15,6 +15,9 @@ export interface ReasoningConfig {
   enterpriseRecipientTag?: string | null;
   maxTokens?: number;
   temperature?: number;
+  topK?: number;
+  topP?: number;
+  repeatPenalty?: number;
   contextSize?: number;
   systemPrompt?: string;
   lanUrl?: string;

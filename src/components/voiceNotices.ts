@@ -17,7 +17,15 @@ export function dictationRecoveryNoticeId(sessionKey: string): string {
   return `dictation-recovery:${sessionKey}`;
 }
 
-/** VO-Q7: dictation succeeded, cleanup did not. Amber, actionable, not an error. */
+/** The words card's id for a cleanup failure (the store gives different words their own id). */
+export const CLEANUP_FAILURE_NOTICE_ID = "cleanup-failed";
+
+/**
+ * VO-Q7: dictation succeeded, cleanup did not. Amber, actionable, not an
+ * error. With the original words, it is the words card: they stay on screen
+ * to copy or drag, and Retry cleanup reuses the failed recording's captured
+ * operation, so nothing records again and nothing is pasted over them.
+ */
 export function buildCleanupFailureNotice(
   failure: CleanupFailure,
   t: T,
@@ -30,17 +38,27 @@ export function buildCleanupFailureNotice(
   const cause = failure.messageKey ? t(failure.messageKey, failure.messageParams) : failure.message;
   const guidance = failure.actionKey ? t(failure.actionKey) : failure.action;
   const body = [cause, guidance, failure.copyCommand].filter(Boolean).join("\n\n");
-  return {
-    id: "cleanup-failed",
-    kind: "notice",
-    title: t("notices.cleanupFailed.title"),
+  const words = failure.rawText?.trim() ? failure.rawText : undefined;
+  const shared = {
+    id: CLEANUP_FAILURE_NOTICE_ID,
+    title: t(failure.pasted === false ? "voiceTest.cleanupFailed" : "notices.cleanupFailed.title"),
     ...(body ? { body } : {}),
     ...(failure.technicalDetails ? { details: failure.technicalDetails } : {}),
+  };
+  const notice: NoticeInput = words
+    ? { ...shared, kind: "alert", tone: "warning", words }
+    : { ...shared, kind: "notice" };
+  return {
+    ...notice,
     actions: [
-      ...(failure.rawText
+      ...(words
         ? [{ label: t("notices.cleanupFailed.retry"), primary: true, onClick: actions.retry }]
         : []),
-      { label: t("notices.cleanupFailed.settings"), onClick: actions.openSettings },
+      {
+        label: t("notices.cleanupFailed.settings"),
+        keepOpen: Boolean(words),
+        onClick: actions.openSettings,
+      },
       ...(failure.copyCommand && actions.copyCommand
         ? [
             {

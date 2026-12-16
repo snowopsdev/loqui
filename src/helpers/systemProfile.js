@@ -4,6 +4,7 @@
 // get-total-memory (§5.1). Read on this device, returned to the setup window,
 // never stored or sent anywhere.
 const path = require("path");
+const { getParakeetCapability } = require("./parakeetCapability");
 const fsPromises = require("fs/promises");
 
 const MAX_LOCALES = 8;
@@ -58,6 +59,7 @@ async function getSystemProfile({
   detectGpu,
 } = {}) {
   return {
+    ...(!getParakeetCapability({ platform }).supported && { sherpaSupported: false }),
     locales: normalizeLocales(app?.getPreferredSystemLanguages?.(), app?.getLocale?.()),
     freeDiskBytes: cacheRoot ? await freeBytesAt(cacheRoot, statfs) : null,
     gpu: await detectGpuKind({ platform, arch, detectGpu }),

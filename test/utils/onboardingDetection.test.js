@@ -43,17 +43,14 @@ test("Japanese never gets an English-only voice", async () => {
 
 test("an unsupported language is said out loud, with no model guessed", async () => {
   const { detectVoice, spokenLocalesFor, voiceSupportsAll } = await load();
-  for (const [locales, language] of [
-    [["he-IL"], "he"],
-    [["zh-Hant-TW"], "zh"],
-  ]) {
+  for (const [locales, language] of [[["zz-ZZ"], "zz"]]) {
     const pick = detectVoice({ locales, freeDiskBytes: plenty });
     assert.equal(pick.modelId, null);
     assert.equal(pick.outcome, null);
     assert.deepEqual(pick.languages, []);
     assert.deepEqual(pick.reason, { kind: "unsupported", language });
   }
-  const partial = detectVoice({ locales: ["he-IL", "fr-FR"], freeDiskBytes: plenty });
+  const partial = detectVoice({ locales: ["zz-ZZ", "fr-FR"], freeDiskBytes: plenty });
   assert.equal(partial.modelId, "orukeet-v0.1.0");
   assert.deepEqual(partial.reason, { kind: "language", language: "fr" });
   assert.deepEqual(partial.languages, ["fr"]);
@@ -62,11 +59,14 @@ test("an unsupported language is said out loud, with no model guessed", async ()
   assert.equal(voiceSupportsAll(partial.modelId, spoken), true);
 });
 
-test("disk is flagged when free space is under 2.5 times the download", async () => {
+test("disk accounts for both the archive and extracted model", async () => {
   const { detectVoice, modelDownloadBytes } = await load();
-  assert.equal(modelDownloadBytes("parakeet-unified-en-0.6b"), 631_000_000);
+  assert.equal(modelDownloadBytes("parakeet-unified-en-0.6b"), 501_350_460);
   const short = detectVoice({ locales: ["en-US"], freeDiskBytes: 412_000_000 });
-  assert.deepEqual(short.disk, { neededBytes: 1_577_500_000, freeBytes: 412_000_000 });
+  assert.deepEqual(short.disk, {
+    neededBytes: Math.ceil((501_350_460 + 631_000_000) * 1.1),
+    freeBytes: 412_000_000,
+  });
   assert.equal(short.modelId, "parakeet-unified-en-0.6b");
   assert.equal(detectVoice({ locales: ["en-US"], freeDiskBytes: null }).disk, null);
 });
@@ -97,7 +97,7 @@ test("a language change keeps, replaces or clears the voice; never an incompatib
     modelId: "nemotron-3.5-asr-streaming-0.6b",
     changed: true,
   });
-  assert.deepEqual(reconcileVoice("parakeet-unified-en-0.6b", ["he-IL"]), {
+  assert.deepEqual(reconcileVoice("parakeet-unified-en-0.6b", ["zz-ZZ"]), {
     modelId: null,
     changed: true,
   });
@@ -128,4 +128,18 @@ test("voice outcomes accept only own catalog identities", async () => {
   assert.equal(outcomeFor("parakeet-unified-en-0.6b"), "fastEnglish");
   for (const id of ["toString", "__proto__", "constructor", "unknown"])
     assert.equal(outcomeFor(id), null);
+});
+
+test("Whisper covers supported languages beyond sherpa and older macOS without changing the usual defaults", async () => {
+  const { detectVoice, reconcileVoice, modelDownloadBytes } = await load();
+  for (const locales of [["he-IL"], ["zh-Hant-TW"], ["fr-FR", "he-IL"]]) {
+    const pick = detectVoice({ locales, freeDiskBytes: plenty });
+    assert.equal(pick.modelId, "turbo-q5_0");
+    assert.equal(pick.languages.length, locales.length);
+  }
+  const mac = detectVoice({ locales: ["en-GB"], freeDiskBytes: plenty, sherpaSupported: false });
+  assert.equal(mac.modelId, "turbo-q5_0");
+  assert.equal(mac.outcome, "whisper");
+  assert.equal(modelDownloadBytes(mac.modelId), 574041195);
+  assert.equal(reconcileVoice(null, ["fr"], false).modelId, mac.modelId);
 });

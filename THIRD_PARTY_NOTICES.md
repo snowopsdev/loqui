@@ -13,3 +13,15 @@ Exact runtime sources, versions, hashes, and license identifiers are in runtime-
 yt-dlp source uses Unlicense; executable dependencies have additional licenses. FFmpeg platform builds have GPL/LGPL obligations: retain ffmpeg-static's platform LICENSE and README. Sources/build information: https://github.com/eugeneware/ffmpeg-static and https://ffmpeg.org/legal.html. MediaRemote adapter's license remains in resources/mediaremote-adapter/LICENSE.
 
 Downloaded speech/text model licenses are independent of Loqui's MIT license. Their source model cards apply. Codex is an external user-installed CLI, not bundled. Provider logos identify interoperability, not endorsement.
+
+### Optional local models
+
+Loqui downloads weights only when requested. The model registry identifies the upstream repositories and file hashes.
+
+- [Muesli HQ, Muesli v12](https://huggingface.co/Muesli-HQ/qwen35-2b-muesli-cleanup-v12-gguf/tree/e35af097be4f17d3673515fb321ce19aa300faf6) is based on Qwen3.5 2B. The bundled prompt preset comes from its model card under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- [Liquid AI, LFM2.5 2.6B](https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/blob/e7caca5d835a3901a8e0d63e94009429bafafdfc/LICENSE) is subject to the LFM Open License v1.0. See its terms for commercial use.
+- [Google, Gemma 4 12B IT QAT](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/tree/29d097773436b69ff9feafd636ab4cf873786537), [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) and [Cohere Labs, Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) use Apache 2.0. The Qwen3-ASR ONNX conversion is by [Wasser1462](https://github.com/Wasser1462/Qwen3-ASR-onnx).
+- [Moondream, Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) adapts NVIDIA Parakeet TDT 0.6B v3 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The sherpa-onnx project exported and quantized the ONNX files. Loqui does not modify those weights.
+- [Whisper large-v3 Turbo](https://huggingface.co/openai/whisper-large-v3-turbo) is provided in Q5_0 format by [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp).
+
+The patch in resources/patches/sherpa-onnx-cohere-nano.patch adapts the [sherpa-onnx Cohere Transcribe 2 implementation](https://github.com/k2-fsa/sherpa-onnx/pull/4481) under Apache 2.0 to the pinned source. Loqui uses verbatim decoding and adds automatic language selection for the v2 checkpoint.

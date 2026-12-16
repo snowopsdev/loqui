@@ -316,23 +316,23 @@ test("change-driving: cartridge grid", async (t) => {
     }
   );
 
-  await t.test(
-    "a model too large for this device cannot be downloaded and says why, at full contrast (change-driving)",
-    async (t) => {
-      const h = await mount(t, { selectedId: "big" });
-      assert.ok(h.ids().includes("big"), "a collapsed grid keeps the checked card visible");
-      const big = h.radio("big");
-      assert.equal(big.props["aria-disabled"], true);
-      assert.equal(h.action("big").props.disabled, true);
-      const card = findAll(h.tree(), (n) => n.props?.["data-card"] === "big")[0];
-      assert.doesNotMatch(
-        card.props.className,
-        /opacity-/,
-        "dimming the card would drop the reason below 4.5:1"
-      );
-      assert.match(textOf(card), /cartridge\.tooLarge/);
-    }
-  );
+  await t.test("a memory warning remains readable and permits an explicit download", async (t) => {
+    const h = await mount(t, { selectedId: "big" });
+    assert.ok(h.ids().includes("big"), "a collapsed grid keeps the checked card visible");
+    const big = h.radio("big");
+    assert.equal(big.props["aria-disabled"], true);
+    assert.ok(!h.action("big").props.disabled);
+    await React.act(async () => h.action("big").props.onClick());
+    assert.deepEqual(h.calls.download, ["big"]);
+    assert.deepEqual(h.calls.select, []);
+    const card = findAll(h.tree(), (n) => n.props?.["data-card"] === "big")[0];
+    assert.doesNotMatch(
+      card.props.className,
+      /opacity-/,
+      "dimming the card would drop the reason below 4.5:1"
+    );
+    assert.match(textOf(card), /cartridge\.tooLarge/);
+  });
 
   await t.test("show all toggles in place so focus is never lost (change-driving)", async (t) => {
     const h = await mount(t);
@@ -372,11 +372,7 @@ test("change-driving: cartridge grid", async (t) => {
         findAll(h.radio(id), (n) => typeof n.props?.value === "number" && n.props?.label).map(
           (n) => [n.props.label, n.props.value]
         );
-      assert.deepEqual(meters("qwen-2b"), [
-        ["cartridge.speed", 4],
-        ["cartridge.quality", 3],
-        ["cartridge.memory", 1],
-      ]);
+      assert.deepEqual(meters("qwen-2b"), [["cartridge.memory", 1]]);
       assert.match(
         textOf(h.radio("qwen-2b")),
         /1\.3 GB · cartridge\.context\{"k":256\}/,
@@ -458,7 +454,7 @@ test("change-driving: cartridge grid markup", async (t) => {
   );
   assert.match(
     html,
-    /role="img"[^>]*aria-label="cartridge\.meter\{&quot;label&quot;:&quot;cartridge\.speed&quot;,&quot;value&quot;:4\}"/
+    /role="img"[^>]*aria-label="cartridge\.meter\{&quot;label&quot;:&quot;cartridge\.memory&quot;,&quot;value&quot;:1\}"/
   );
   assert.match(html, /role="progressbar"[^>]*aria-valuenow="42"/);
 });

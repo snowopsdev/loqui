@@ -10,6 +10,7 @@ const {
 } = require("./downloadUtils");
 
 const modelRegistryData = require("../models/modelRegistryData.json");
+const { muesliCleanup } = require("./muesliCleanup");
 const LlamaServerManager = require("./llamaServer");
 const debugLogger = require("./debugLogger");
 const { readGgufMetadataFromFile } = require("./ggufMetadata");
@@ -271,8 +272,21 @@ class ModelManager {
     }
   }
 
-  async getModelsWithStatus() {
-    return this.getAllModels();
+  async getModelsWithStatus({ includeContext = false } = {}) {
+    const models = await this.getAllModels();
+    if (!includeContext) return models;
+    // Only the picker asks for GGUF metadata. Keep status polling cheap and
+    // avoid opening every installed file at once.
+    for (const model of models) {
+      if (!model.isDownloaded) continue;
+      try {
+        const { ceiling } = await this.contextCeiling({ model }, model.path);
+        model.contextCeiling = Math.min(ceiling, model.contextLength || ceiling);
+      } catch {
+        // Missing or unreadable metadata must never hide an installed model.
+      }
+    }
+    return models;
   }
 
   async isModelDownloaded(modelId) {
@@ -361,8 +375,7 @@ class ModelManager {
       draftWeightsBytes: await sizeOf(await this.resolveDraftPath(modelInfo.model)),
       kvBytesPerToken: kvBytesPerToken(metadata),
       hasRecurrentState: metadata?.hasRecurrentState,
-      // The GGUF is the file llama.cpp actually loads, so it outranks the
-      // registry, which is wrong for at least the qwen2.5-7b entries.
+      // The installed file may predate the current registry revision.
       trainedContextTokens: metadata?.contextLength || modelInfo.model.contextLength || 0,
       // Anywhere but Apple Silicon the GPU may have its own memory that we do
       // not probe, so the system-RAM budget alone is not a safe bound. Stay
@@ -466,6 +479,8 @@ class ModelManager {
       };
 
       await sharedDownloadFile(downloadUrl, modelPath, {
+        expectedSize: model.sizeBytes,
+        sha256: model.sha256,
         signal,
         onProgress: hasDrafter
           ? (downloadedBytes) => emitCombined(downloadedBytes)
@@ -499,6 +514,8 @@ class ModelManager {
         const draftPath = path.join(this.modelsDir, model.draftFileName);
         try {
           await sharedDownloadFile(this.getDraftDownloadUrl(provider, model), draftPath, {
+            expectedSize: model.draftSizeBytes,
+            sha256: model.draftSha256,
             signal,
             onProgress: (downloadedBytes) => emitCombined(stats.size + downloadedBytes),
           });
@@ -545,12 +562,12 @@ class ModelManager {
 
   getDownloadUrl(provider, model) {
     const baseUrl = provider.baseUrl || "https://huggingface.co";
-    return `${baseUrl}/${model.hfRepo}/resolve/main/${model.fileName}`;
+    return `${baseUrl}/${model.hfRepo}/resolve/${model.revision ?? "main"}/${model.fileName}`;
   }
 
   getDraftDownloadUrl(provider, model) {
     const baseUrl = provider.baseUrl || "https://huggingface.co";
-    return `${baseUrl}/${model.draftHfRepo}/resolve/main/${model.draftFileName}`;
+    return `${baseUrl}/${model.draftHfRepo}/resolve/${model.draftRevision ?? "main"}/${model.draftFileName}`;
   }
 
   modelHasDrafter(model) {
@@ -673,6 +690,7 @@ class ModelManager {
     options.execution?.assertLive();
     const exactTokens = await this.serverManager.countPromptTokens(messages, {
       disableThinking: options.disableThinking,
+      ...(options.rawPrompt && { rawPrompt: options.rawPrompt }),
       signal: options.execution?.signal,
       execution: options.execution,
     });
@@ -817,17 +835,34 @@ class ModelManager {
     }
 
     options.execution?.assertLive();
-    // Build messages for chat completion
-    const messages = [
-      { role: "system", content: options.systemPrompt || "" },
-      { role: "user", content: prompt },
-    ];
+    const specialist = modelInfo.model.cleanupOnly
+      ? muesliCleanup(prompt, options.inferenceScope, options.language)
+      : null;
+    const messages = specialist
+      ? [{ role: "user", content: specialist.content }]
+      : [
+          { role: "system", content: options.systemPrompt || "" },
+          { role: "user", content: prompt },
+        ];
 
-    const maxTokens = options.maxTokens ?? 512;
+    // LFM2.5 2.6B's template opens a reasoning block unconditionally.
+    // Close it before generation when the caller needs a direct answer.
+    const rawPrompt =
+      specialist?.rawPrompt ??
+      (modelInfo.model.closeThinkingBlock && options.disableThinking !== false
+        ? messages
+            .map(({ role, content }) => `<|im_start|>${role}\n${content}<|im_end|>\n`)
+            .join("") + "<|im_start|>assistant\n<think></think>\n"
+        : undefined);
+    const maxTokens = specialist
+      ? Math.min(options.maxTokens ?? 1024, 1024)
+      : (options.maxTokens ?? 512);
     // Whatever the prompt needs, plus room for the reply. The output reserve
     // is part of the context budget, not on top of it.
     const reserveTokens = reserveFor(maxTokens);
-    const estimatedTokens = estimateTokens(options.systemPrompt || "") + estimateTokens(prompt);
+    const estimatedTokens = rawPrompt
+      ? estimateTokens(rawPrompt)
+      : estimateTokens(options.systemPrompt || "") + estimateTokens(prompt);
     // A caller may ask for a larger floor (selection editing does); it can
     // raise the floor but never breach the ceiling.
     const contextFloor = Math.max(SERVER_CONTEXT_SIZE, options.contextSize || 0);
@@ -959,7 +994,7 @@ class ModelManager {
     const grantedMaxTokens = await this._ensurePromptFits({
       modelInfo,
       messages,
-      options: transportExecution ? { ...options, execution: transportExecution } : options,
+      options: { ...options, rawPrompt, execution: transportExecution },
       estimatedTokens,
       maxTokens,
       contextFloor,
@@ -978,13 +1013,18 @@ class ModelManager {
       const result = await this.serverManager.inference(messages, {
         signal: options.execution?.signal,
         privateText: !!options.execution,
-        temperature: options.temperature ?? 0.7,
+        temperature: specialist ? 0 : (options.temperature ?? 0.7),
+        ...(rawPrompt && {
+          rawPrompt,
+          sampling: modelInfo.model.sampling ?? { top_k: 1, repeat_penalty: 1 },
+        }),
         // The preflight may have traded output room for prompt room; sending
         // the original value would put the request back over the window.
         max_tokens: grantedMaxTokens,
         disableThinking: options.disableThinking,
-        requireCompleteOutput: options.requireCompleteOutput,
+        requireCompleteOutput: specialist ? true : options.requireCompleteOutput,
       });
+      specialist?.validate(result);
 
       const totalTime = Date.now() - startTime;
       debugLogger.logReasoning("INFERENCE_SUCCESS", {

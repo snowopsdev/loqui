@@ -55,11 +55,13 @@ import { getSettings, useSettingsStore, selectResolvedLLMConfig } from "../store
 import {
   getBatchTranscriptionModel,
   getCloudModel,
+  getLocalModel,
   getTranscriptionProvider,
   getTranscriptionProviders,
   isOnlineParakeetModel,
   isSherpaLocalProvider,
 } from "../models/ModelRegistry";
+import { availableForTask } from "../utils/localRecommendations";
 import {
   resolveByokModel,
   resolveTranscriptionRoute,
@@ -192,7 +194,14 @@ function resolveReasoningRoute(
   // Direct Gemini owns its defaults (3: 1.0, older: 0); check mode to ignore stale providers.
   const cleanupTemperature =
     cleanup.mode === "providers" && cleanup.provider === "gemini" ? undefined : 0;
-  const cleanupReachable = !!settings.useCleanupModel && !!cleanup.model?.trim();
+  // Cleanup precedes translation, so match specialist models to the source.
+  const sourceLanguage = settings.translationSourceLanguage || "auto";
+  const localCleanup =
+    translationRequested && cleanup.mode === "local" && getLocalModel(cleanup.model);
+  const cleanupReachable =
+    !!settings.useCleanupModel &&
+    !!cleanup.model?.trim() &&
+    (!localCleanup || availableForTask(localCleanup, "dictationCleanup", sourceLanguage));
   const agent = resolveDictationAgentInference(settings, {
     isCloudAgent: false,
   });
@@ -238,6 +247,7 @@ function resolveReasoningRoute(
   // the cleanup route pastes the raw transcript and the chain translates it, and both
   // raise the cleanup-failed toast (#2091).
   const cleanupConfig = {
+    ...(localCleanup && { language: sourceLanguage }),
     inferenceScope: /** @type {const} */ ("dictationCleanup"),
     disclosureTask: /** @type {const} */ ("dictationCleanup"),
     disableThinking: settings.cleanupDisableThinking,

@@ -6,36 +6,42 @@ const path = require("node:path");
 const os = require("node:os");
 const {
   MIN_CODEX_VERSION,
-  parseVersion,
   supportedVersion,
   resolveCodexExecutable,
   verifyOfficialCodex,
 } = require("./codexCli");
+const {
+  codexLocations,
+  probeCodex,
+  discoveryError,
+  isCodexPath,
+  readCliPreference,
+  saveCliPreference,
+} = require("./codexDiscovery");
 
-// Finder launches do not inherit terminal PATH customizations. Keep this scoped
-// to Codex and include Node locations used by npm's Codex launcher as well.
-function codexEnvironment(env, homeDir, platform) {
-  const extra = [
-    path.join(homeDir, ".local", "bin"),
-    path.join(homeDir, ".npm-global", "bin"),
-    path.join(homeDir, ".volta", "bin"),
-    path.join(homeDir, ".local", "share", "mise", "shims"),
-    path.join(homeDir, ".hermes", "node", "bin"),
-  ];
-  if (platform === "darwin")
-    extra.push(
-      "/opt/homebrew/bin",
-      "/usr/local/bin",
-      "/opt/homebrew/opt/node@24/bin",
-      "/usr/local/opt/node@24/bin"
-    );
-  return {
-    ...env,
-    PATH: [...new Set([...(env.PATH || "").split(path.delimiter).filter(Boolean), ...extra])].join(
-      path.delimiter
-    ),
-  };
-}
+// Do not forward unrelated credentials or session variables to version
+// managers or the unverified --version process.
+const PROBE_ENV = new Set([
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "SYSTEMROOT",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "LANG",
+  "LC_ALL",
+  "CODEX_HOME",
+  "VOLTA_HOME",
+  "MISE_DATA_DIR",
+  "MISE_CONFIG_DIR",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+]);
+
 const RESTRICTED_CONFIG = Object.freeze({
   "features.shell_tool": false,
   "features.shell_snapshot": false,
@@ -95,12 +101,15 @@ class CodexAppServer extends EventEmitter {
     super();
     this.home = path.join(userDataPath, "codex");
     this.workspace = path.join(userDataPath, "codex-workspace");
-    this.executable = executable;
+    this.cliPreference = path.join(userDataPath, "codex-cli.json");
+    this.defaultExecutable = executable;
+    this.executable = readCliPreference(this.cliPreference) || executable;
     this.spawnProcess = spawnProcess;
     this.runFile = runFile;
     this.timeoutMs = timeoutMs;
     this.stopTimeoutMs = stopTimeoutMs;
-    this.env = codexEnvironment(env, homeDir, platform);
+    this.env = { ...env };
+    this.homeDir = homeDir;
     this.platform = platform;
     this.resolveExecutable = resolveExecutable;
     this.verifyRelease = verifyRelease;
@@ -155,55 +164,100 @@ class CodexAppServer extends EventEmitter {
     return this.starting;
   }
 
-  async _start() {
-    // The version probe and server both run with an isolated profile and no
-    // inherited provider credentials. Resolve shims before probing the binary.
-    await fs.mkdir(this.home, { recursive: true, mode: 0o700 });
-    await fs.mkdir(this.workspace, { recursive: true, mode: 0o700 });
+  async _probe(profile, cwd, executable = this.executable) {
+    const { locations, searchPath } = await codexLocations(this.env, this.homeDir, this.platform);
     const env = Object.fromEntries(
       Object.entries(this.env).filter(
         ([name]) => !/^(CODEX_|OPENAI_|AZURE_|AWS_|ANTHROPIC_|GEMINI_)/.test(name)
       )
     );
-    env.CODEX_HOME = this.home;
-    let version;
-    let executable;
+    env.CODEX_HOME = profile;
+    env.PATH = searchPath;
+    // Only the verified app server needs the full runtime environment.
+    const probeEnv = Object.fromEntries(
+      Object.entries(env).filter(([name]) => PROBE_ENV.has(name.toUpperCase()))
+    );
+    const result = await probeCodex({
+      locations,
+      executable,
+      env: probeEnv,
+      platform: this.platform,
+      cwd,
+      timeoutMs: this.timeoutMs,
+      resolveExecutable: this.resolveExecutable,
+      runFile: this.runFile,
+    });
+    return { result, env };
+  }
+
+  // Explicit local check. Never open the user's or Loqui's signed-in profile,
+  // query an account, start the app server, or fetch release metadata.
+  async diagnostics(executable = this.executable) {
+    const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "loqui-codex-"));
     try {
-      executable = await this.resolveExecutable({
-        executable: this.executable,
-        env,
+      const { result } = await this._probe(scratch, scratch, executable);
+      const { outcome, source, version, searched, file } = result;
+      const displayPath = (value) =>
+        value?.startsWith(this.homeDir + path.sep) ? "~" + value.slice(this.homeDir.length) : value;
+      return {
+        outcome,
+        source,
+        version,
+        searched,
+        location: displayPath(file),
+        selectedLocation:
+          source === "manual" && executable !== file ? displayPath(executable) : undefined,
         platform: this.platform,
-        runFile: this.runFile,
-      });
-      version = await this.runFile(executable, ["--version"], {
-        timeout: this.timeoutMs,
-        maxBuffer: 4096,
-        env,
-        cwd: this.workspace,
-        windowsHide: true,
-      });
-    } catch (error) {
-      if (error.code?.startsWith("CODEX_")) throw error;
-      if (error.code === "ENOENT")
-        throw failure(
-          `Codex CLI was not found in PATH or common user installation folders. Install an official stable Codex CLI release ${MIN_CODEX_VERSION} or newer, then click Refresh.`,
-          "CODEX_MISSING"
-        );
-      throw failure(
-        "Codex CLI could not run. Check its executable permissions or reinstall the official CLI, then click Refresh.",
-        "CODEX_PROCESS"
-      );
+        arch: process.arch,
+        minimumVersion: MIN_CODEX_VERSION,
+      };
+    } finally {
+      await fs.rm(scratch, { recursive: true, force: true });
     }
-    this.version = String(version.stdout).trim();
-    if (!supportedVersion(this.version)) {
-      throw failure(
-        `Found ${this.version}. Loqui requires an official stable Codex CLI release ${MIN_CODEX_VERSION} or newer.`,
-        "CODEX_VERSION"
-      );
+  }
+
+  // Only the main process supplies pickFile. A canceled dialog or invalid
+  // selection leaves both the saved preference and the current server intact.
+  async changeCli(pickFile) {
+    const generation = this.catalogGeneration;
+    const file = pickFile ? await pickFile() : null;
+    if (pickFile && !file) return null;
+    if (generation !== this.catalogGeneration) return { reason: "busy" };
+    if (file && !isCodexPath(file)) return { reason: "invalid" };
+    const executable = file || this.defaultExecutable;
+    const diagnostics = await this.diagnostics(executable);
+    if (file && diagnostics.outcome !== "compatible") return { reason: diagnostics.outcome };
+
+    // A reset, another selection, or new work may have happened while the
+    // dialog was open. Never restart a busy server or undo a device reset.
+    if (
+      generation !== this.catalogGeneration ||
+      this.starting ||
+      this.pending.size ||
+      this.turns.size ||
+      this.catalogAccountChanges
+    )
+      return { reason: "busy" };
+    try {
+      saveCliPreference(this.cliPreference, file);
+    } catch {
+      return { reason: "saveFailed" };
     }
+    this.executable = executable;
+    this.stop();
+    return { diagnostics };
+  }
+
+  async _start() {
+    await fs.mkdir(this.home, { recursive: true, mode: 0o700 });
+    await fs.mkdir(this.workspace, { recursive: true, mode: 0o700 });
+    const { result, env } = await this._probe(this.home, this.workspace);
+    if (result.outcome !== "compatible") throw discoveryError(result);
+    const executable = result.file;
+    this.version = `codex-cli ${result.version}`;
     await this.verifyRelease({
       executable,
-      version: parseVersion(this.version),
+      version: result.version,
       verifiedReleases: this.verifiedReleases,
       platform: this.platform,
       timeoutMs: this.timeoutMs,
@@ -584,6 +638,8 @@ class CodexAppServer extends EventEmitter {
     const exited = this._waitForExit(this.child);
     this.stop();
     await exited;
+    this.executable = this.defaultExecutable;
+    await fs.rm(this.cliPreference, { force: true });
     await Promise.all(
       [this.home, this.workspace].map((dir) =>
         fs.rm(dir, { recursive: true, force: true, maxRetries: 3 })

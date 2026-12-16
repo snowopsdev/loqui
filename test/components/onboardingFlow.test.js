@@ -385,7 +385,7 @@ test("a supported secondary OS locale remains committable without manual languag
   const { ui } = await mountFlow(
     t,
     { initialStep: "speech" },
-    { api: voiceApi(["he-IL", "fr-FR"]) }
+    { api: voiceApi(["zz-ZZ", "fr-FR"]) }
   );
   await React.act(async () => {});
   await ui.click(ui.byAttr("aria-expanded", "false")[0]); // F09c: the compatible picker starts closed.
@@ -426,6 +426,8 @@ test("a language change never leaves an incompatible voice committable (I03)", a
   );
   assert.equal("disabled" in primary(ui).attributes, false);
   await choose("he-IL");
+  assert.equal(ui.byAttr("aria-checked", "true")[0].attributes["data-value"], "turbo-q5_0");
+  await choose("zz-ZZ");
   assert.equal(ui.byAttr("aria-checked", "true").length, 0, "no voice is selected");
   assert.ok("disabled" in primary(ui).attributes);
   assert.equal(primary(ui).attributes["aria-describedby"], "onb-voice-blocked");
@@ -2000,4 +2002,38 @@ test("actual meaningful settings ABA during passive Codex availability cannot re
   });
   assert.equal(drafts.getState().draft, null);
   assert.equal(settings.getState().cleanupModel, original);
+});
+
+test("Voice uses the Whisper installation, download and route on a Mac without sherpa support", async (t) => {
+  const locales = ["fr-FR", "en-US"];
+  const { ui } = await mountFlow(
+    t,
+    { initialStep: "speech" },
+    {
+      api: voiceApi(locales, {
+        getSystemProfile: async () => ({
+          locales,
+          freeDiskBytes: 5e11,
+          gpu: { kind: "apple-silicon", name: null },
+          sherpaSupported: false,
+        }),
+        listWhisperModels: async () => ({ success: true, models: [] }),
+        downloadWhisperModel: () => new Promise(() => {}),
+      }),
+    }
+  );
+  await React.act(async () => {});
+  assert.match(ui.text(), /Turbo Q5_0/);
+  await ui.click(primary(ui));
+  const settings = (
+    await ui.vite.ssrLoadModule("/stores/settingsStore.ts")
+  ).useSettingsStore.getState();
+  assert.equal(settings.localTranscriptionProvider, "whisper");
+  assert.equal(settings.whisperModel, "turbo-q5_0");
+  assert.deepEqual(settings.spokenLanguages, locales);
+  assert.equal(settings.preferredLanguage, "auto");
+  assert.deepEqual(
+    ui.calls.filter(([name]) => ["downloadWhisperModel", "downloadParakeetModel"].includes(name)),
+    [["downloadWhisperModel", "turbo-q5_0"]]
+  );
 });

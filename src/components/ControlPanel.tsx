@@ -10,6 +10,7 @@ import {
   shouldRunTranslateStep,
 } from "../helpers/translationChain";
 import { getSettings } from "../stores/settingsStore";
+import type { ReasoningConfig } from "../services/BaseReasoningService";
 import { updateTranscription as updateInStore } from "../stores/transcriptionStore";
 import { getAgentName } from "../utils/agentName";
 import { applyChineseScript, resolveChineseScriptTarget } from "../utils/chineseScript";
@@ -588,10 +589,10 @@ export default function ControlPanel({
           let finalTranscription = result.transcription;
 
           // A translation dictation must re-run cleanup-then-translate on retry, not plain cleanup.
-          let handledTranslation = false;
+          const isTranslation = result.transcription.route_kind === "translation";
+          let fallbackCleanup: ReasoningConfig | undefined;
           let translationApplied = false;
-          if (result.transcription.route_kind === "translation") {
-            handledTranslation = true;
+          if (isTranslation) {
             try {
               const [
                 { default: ReasoningService },
@@ -663,19 +664,18 @@ export default function ControlPanel({
                     finalTranscription = updated.transcription;
                   }
                 }
-              } else {
-                // Translation disabled/unreachable since recording — fall through to cleanup.
-                handledTranslation = false;
+              } else if (route.kind === "cleanup") {
+                // A translation retry can only fall back to cleanup in its source language.
+                fallbackCleanup = route.config;
               }
             } catch {
               // Reasoning failed — keep the raw STT result
             }
           }
 
-          // Apply AI reasoning if enabled
-          if (!handledTranslation && useCleanupModel) {
+          if (useCleanupModel && (!isTranslation || fallbackCleanup)) {
             try {
-              const [{ default: ReasoningService }, { getEffectiveCleanupModel, getSettings }] =
+              const [{ default: ReasoningService }, { getEffectiveCleanupModel }] =
                 await Promise.all([
                   import("../services/ReasoningService"),
                   import("../stores/settingsStore"),
@@ -683,10 +683,15 @@ export default function ControlPanel({
               const model = getEffectiveCleanupModel();
               if (model) {
                 const agentName = getAgentName();
-                const reasonedText = await ReasoningService.processText(rawText, model, agentName, {
-                  disableThinking: getSettings().cleanupDisableThinking,
-                  requireCompleteOutput: true,
-                });
+                const reasonedText = await ReasoningService.processText(
+                  rawText,
+                  model,
+                  agentName,
+                  fallbackCleanup ?? {
+                    disableThinking: getSettings().cleanupDisableThinking,
+                    requireCompleteOutput: true,
+                  }
+                );
                 if (hasTextContent(reasonedText) && reasonedText !== rawText) {
                   const updated = await window.electronAPI.updateTranscriptionText(
                     id,
@@ -717,12 +722,10 @@ export default function ControlPanel({
           // translate step moves the text into the target language, so anything else
           // still has to be scripted as the language that was dictated.
           try {
-            const outputLanguage =
-              result.transcription.route_kind === "translation"
-                ? (translationApplied
-                    ? s.translationTargetLanguage
-                    : s.translationSourceLanguage) || "auto"
-                : s.preferredLanguage;
+            const outputLanguage = isTranslation
+              ? (translationApplied ? s.translationTargetLanguage : s.translationSourceLanguage) ||
+                "auto"
+              : s.preferredLanguage;
             const scripted = await applyChineseScript(
               finalTranscription.text,
               resolveChineseScriptTarget(

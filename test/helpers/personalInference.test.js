@@ -187,3 +187,50 @@ test("passive Codex model IPC calls only the cached snapshot reader", async () =
   assert.deepEqual(calls, ["cache"]);
   service.dispose();
 });
+
+test("Codex diagnostics accept no command or path from the renderer", async () => {
+  const handlers = new Map();
+  const codex = new EventEmitter();
+  codex.stop = () => {};
+  codex.diagnostics = (...args) => {
+    assert.deepEqual(args, []);
+    return { outcome: "missing" };
+  };
+  const service = registerPersonalInferenceIPC({
+    ipcMain: {
+      handle: (name, fn) => handlers.set(name, fn),
+      removeHandler: (name) => handlers.delete(name),
+    },
+    codex,
+    userDataPath: "/fixture-unused",
+  });
+  const diagnose = handlers.get("personal-inference:codex-diagnostics");
+  assert.deepEqual(await diagnose({}, { executable: "/not/allowed" }), { outcome: "missing" });
+  service.dispose();
+  assert.equal(handlers.has("personal-inference:codex-diagnostics"), false);
+});
+
+test("manual Codex paths can come only from the native picker, never from IPC input", async () => {
+  const handlers = new Map();
+  const codex = new EventEmitter();
+  const sender = {};
+  const seen = [];
+  codex.stop = () => {};
+  codex.changeCli = async (picker) => seen.push(picker ? await picker() : "reset");
+  const service = registerPersonalInferenceIPC({
+    ipcMain: {
+      handle: (name, fn) => handlers.set(name, fn),
+      removeHandler: (name) => handlers.delete(name),
+    },
+    codex,
+    pickCodexCli: async (owner) => {
+      assert.equal(owner, sender);
+      return "/picked/codex";
+    },
+    userDataPath: "/fixture-unused",
+  });
+  await handlers.get("personal-inference:codex-choose-cli")({ sender }, "/injected/codex");
+  await handlers.get("personal-inference:codex-reset-cli")({ sender }, "/injected/codex");
+  assert.deepEqual(seen, ["/picked/codex", "reset"]);
+  service.dispose();
+});

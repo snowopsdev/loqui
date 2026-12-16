@@ -1,3 +1,4 @@
+import { getLocalModel } from "../../../models/ModelRegistry";
 import type { InferenceProvider } from "./types";
 import type { ReasoningConfig } from "../../BaseReasoningService";
 import { wrapCleanupTranscript } from "../../../config/prompts";
@@ -40,11 +41,20 @@ export const localProvider: InferenceProvider = {
 
     const systemPrompt = config.systemPrompt || ctx.getSystemPrompt(agentName);
     const userContent = config.systemPrompt ? text : wrapCleanupTranscript(text);
+    const options = localReasoningOptions(config, systemPrompt);
+    if (
+      !config.systemPrompt &&
+      (!config.inferenceScope || config.inferenceScope === "dictationCleanup") &&
+      getLocalModel(model)?.cleanupOnly
+    ) {
+      options.inferenceScope = "dictationCleanup";
+      options.language = config.language ?? ctx.getPreferredLanguage();
+    }
     const result = await window.electronAPI.processLocalReasoning(
       userContent,
       model,
       agentName,
-      localReasoningOptions(config, systemPrompt)
+      options
     );
 
     const processingTimeMs = Date.now() - startTime;

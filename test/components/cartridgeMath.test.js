@@ -5,23 +5,23 @@ const test = require("node:test");
 const load = () => import("../../src/components/ui/cartridgeMath.ts");
 const GB = 1_000_000_000;
 
-test("change-driving: tiers come from curated data when present, otherwise from size, and say so", async () => {
+test("only memory is estimated from size, speed and quality require curated data", async () => {
   const { estimateTiers } = await load();
   assert.deepEqual(estimateTiers({ sizeBytes: 1.3 * GB }), {
-    speed: 4,
-    quality: 3,
+    speed: null,
+    quality: null,
     memory: 1,
     estimated: true,
   });
   assert.deepEqual(estimateTiers({ sizeBytes: 2.7 * GB }), {
-    speed: 3,
-    quality: 4,
+    speed: null,
+    quality: null,
     memory: 2,
     estimated: true,
   });
   assert.deepEqual(estimateTiers({ sizeBytes: 5.5 * GB }), {
-    speed: 2,
-    quality: 5,
+    speed: null,
+    quality: null,
     memory: 4,
     estimated: true,
   });
@@ -76,7 +76,6 @@ test("change-driving: sort puts Recommended first, then smaller models; collapse
 
 test("change-driving: a registry model's context length and curated tiers survive into the cartridge (M2)", async () => {
   const { cartridgeFromLocalModel, estimateTiers } = await load();
-  // Size alone would say speed 2 and quality 5 for 5.5 GB; the curated tiers differ.
   const model = {
     id: "big",
     name: "Big",
@@ -115,8 +114,8 @@ test("change-driving: a registry model's context length and curated tiers surviv
   );
   assert.deepEqual(estimateTiers(card), { speed: 4, quality: 3, memory: 4, estimated: true });
   assert.deepEqual(estimateTiers({ sizeBytes: card.sizeBytes }), {
-    speed: 2,
-    quality: 5,
+    speed: null,
+    quality: null,
     memory: 4,
     estimated: true,
   });

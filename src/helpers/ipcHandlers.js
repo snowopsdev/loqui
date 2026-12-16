@@ -3968,11 +3968,13 @@ class IPCHandlers {
       }
     });
 
-    ipcMain.handle("model-get-all", async () => {
+    ipcMain.handle("model-get-all", async (_event, includeContext) => {
       try {
         debugLogger.debug("model-get-all called", undefined, "ipc");
         const modelManager = require("./modelManagerBridge").default;
-        const models = await modelManager.getModelsWithStatus();
+        const models = await modelManager.getModelsWithStatus({
+          includeContext: includeContext === true,
+        });
         debugLogger.debug("Returning models", { count: models.length }, "ipc");
         return models;
       } catch (error) {

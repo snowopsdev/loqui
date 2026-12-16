@@ -62,7 +62,7 @@ import type { InstrumentRailProps } from "./onboarding/InstrumentRail";
 import { SETTLE_MS, DRAW_MS, dockMark, type InstrumentMode } from "./onboarding/instrumentMath";
 import { keycapLabel } from "../utils/onboardingShortcut";
 import { trialContext } from "../utils/onboardingTrialContext";
-import { getParakeetModelInfo } from "../models/ModelRegistry";
+import { ONBOARDING_SPEECH_MODELS, WHISPER_FALLBACK } from "../utils/onboardingSpeechModels";
 import { useTrialSession } from "./onboarding/useTrialSession";
 import {
   useDictationHotkey,
@@ -76,6 +76,7 @@ import { useTicker } from "./onboarding/useTicker";
 import { HotkeyTrial } from "./onboarding/HotkeyTrial";
 import { SuccessBand } from "./onboarding/SuccessBand";
 import {
+  baseLanguages,
   detectVoice,
   isOnboardingVoice,
   modelDownloadBytes,
@@ -114,6 +115,16 @@ interface Props {
   onExplore?: () => void;
   initialStep?: OnboardingStep;
   previewConfig?: OnboardingPreviewConfig;
+}
+
+function isCommittedVoice(
+  settings: ReturnType<typeof useSettingsStore.getState>,
+  model: string | null
+) {
+  if (settings.transcriptionMode !== "local") return false;
+  return model === WHISPER_FALLBACK
+    ? settings.localTranscriptionProvider === "whisper" && settings.whisperModel === model
+    : settings.localTranscriptionProvider === "nvidia" && settings.parakeetModel === model;
 }
 
 const cleanupModelCatalog: CleanupModelCatalog = {
@@ -278,6 +289,11 @@ export default function OnboardingFlow({
   // undefined = untouched, so the detected pick applies; null = deliberately no compatible voice
   // (a language no on-device voice hears). Only undefined falls back to detection (R2-I04).
   const [chosenModel, setChosenModel] = useState<string | null | undefined>(() => {
+    if (
+      localStorage.getItem("localTranscriptionProvider") === "whisper" &&
+      localStorage.getItem("whisperModel") === WHISPER_FALLBACK
+    )
+      return WHISPER_FALLBACK;
     const stored = localStorage.getItem("parakeetModel");
     return !shouldApplyDetectedVoice(stored) && isOnboardingVoice(stored) ? stored : undefined;
   });
@@ -285,7 +301,12 @@ export default function OnboardingFlow({
   const spokenLanguages = chosenLanguage
     ? [chosenLanguage]
     : spokenLocalesFor(profile?.locales ?? [], pick?.languages ?? []);
-  const selectedModel = chosenModel === undefined ? (pick?.modelId ?? null) : chosenModel;
+  const selectedModel =
+    chosenModel === undefined ||
+    (profile?.sherpaSupported === false && chosenModel !== null && chosenModel !== WHISPER_FALLBACK)
+      ? (pick?.modelId ?? null)
+      : chosenModel;
+  const isWhisper = selectedModel === WHISPER_FALLBACK;
   const voiceCompatible =
     selectedModel !== null && voiceSupportsAll(selectedModel, spokenLanguages);
   const voiceDownload = useVoiceDownload(selectedModel);
@@ -305,7 +326,7 @@ export default function OnboardingFlow({
     if (voiceBusy) return; // locked while a transfer runs (I03)
     useRouteDraftStore.getState().discard();
     setChosenLanguage(language);
-    setChosenModel(reconcileVoice(selectedModel, [language]).modelId);
+    setChosenModel(reconcileVoice(selectedModel, [language], profile?.sherpaSupported).modelId);
   };
   // I02: dictation becomes local, including from self-hosted. Meeting and upload routes stay as they are.
   const commitVoice = async (): Promise<boolean> => {
@@ -320,13 +341,16 @@ export default function OnboardingFlow({
     const result = await requestRoutePatch("dictationStt", {
       transcriptionMode: "local",
       useLocalWhisper: true,
-      localTranscriptionProvider: "nvidia",
-      parakeetModel: selectedModel,
+      ...(isWhisper
+        ? { localTranscriptionProvider: "whisper" as const, whisperModel: selectedModel }
+        : { localTranscriptionProvider: "nvidia" as const, parakeetModel: selectedModel }),
     });
     if (typeof result === "string" || (!result.applied && result.plan.kind !== "noop"))
       return false;
     store.setSpokenLanguages(spokenLanguages);
-    if (spokenLanguages[0]) store.setPreferredLanguage(spokenLanguages[0]);
+    store.setPreferredLanguage(
+      isWhisper && baseLanguages(spokenLanguages).length > 1 ? "auto" : spokenLanguages[0]
+    );
     return true;
   };
   const voicePrimary = async () => {
@@ -335,21 +359,17 @@ export default function OnboardingFlow({
       voiceDownload.start();
     goTo("try");
   };
-  const transcriptionMode = useSettingsStore((s) => s.transcriptionMode);
-  const localProvider = useSettingsStore((s) => s.localTranscriptionProvider);
-  const parakeetModel = useSettingsStore((s) => s.parakeetModel);
   // F04: installation is a candidate fact, never authority to admit recording.
   // Plan03's resolved route remains the readiness authority; no new renderer readiness flags.
   const dictationRoute = useResolvedRoute("dictationStt");
-  const voiceCommitted =
-    voiceCompatible &&
-    transcriptionMode === "local" &&
-    localProvider === "nvidia" &&
-    parakeetModel === selectedModel;
+  const voiceCommitted = useSettingsStore(
+    (s) => voiceCompatible && isCommittedVoice(s, selectedModel)
+  );
   const useLocalSpeech = useSettingsStore((s) => s.useLocalWhisper);
   const localVoiceActive =
     useLocalSpeech &&
-    dictationRoute.model === (selectedModel ? getParakeetModelInfo(selectedModel)?.name : null) &&
+    dictationRoute.model ===
+      (selectedModel ? ONBOARDING_SPEECH_MODELS.find((m) => m.id === selectedModel)?.name : null) &&
     voiceStatus === "ready" &&
     voiceCommitted &&
     dictationRoute.locality === "device" &&
@@ -450,11 +470,8 @@ export default function OnboardingFlow({
       const failedModel = selectedModel;
       notify(
         voiceFailedNotice(t, voiceState.message, () => {
-          const store = useSettingsStore.getState();
           if (
-            store.transcriptionMode === "local" &&
-            store.localTranscriptionProvider === "nvidia" &&
-            store.parakeetModel === failedModel &&
+            isCommittedVoice(useSettingsStore.getState(), failedModel) &&
             selectedVoiceRef.current === failedModel
           ) {
             startVoiceDownload();

@@ -2222,14 +2222,17 @@
     "noneAvailable": "Keine Modelle verfügbar",
     "descriptions": {
       "cohere": {
-        "cohere_transcribe_03_2026": "Präzisestes lokales ASR (5,42 % durchschnittliche WER, 14 Sprachen). Keine automatische Spracherkennung"
+        "cohere_transcribe_03_2026": "14 Sprachen. Wähle eine gesprochene Sprache."
       },
       "parakeet": {
         "parakeet_tdt_0_6b_v3": "Schnelle mehrsprachige ASR mit automatischer Spracherkennung (25 Sprachen)",
-        "parakeet_unified_en_0_6b": "Englisch-only ASR mit Spitzen-Genauigkeit (5,91% durchschnittliche WER)",
+        "parakeet_unified_en_0_6b": "Englische Diktate und kurze Korrekturen",
         "nemotron_speech_streaming_en_0_6b": "Englische Streaming-ASR von NVIDIA Nemotron",
         "nemotron_3_5_asr_streaming_0_6b": "Mehrsprachige Streaming-ASR von NVIDIA Nemotron mit automatischer Spracherkennung (15 Sprachen)",
-        "orukeet": "Feinabgestimmtes Parakeet für mehrsprachige Spracherkennung"
+        "orukeet": "Feinabgestimmtes Parakeet für mehrsprachige Spracherkennung",
+        "ultra": "Moondream-Modell für 25 europäische Sprachen",
+        "qwenAsr": "Automatische Erkennung von 30 Sprachen",
+        "nano": "Wortgetreue Transkription mit automatischer Erkennung von 14 Sprachen"
       },
       "diarization": {
         "segmentation": "Sprachgrenzerkennung für die Sprecherzuordnung",
@@ -2241,7 +2244,8 @@
         "small": "Bessere Qualität, langsamer",
         "medium": "Hohe Qualität",
         "large": "Beste Qualität, am langsamsten",
-        "turbo": "Schnell mit guter Qualität"
+        "turbo": "Schnell mit guter Qualität",
+        "turboQ5": "Kompakte mehrsprachige Transkription"
       },
       "transcription": {
         "openai_gpt_transcribe": "Neueste, genaueste Transkription",
@@ -2317,8 +2321,8 @@
         "vertex_gemini_2_5_pro": "Advanced reasoning via Vertex"
       },
       "local": {
-        "qwen_qwen3_5_9b_q4_k_m": "Leistungsstarkes Hybridmodell",
-        "qwen_qwen3_5_4b_q4_k_m": "Ausgewogenes Qwen3.5 für allgemeine Nutzung",
+        "qwen_qwen3_5_9b_q4_k_m": "Lange Notizen, Zusammenfassungen und Chat",
+        "qwen_qwen3_5_4b_q4_k_m": "Mehrsprachige Bearbeitung und Übersetzung",
         "qwen_qwen3_5_2b_q4_k_m": "Kompaktes Qwen3.5 für schnelle Aufgaben",
         "qwen_qwen3_8b_q4_k_m": "Neuestes Qwen3 mit Thinking-Mode-Unterstützung",
         "qwen_qwen3_8b_q5_k_m": "Qwen3 mit höherer Qualität und Thinking-Mode",
@@ -2342,7 +2346,7 @@
         "gemma_gemma_4_26b_a4b_it_q4_k_m": "Googles MoE Gemma 4, schnell mit 4B aktiven Parametern",
         "gemma_gemma_4_26b_a4b_it_qat_q4_0": "Offizieller QAT-MoE-Build von Google, kleiner bei gleicher Qualität",
         "gemma_gemma_4_e4b_it_q4_k_m": "Googles neuestes multimodales Modell, starkes Reasoning",
-        "gemma_gemma_4_e4b_it_qat_q4_0": "Offizieller QAT-Build von Google, starkes Reasoning, kleinere Größe",
+        "gemma_gemma_4_e4b_it_qat_q4_0": "Mehrsprachige Bearbeitung und Übersetzung",
         "gemma_gemma_4_e2b_it_q4_k_m": "Kompaktes Gemma 4 von Google, schnell und effizient",
         "gemma_gemma_4_e2b_it_qat_q4_0": "Kompakter offizieller QAT-Build von Google, Qualität erhalten",
         "gemma_gemma_3_12b_it_q4_k_m": "Googles Mittelklasse-Modell, starkes Reasoning",
@@ -2351,7 +2355,10 @@
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "MoE von Liquid AI, hohe Qualität mit nur 1,5B aktiven Parametern",
         "liquidai_lfm2_2_6b_q4_k_m": "Ausgewogenes LFM2 für hochwertigere Bereinigung",
         "liquidai_lfm2_5_350m_q8_0": "Ultraleichtes Modell für schnelle Diktatbereinigung",
-        "liquidai_lfm2_5_230m_q8_0": "Winziges Modell, sofortige Bereinigung auf bescheidener Hardware"
+        "liquidai_lfm2_5_230m_q8_0": "Winziges Modell, sofortige Bereinigung auf bescheidener Hardware",
+        "muesli": "Nur für englische Diktatkorrektur mit fester Anweisung.",
+        "gemma12": "Lange Notizen, Zusammenfassungen und Chat",
+        "liquid26": "Kompaktes Modell für alltägliche Texte"
       }
     },
     "errors": {
@@ -3921,7 +3928,30 @@
     "loginFailed": "Die Anmeldung konnte nicht abgeschlossen werden.",
     "signedInStored": "Auf diesem Gerät bei ChatGPT angemeldet. Prüfen Sie den Status für Konto und verbleibende Nutzung.",
     "checkStatus": "ChatGPT-Status prüfen",
-    "checkStatusTitle": "Startet Codex und fragt ChatGPT nach Anmeldung und verbleibender Nutzung. Die erste Prüfung nach dem Start von Loqui fragt auch GitHub, ob Codex eine offizielle Version ist. Loqui sendet keinen gespeicherten Schlüssel."
+    "checkStatusTitle": "Startet Codex und fragt ChatGPT nach Anmeldung und verbleibender Nutzung. Die erste Prüfung nach dem Start von Loqui fragt auch GitHub, ob Codex eine offizielle Version ist. Loqui sendet keinen gespeicherten Schlüssel.",
+    "diagnostics": {
+      "run": "CLI-Diagnose starten",
+      "running": "CLI wird geprüft…",
+      "title": "Prüft die lokale Codex-CLI-Version ohne Anmeldung oder Verbindung zu GitHub.",
+      "compatible": "Diese Version ist kompatibel. Mit „{{checkStatus}}“ prüfst du die offizielle Version und die Anmeldung.",
+      "missing": "Loqui findet die Codex CLI nicht. Wenn sie im Terminal funktioniert, wähle unten die installierte codex-Datei aus.",
+      "launcher": "Loqui hat ein Startprogramm gefunden, aber keine native Codex CLI. Prüfe die Installation oder installiere die offizielle CLI neu.",
+      "permissions": "Loqui kann diese Datei nicht ausführen. Prüfe die Berechtigungen oder installiere die offizielle CLI neu.",
+      "version": "Installiere eine stabile offizielle Version der Codex CLI ab {{minimumVersion}} und versuche es erneut.",
+      "timeout": "Die Versionsprüfung hat zu lange gedauert. Prüfe, ob die CLI im Terminal reagiert, und versuche es erneut.",
+      "failed": "Die lokale Prüfung ist fehlgeschlagen. Prüfe, ob die Codex CLI auf diesem Gerät läuft, und versuche es erneut.",
+      "terminal": "Im Terminal vergleichen",
+      "searched": "Geprüft wurden {{sources}}",
+      "copy": "Bericht kopieren",
+      "privacy": "Ohne persönliche Pfade und Kontodaten.",
+      "copyFailed": "Bericht konnte nicht kopiert werden. Versuche es erneut.",
+      "choose": "Codex CLI auswählen…",
+      "automatic": "Automatisch erkennen",
+      "manual": "Gespeicherter Pfad",
+      "invalid": "Wähle die ausführbare codex-Datei oder ihr offizielles Startprogramm. Die bisherige Einstellung bleibt erhalten.",
+      "busy": "Codex ist beschäftigt oder die Verbindung hat sich geändert. Warte, bis die laufenden Aufgaben abgeschlossen sind, und versuche es erneut.",
+      "saveFailed": "Loqui konnte den CLI-Pfad nicht speichern. Prüfe die Dateiberechtigungen und versuche es erneut."
+    }
   },
   "personal": {
     "onboarding": "Set up permissions, speech recognition, text models, and shortcuts. Your notes stay on this device. Models download only when you choose them.",
@@ -4263,10 +4293,10 @@
     "quality": "Qualität",
     "memory": "Speichernutzung",
     "meter": "{{label}}: {{value}} von 5",
-    "estimate": "Die Anzeigen sind Schätzungen anhand der Dateigröße, sofern keine Messwerte vorliegen. Es wird nichts hochgeladen.",
-    "context": "{{k}}k Kontext",
+    "estimate": "Der Speicherbedarf wird aus der Dateigröße geschätzt. Es wird nichts hochgeladen.",
+    "context": "Modellgrenze {{k}}K",
     "tight": "Knapp auf diesem Gerät",
-    "tooLarge": "Zu groß für dieses Gerät: benötigt etwa {{needs}}, dieses Gerät hat {{total}}",
+    "tooLarge": "Speicher könnte knapp werden (ca. {{needs}} benötigt, {{total}} installiert)",
     "notDownloaded": "Noch nicht heruntergeladen",
     "download": "Herunterladen",
     "downloadNamed": "{{name}} herunterladen",
@@ -4276,7 +4306,12 @@
     "inUseBy": "Verwendet von",
     "showFewer": "Weniger anzeigen",
     "showAll_one": "Alle {{count}} anzeigen",
-    "showAll_other": "Alle {{count}} anzeigen"
+    "showAll_other": "Alle {{count}} anzeigen",
+    "forDevice": "Für dein Gerät empfohlen",
+    "browseAll": "Alle Modelle durchsuchen",
+    "effective": "Hier bis zu {{k}}K",
+    "transfer": "{{size}} Download",
+    "onDisk": "{{size}} auf dem Datenträger"
   },
   "storage": {
     "title": "Speicher",
@@ -4680,6 +4715,10 @@
         "liveMultilingual": {
           "name": "Live, mit mehr Sprachen",
           "description": "Der Text erscheint beim Sprechen, in 15 Sprachen, darunter Japanisch, Arabisch und Hindi."
+        },
+        "whisper": {
+          "name": "Kompakte mehrsprachige Transkription",
+          "description": "Erkennt Sprache auf diesem Gerät und bestimmt automatisch die gesprochene Sprache."
         }
       }
     },
@@ -4808,7 +4847,7 @@
         "readyNetwork": "Die Textbereinigung ist mit {{name}} auf {{provider}} aktiviert.",
         "needsKey": "Füge deinen Schlüssel für {{provider}} in den Einstellungen hinzu, um die Textbereinigung einzuschalten. Bis dahin bleiben deine Worte unverändert.",
         "needsConnection": "Verbinde oben ChatGPT, um die Textbereinigung einzuschalten. Bis dahin bleiben deine Worte unverändert.",
-        "needsModel": "Das lokale Modell zur Textbereinigung ist noch nicht auf diesem Gerät. Lade es in Einstellungen → Sprachmodelle herunter (1,3 GB).",
+        "needsModel": "Das lokale Modell zur Textbereinigung ist noch nicht auf diesem Gerät. Lade es in Einstellungen → Sprachmodelle herunter (1,4 GB).",
         "unreachable": "Loqui kann {{provider}} gerade nicht erreichen. Deine Worte bleiben unverändert.",
         "modelSetup": "ChatGPT ist verbunden. Rufe die Modelle ab, um eines für die Textkorrektur auszuwählen.",
         "review": "Prüfe diese Änderung und wähle dann „Anwenden“."

@@ -41,6 +41,7 @@ async function setup(t, script) {
   });
   const server = new CodexAppServer({
     userDataPath: dir,
+    homeDir: dir,
     env: { PATH: process.env.PATH },
     resolveExecutable: async () => "/verified/codex",
     verifyRelease: async () => {},

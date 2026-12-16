@@ -13,7 +13,7 @@ const { getSafeTempDir } = require("./safeTempDir");
 const { createAbortError } = require("./abortError");
 const sidecarPidFile = require("./sidecarPidFile");
 const { parseOfflineMessage, createOnlineAccumulator } = require("./parakeetWsResult");
-const { getModelType, getSherpaModelType } = require("./parakeetModelInfo");
+const { getModelArgs, getSherpaModelType } = require("./parakeetModelInfo");
 const { pcm16ToFloat32 } = require("../utils/audioUtils");
 const {
   LOOPBACK_LISTEN_MARKER,
@@ -197,23 +197,11 @@ class ParakeetWsServer {
     this.modelRuntime = runtime;
     this.language = language;
 
-    const modelArgs =
-      getModelType(modelName) === "cohere-transcribe"
-        ? [
-            `--cohere-transcribe-encoder=${path.join(modelDir, "encoder.int8.onnx")}`,
-            `--cohere-transcribe-decoder=${path.join(modelDir, "decoder.int8.onnx")}`,
-            `--cohere-transcribe-language=${language}`,
-          ]
-        : [
-            `--encoder=${path.join(modelDir, "encoder.int8.onnx")}`,
-            `--decoder=${path.join(modelDir, "decoder.int8.onnx")}`,
-            `--joiner=${path.join(modelDir, "joiner.int8.onnx")}`,
-          ];
+    const modelArgs = getModelArgs(modelName, modelDir, language);
     const sherpaModelType = getSherpaModelType(modelName);
     const listenArgs = () =>
       this.socketPath ? [`--unix-socket=${this.socketPath}`] : [`--port=${this.port}`];
     const args = () => [
-      `--tokens=${path.join(modelDir, "tokens.txt")}`,
       ...modelArgs,
       ...(runtime === "offline" && sherpaModelType ? [`--model-type=${sherpaModelType}`] : []),
       ...listenArgs(),

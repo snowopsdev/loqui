@@ -61,7 +61,7 @@ test("a short disk is said before the download, with real numbers", async (t) =>
 
 test("an unsupported language opens the picker and names the block", async (t) => {
   const { ui } = await voice(t, {
-    profile: profile({ locales: ["he-IL"] }),
+    profile: profile({ locales: ["zz-ZZ"] }),
     props: { compatible: false },
   });
   expectKey(ui, "setupFlow.voice.unsupportedTitle");
@@ -75,8 +75,9 @@ test("the picker lists every voice and blocks the ones that can't hear you", asy
   const { ui, events } = await voice(t, { props: { language: "ja-JP" } });
   await ui.click(ui.byAttr("aria-expanded", "false")[0]);
   const radios = ui.byAttr("role", "radio");
-  assert.equal(radios.length, 5);
+  assert.equal(radios.length, 6);
   for (const name of [
+    "Turbo Q5_0",
     "Orukeet",
     "Parakeet TDT 0.6B",
     "Parakeet Unified EN 0.6B",

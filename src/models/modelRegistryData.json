@@ -36,7 +36,9 @@
       ],
       "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
       "extractDir": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-      "descriptionKey": "models.descriptions.parakeet.parakeet_tdt_0_6b_v3"
+      "descriptionKey": "models.descriptions.parakeet.parakeet_tdt_0_6b_v3",
+      "expectedSizeBytes": 488251891,
+      "sha256": "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1"
     },
     "parakeet-unified-en-0.6b": {
       "name": "Parakeet Unified EN 0.6B",
@@ -47,7 +49,9 @@
       "supportedLanguages": ["en"],
       "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming.tar.bz2",
       "extractDir": "sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
-      "descriptionKey": "models.descriptions.parakeet.parakeet_unified_en_0_6b"
+      "descriptionKey": "models.descriptions.parakeet.parakeet_unified_en_0_6b",
+      "expectedSizeBytes": 501350460,
+      "sha256": "99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150"
     },
     "nemotron-speech-streaming-en-0.6b": {
       "name": "Nemotron Speech Streaming EN 0.6B",
@@ -59,7 +63,9 @@
       "runtime": "online",
       "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25.tar.bz2",
       "extractDir": "sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25",
-      "descriptionKey": "models.descriptions.parakeet.nemotron_speech_streaming_en_0_6b"
+      "descriptionKey": "models.descriptions.parakeet.nemotron_speech_streaming_en_0_6b",
+      "expectedSizeBytes": 463945051,
+      "sha256": "78e2b79fcf7271553a74402a76b771b09ea40117a39566a79f52235b23db6358"
     },
     "nemotron-3.5-asr-streaming-0.6b": {
       "name": "Nemotron 3.5 ASR Streaming 0.6B",
@@ -87,7 +93,9 @@
       "runtime": "online",
       "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2",
       "extractDir": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
-      "descriptionKey": "models.descriptions.parakeet.nemotron_3_5_asr_streaming_0_6b"
+      "descriptionKey": "models.descriptions.parakeet.nemotron_3_5_asr_streaming_0_6b",
+      "expectedSizeBytes": 475271763,
+      "sha256": "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a"
     },
     "cohere-transcribe-03-2026": {
       "name": "Cohere Transcribe 2B",
@@ -115,7 +123,8 @@
       "modelType": "cohere-transcribe",
       "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2",
       "extractDir": "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
-      "descriptionKey": "models.descriptions.cohere.cohere_transcribe_03_2026"
+      "descriptionKey": "models.descriptions.cohere.cohere_transcribe_03_2026",
+      "sha256": "bd582588d50685a795dcd2807ab77e11361b8312d96c53884682def45ab4206d"
     },
     "orukeet-v0.1.0": {
       "name": "Orukeet",
@@ -163,7 +172,145 @@
         "id": "oruk",
         "name": "Oruk"
       },
-      "modelCardUrl": "https://huggingface.co/oruk/orukeet"
+      "modelCardUrl": "https://huggingface.co/oruk/orukeet",
+      "sha256": "f9191f30178cc9122ce2f023bf9fefafc822028307b0efa4caff645ba3fe8d0a"
+    },
+    "parakeet-ultra-0.6b": {
+      "name": "Parakeet Ultra",
+      "description": "Moondream fine-tune for 25 European languages",
+      "descriptionKey": "models.descriptions.parakeet.ultra",
+      "size": "671MB",
+      "sizeMb": 671.35,
+      "expectedSizeBytes": 487134290,
+      "sha256": "d216b71d7f628b3f2f2a20ee7ead39ff0b075984959eb4bf6ddf8dc8da737c09",
+      "language": "multilingual",
+      "supportedLanguages": [
+        "bg",
+        "hr",
+        "cs",
+        "da",
+        "nl",
+        "en",
+        "et",
+        "fi",
+        "fr",
+        "de",
+        "el",
+        "hu",
+        "it",
+        "lv",
+        "lt",
+        "mt",
+        "pl",
+        "pt",
+        "ro",
+        "sk",
+        "sl",
+        "es",
+        "sv",
+        "ru",
+        "uk"
+      ],
+      "runtime": "offline",
+      "extractDir": "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+      "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2",
+      "license": "CC-BY-4.0",
+      "organization": {
+        "id": "moondream",
+        "name": "Moondream"
+      },
+      "modelCardUrl": "https://huggingface.co/moondream/parakeet-ultra",
+      "sherpaModelType": "nemo_transducer"
+    },
+    "qwen3-asr-0.6b": {
+      "name": "Qwen3-ASR 0.6B",
+      "description": "Automatic recognition across 30 languages",
+      "descriptionKey": "models.descriptions.parakeet.qwenAsr",
+      "size": "1.0GB",
+      "sizeMb": 1000.09,
+      "expectedSizeBytes": 878702423,
+      "sha256": "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96",
+      "language": "multilingual",
+      "supportedLanguages": [
+        "zh",
+        "en",
+        "yue",
+        "ar",
+        "de",
+        "fr",
+        "es",
+        "pt",
+        "id",
+        "it",
+        "ko",
+        "ru",
+        "th",
+        "vi",
+        "ja",
+        "tr",
+        "hi",
+        "ms",
+        "nl",
+        "sv",
+        "da",
+        "fi",
+        "pl",
+        "cs",
+        "fil",
+        "fa",
+        "el",
+        "hu",
+        "mk",
+        "ro"
+      ],
+      "runtime": "offline",
+      "extractDir": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
+      "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2",
+      "license": "Apache-2.0",
+      "organization": {
+        "id": "qwen",
+        "name": "Qwen"
+      },
+      "modelCardUrl": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B",
+      "modelType": "qwen3-asr"
+    },
+    "cohere-transcribe-2-nano": {
+      "name": "Cohere Transcribe 2 Nano",
+      "description": "Verbatim transcription with automatic detection in 14 languages",
+      "descriptionKey": "models.descriptions.parakeet.nano",
+      "size": "970MB",
+      "sizeMb": 970.34,
+      "expectedSizeBytes": 515904224,
+      "sha256": "9ebcb7a6e2717f685111d515e39e872bc54e9c2bd45c2b16a52e8b619b9cafb3",
+      "language": "multilingual",
+      "supportedLanguages": [
+        "ar",
+        "de",
+        "el",
+        "en",
+        "es",
+        "fr",
+        "it",
+        "ja",
+        "ko",
+        "nl",
+        "pl",
+        "pt",
+        "vi",
+        "zh"
+      ],
+      "runtime": "offline",
+      "extractDir": "sherpa-onnx-cohere-transcribe-2.0-nano-int8",
+      "downloadUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2",
+      "license": "Apache-2.0",
+      "organization": {
+        "id": "cohere",
+        "name": "Cohere"
+      },
+      "modelCardUrl": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano",
+      "modelType": "cohere-transcribe",
+      "autoDetect": true,
+      "recommended": true
     }
   },
   "diarizationModels": {
@@ -190,63 +337,81 @@
     "tiny": {
       "name": "Tiny",
       "description": "Fastest, lower quality",
-      "size": "75MB",
-      "sizeMb": 75,
-      "expectedSizeBytes": 78000000,
+      "size": "78MB",
+      "sizeMb": 77.691713,
+      "expectedSizeBytes": 77691713,
       "fileName": "ggml-tiny.bin",
-      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
-      "descriptionKey": "models.descriptions.whisper.tiny"
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin",
+      "descriptionKey": "models.descriptions.whisper.tiny",
+      "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"
     },
     "base": {
       "name": "Base",
       "description": "Good balance",
-      "size": "142MB",
-      "sizeMb": 142,
-      "expectedSizeBytes": 148000000,
+      "size": "148MB",
+      "sizeMb": 147.951465,
+      "expectedSizeBytes": 147951465,
       "fileName": "ggml-base.bin",
-      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin",
       "recommended": true,
-      "descriptionKey": "models.descriptions.whisper.base"
+      "descriptionKey": "models.descriptions.whisper.base",
+      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
     },
     "small": {
       "name": "Small",
       "description": "Better quality, slower",
-      "size": "466MB",
-      "sizeMb": 466,
-      "expectedSizeBytes": 488000000,
+      "size": "488MB",
+      "sizeMb": 487.601967,
+      "expectedSizeBytes": 487601967,
       "fileName": "ggml-small.bin",
-      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
-      "descriptionKey": "models.descriptions.whisper.small"
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin",
+      "descriptionKey": "models.descriptions.whisper.small",
+      "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"
     },
     "medium": {
       "name": "Medium",
       "description": "High quality",
       "size": "1.5GB",
-      "sizeMb": 1500,
-      "expectedSizeBytes": 1570000000,
+      "sizeMb": 1533.763059,
+      "expectedSizeBytes": 1533763059,
       "fileName": "ggml-medium.bin",
-      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin",
-      "descriptionKey": "models.descriptions.whisper.medium"
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium.bin",
+      "descriptionKey": "models.descriptions.whisper.medium",
+      "sha256": "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208"
     },
     "large": {
       "name": "Large",
       "description": "Best quality, slowest",
-      "size": "3GB",
-      "sizeMb": 3000,
-      "expectedSizeBytes": 3140000000,
+      "size": "3.1GB",
+      "sizeMb": 3095.033483,
+      "expectedSizeBytes": 3095033483,
       "fileName": "ggml-large-v3.bin",
-      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin",
-      "descriptionKey": "models.descriptions.whisper.large"
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
+      "descriptionKey": "models.descriptions.whisper.large",
+      "sha256": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2"
     },
     "turbo": {
       "name": "Turbo",
       "description": "Fast with good quality",
       "size": "1.6GB",
-      "sizeMb": 1600,
-      "expectedSizeBytes": 1670000000,
+      "sizeMb": 1624.555275,
+      "expectedSizeBytes": 1624555275,
       "fileName": "ggml-large-v3-turbo.bin",
-      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin",
-      "descriptionKey": "models.descriptions.whisper.turbo"
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+      "descriptionKey": "models.descriptions.whisper.turbo",
+      "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"
+    },
+    "turbo-q5_0": {
+      "name": "Turbo Q5_0",
+      "description": "Compact multilingual Whisper large-v3 Turbo",
+      "fileName": "ggml-large-v3-turbo-q5_0.bin",
+      "recommended": true,
+      "descriptionKey": "models.descriptions.whisper.turboQ5",
+      "expectedSizeBytes": 574041195,
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "size": "574MB",
+      "sizeMb": 574.041195,
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin"
     }
   },
   "transcriptionProviders": [
@@ -875,8 +1040,8 @@
         {
           "id": "qwen3.5-2b-q4_k_m",
           "name": "Qwen3.5 2B",
-          "size": "1.3GB",
-          "sizeBytes": 1329766560,
+          "size": "1.4GB",
+          "sizeBytes": 1396198496,
           "description": "Small Qwen3.5 for quick tasks",
           "fileName": "Qwen_Qwen3.5-2B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
@@ -884,146 +1049,188 @@
           "hfRepo": "bartowski/Qwen_Qwen3.5-2B-GGUF",
           "supportsThinking": true,
           "descriptionKey": "models.descriptions.local.qwen_qwen3_5_2b_q4_k_m",
-          "recommended": true
+          "recommended": true,
+          "revision": "7d26695454df6de5fbcce2e58681e62dae06ce43",
+          "sha256": "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8"
         },
         {
           "id": "qwen3.5-9b-q4_k_m",
           "name": "Qwen3.5 9B",
-          "size": "5.5GB",
-          "sizeBytes": 5889811552,
+          "size": "6.2GB",
+          "sizeBytes": 6169341984,
           "description": "Powerful hybrid model",
           "fileName": "Qwen_Qwen3.5-9B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 262144,
           "hfRepo": "bartowski/Qwen_Qwen3.5-9B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_5_9b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_5_9b_q4_k_m",
+          "revision": "182be2fd6c7bc44887d88a91cb03ff009cc9f549",
+          "sha256": "d784ce9eda1a5a7b51e8f705a9e6310844bf4f173654d115823c775fdea56d43",
+          "recommended": true
         },
         {
           "id": "qwen3.5-4b-q4_k_m",
           "name": "Qwen3.5 4B",
-          "size": "2.7GB",
-          "sizeBytes": 2871743520,
+          "size": "3.0GB",
+          "sizeBytes": 3013027808,
           "description": "Balanced Qwen3.5 for general use",
           "fileName": "Qwen_Qwen3.5-4B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 262144,
           "hfRepo": "bartowski/Qwen_Qwen3.5-4B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_5_4b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_5_4b_q4_k_m",
+          "revision": "4168f45a16a1290d65a4ec0fa312ae917a4c15d6",
+          "sha256": "13c16f426047e2de38cd075bdade4a7bcbc8c774384876f677740cda65f8a983",
+          "recommended": true
         },
         {
           "id": "qwen3-8b-q4_k_m",
           "name": "Qwen3 8B",
           "size": "5.0GB",
-          "sizeBytes": 5402263552,
+          "sizeBytes": 5027783488,
           "description": "Latest Qwen3 with thinking mode support",
           "fileName": "Qwen3-8B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 131072,
+          "contextLength": 40960,
           "hfRepo": "Qwen/Qwen3-8B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_8b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_8b_q4_k_m",
+          "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+          "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
         },
         {
           "id": "qwen3-8b-q5_k_m",
           "name": "Qwen3 8B (Q5)",
           "size": "5.9GB",
-          "sizeBytes": 6281625600,
+          "sizeBytes": 5851112224,
           "description": "Higher quality Qwen3 with thinking mode",
           "fileName": "Qwen3-8B-Q5_K_M.gguf",
           "quantization": "q5_k_m",
-          "contextLength": 131072,
+          "contextLength": 40960,
           "hfRepo": "Qwen/Qwen3-8B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_8b_q5_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_8b_q5_k_m",
+          "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+          "sha256": "068bae163faa96ad48032daf4e071a6a28fe67d8dcc95367609c2ff165e52738"
         },
         {
           "id": "qwen3-4b-q4_k_m",
           "name": "Qwen3 4B",
           "size": "2.5GB",
-          "sizeBytes": 2684354560,
+          "sizeBytes": 2497280256,
           "description": "Compact Qwen3 with reasoning capabilities",
           "fileName": "Qwen3-4B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 131072,
+          "contextLength": 40960,
           "hfRepo": "Qwen/Qwen3-4B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_4b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_4b_q4_k_m",
+          "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+          "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
         },
         {
           "id": "qwen3-1.7b-q8_0",
           "name": "Qwen3 1.7B",
           "size": "1.8GB",
-          "sizeBytes": 1965555712,
+          "sizeBytes": 1834426016,
           "description": "Small but capable Qwen3 model",
           "fileName": "Qwen3-1.7B-Q8_0.gguf",
           "quantization": "q8_0",
-          "contextLength": 131072,
+          "contextLength": 40960,
           "hfRepo": "Qwen/Qwen3-1.7B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_1_7b_q8_0"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_1_7b_q8_0",
+          "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+          "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a"
         },
         {
           "id": "qwen3-32b-q4_k_m",
           "name": "Qwen3 32B",
           "size": "19.8GB",
-          "sizeBytes": 21260251955,
+          "sizeBytes": 19762149024,
           "description": "Most powerful local Qwen3 with deep reasoning",
           "fileName": "Qwen3-32B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 131072,
+          "contextLength": 40960,
           "hfRepo": "Qwen/Qwen3-32B-GGUF",
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.qwen_qwen3_32b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen3_32b_q4_k_m",
+          "revision": "938a7432affaec9157f883a87164e2646ae17555",
+          "sha256": "efd971561896866f0e910cce52761ca77b1b138090c7f15fe284676d57d1f689"
         },
         {
           "id": "qwen2.5-1.5b-instruct-q5_k_m",
           "name": "Qwen2.5 1.5B",
           "size": "1.3GB",
-          "sizeBytes": 1395864371,
+          "sizeBytes": 1285494304,
           "description": "Small model, good for basic tasks",
           "fileName": "qwen2.5-1.5b-instruct-q5_k_m.gguf",
           "quantization": "q5_k_m",
           "contextLength": 32768,
           "hfRepo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
-          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_1_5b_instruct_q5_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_1_5b_instruct_q5_k_m",
+          "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+          "sha256": "b46661073c18e5b56a41fa320975f866a00def1ff08feef4718e013258896f8c"
         },
         {
           "id": "qwen2.5-3b-instruct-q5_k_m",
           "name": "Qwen2.5 3B",
           "size": "2.4GB",
-          "sizeBytes": 2620055552,
+          "sizeBytes": 2438740384,
           "description": "Balanced model for general use",
           "fileName": "qwen2.5-3b-instruct-q5_k_m.gguf",
           "quantization": "q5_k_m",
           "contextLength": 32768,
           "hfRepo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
-          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_3b_instruct_q5_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_3b_instruct_q5_k_m",
+          "revision": "7dabda4d13d513e3e842b20f0d435c732f172cbe",
+          "sha256": "2c63dde5f2c9ab1fd64d47dee2d34dade6ba9ff62442d1d20b5342310c982081"
         },
         {
           "id": "qwen2.5-7b-instruct-q4_k_m",
           "name": "Qwen2.5 7B",
           "size": "4.7GB",
-          "sizeBytes": 5025128858,
+          "sizeBytes": 4683074240,
           "description": "Large model with high quality (Q4_K_M)",
           "fileName": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 128000,
+          "contextLength": 32768,
           "hfRepo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
-          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_7b_instruct_q4_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_7b_instruct_q4_k_m",
+          "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031",
+          "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"
         },
         {
           "id": "qwen2.5-7b-instruct-q5_k_m",
           "name": "Qwen2.5 7B (Q5)",
           "size": "5.4GB",
-          "sizeBytes": 5841530470,
+          "sizeBytes": 5444831936,
           "description": "Large model, high quality reasoning (Q5_K_M)",
           "fileName": "Qwen2.5-7B-Instruct-Q5_K_M.gguf",
           "quantization": "q5_k_m",
-          "contextLength": 128000,
+          "contextLength": 32768,
           "hfRepo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
-          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_7b_instruct_q5_k_m"
+          "descriptionKey": "models.descriptions.local.qwen_qwen2_5_7b_instruct_q5_k_m",
+          "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031",
+          "sha256": "2e998d7e181c8756c5ffc55231b9ee1cdc9d3acec4245d6e27d32bd8e738c474"
+        },
+        {
+          "id": "muesli-2b-v12-q4_k_m",
+          "name": "Muesli 2B v12",
+          "description": "English dictation cleanup only. Uses a fixed prompt.",
+          "fileName": "qwen35-2b-muesli-v12-Q4_K_M.gguf",
+          "quantization": "q4_k_m",
+          "hfRepo": "Muesli-HQ/qwen35-2b-muesli-cleanup-v12-gguf",
+          "descriptionKey": "models.descriptions.local.muesli",
+          "cleanupOnly": true,
+          "supportedLanguages": ["en"],
+          "size": "1.3GB",
+          "sizeBytes": 1274396096,
+          "contextLength": 262144,
+          "revision": "e35af097be4f17d3673515fb321ce19aa300faf6",
+          "sha256": "2d59d2118170e0170fa294d71eba0a701c4f26063f284f68a8bed880322c4143"
         }
       ]
     },
@@ -1036,38 +1243,44 @@
           "id": "mistral-nemo-12b-instruct-q4_k_m",
           "name": "Mistral Nemo 12B",
           "size": "7.5GB",
-          "sizeBytes": 8028321792,
+          "sizeBytes": 7477208320,
           "description": "Mistral's 12B model, strong multilingual performance",
           "fileName": "Mistral-Nemo-12B-Instruct.Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 131072,
+          "contextLength": 1024000,
           "hfRepo": "mradermacher/Mistral-Nemo-12B-Instruct-GGUF",
           "recommended": true,
-          "descriptionKey": "models.descriptions.local.mistral_nemo_12b_instruct_q4_k_m"
+          "descriptionKey": "models.descriptions.local.mistral_nemo_12b_instruct_q4_k_m",
+          "revision": "308fe5820f484b70e0169aad5b5553e15aabd5b9",
+          "sha256": "2046c16c427f5bd6dfb2b08b6b74edcc6102e0e2129cebff38ef7aa746d26f31"
         },
         {
           "id": "mistral-7b-instruct-v0.3-q4_k_m",
           "name": "Mistral 7B Instruct v0.3",
           "size": "4.4GB",
-          "sizeBytes": 4692635648,
+          "sizeBytes": 4372812000,
           "description": "Fast and efficient instruction model",
           "fileName": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 32768,
           "hfRepo": "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
-          "descriptionKey": "models.descriptions.local.mistral_mistral_7b_instruct_v0_3_q4_k_m"
+          "descriptionKey": "models.descriptions.local.mistral_mistral_7b_instruct_v0_3_q4_k_m",
+          "revision": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+          "sha256": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6"
         },
         {
           "id": "mistral-7b-instruct-v0.3-q5_k_m",
           "name": "Mistral 7B Instruct v0.3 (Q5)",
           "size": "5.1GB",
-          "sizeBytes": 5519900672,
+          "sizeBytes": 5136175328,
           "description": "Higher quality instruction model",
           "fileName": "Mistral-7B-Instruct-v0.3-Q5_K_M.gguf",
           "quantization": "q5_k_m",
           "contextLength": 32768,
           "hfRepo": "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
-          "descriptionKey": "models.descriptions.local.mistral_mistral_7b_instruct_v0_3_q5_k_m"
+          "descriptionKey": "models.descriptions.local.mistral_mistral_7b_instruct_v0_3_q5_k_m",
+          "revision": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+          "sha256": "0374072546aaf1257d1e34610edb11b691730d8ef7d44b5629693a2dd8e8d472"
         }
       ]
     },
@@ -1079,39 +1292,45 @@
         {
           "id": "llama-3.2-1b-instruct-q4_k_m",
           "name": "Llama 3.2 1B",
-          "size": "0.8GB",
-          "sizeBytes": 847249408,
+          "size": "808MB",
+          "sizeBytes": 807694464,
           "description": "Tiny model for edge devices",
           "fileName": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 131072,
           "hfRepo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
-          "descriptionKey": "models.descriptions.local.llama_llama_3_2_1b_instruct_q4_k_m"
+          "descriptionKey": "models.descriptions.local.llama_llama_3_2_1b_instruct_q4_k_m",
+          "revision": "067b946cf014b7c697f3654f621d577a3e3afd1c",
+          "sha256": "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"
         },
         {
           "id": "llama-3.2-3b-instruct-q4_k_m",
           "name": "Llama 3.2 3B",
           "size": "2.0GB",
-          "sizeBytes": 2168958976,
+          "sizeBytes": 2019377696,
           "description": "Small but capable multilingual model",
           "fileName": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 131072,
           "hfRepo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
           "recommended": true,
-          "descriptionKey": "models.descriptions.local.llama_llama_3_2_3b_instruct_q4_k_m"
+          "descriptionKey": "models.descriptions.local.llama_llama_3_2_3b_instruct_q4_k_m",
+          "revision": "5ab33fa94d1d04e903623ae72c95d1696f09f9e8",
+          "sha256": "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff"
         },
         {
           "id": "llama-3.1-8b-instruct-q4_k_m",
           "name": "Llama 3.1 8B",
           "size": "4.9GB",
-          "sizeBytes": 5282717696,
+          "sizeBytes": 4920739232,
           "description": "Powerful model with great performance",
           "fileName": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 131072,
           "hfRepo": "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
-          "descriptionKey": "models.descriptions.local.llama_llama_3_1_8b_instruct_q4_k_m"
+          "descriptionKey": "models.descriptions.local.llama_llama_3_1_8b_instruct_q4_k_m",
+          "revision": "bf5b95e96dac0462e2a09145ec66cae9a3f12067",
+          "sha256": "7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c"
         }
       ]
     },
@@ -1124,15 +1343,17 @@
           "id": "gpt-oss-20b-mxfp4",
           "name": "GPT-OSS 20B",
           "size": "12.1GB",
-          "sizeBytes": 12999763968,
+          "sizeBytes": 12109566624,
           "description": "OpenAI's open-weight model for consumer hardware",
           "fileName": "gpt-oss-20b-MXFP4.gguf",
           "quantization": "mxfp4",
-          "contextLength": 128000,
+          "contextLength": 131072,
           "hfRepo": "ggml-org/gpt-oss-20b-GGUF",
           "recommended": true,
           "supportsThinking": true,
-          "descriptionKey": "models.descriptions.local.openai_oss_gpt_oss_20b_mxfp4"
+          "descriptionKey": "models.descriptions.local.openai_oss_gpt_oss_20b_mxfp4",
+          "revision": "41e8a94d15d62070b36cf4553a0250717ecf46b8",
+          "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
         }
       ]
     },
@@ -1145,13 +1366,15 @@
           "id": "gemma-4-31b-it-q4_k_m",
           "name": "Gemma 4 31B",
           "size": "19.6GB",
-          "sizeBytes": 19598487712,
+          "sizeBytes": 19598489952,
           "description": "Google's largest Gemma 4, best quality",
           "fileName": "google_gemma-4-31B-it-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 262144,
           "hfRepo": "bartowski/google_gemma-4-31B-it-GGUF",
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_31b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_31b_it_q4_k_m",
+          "revision": "619aca7589c72be65dd968de8602ad23d68b5c14",
+          "sha256": "2959c1b0a4f792493bb0092846ea06aec54547e47be979c282634d938d501b75"
         },
         {
           "id": "gemma-4-31b-it-qat-q4_0",
@@ -1166,19 +1389,25 @@
           "draftHfRepo": "unsloth/gemma-4-31B-it-qat-GGUF",
           "draftFileName": "mtp-gemma-4-31B-it.gguf",
           "draftSizeBytes": 279955968,
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_31b_it_qat_q4_0"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_31b_it_qat_q4_0",
+          "revision": "59dde24573e7e61570dba08b18a2e1fe246955ed",
+          "sha256": "179cfb99212709597eae5929112cfca677e1bbf566178b479ae1da0c4772874b",
+          "draftRevision": "43cc1aeb31adf47ec06a854507ce552cd9862e6f",
+          "draftSha256": "3a5e99fd8d0b23afb1fccd1ee0c9ebd1f571d00399c2dae2292d217feeec0f6b"
         },
         {
           "id": "gemma-4-26b-a4b-it-q4_k_m",
           "name": "Gemma 4 26B MoE",
           "size": "17.0GB",
-          "sizeBytes": 17035037632,
+          "sizeBytes": 17035039872,
           "description": "Google's MoE Gemma 4, fast with 4B active params",
           "fileName": "google_gemma-4-26B-A4B-it-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 262144,
           "hfRepo": "bartowski/google_gemma-4-26B-A4B-it-GGUF",
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_26b_a4b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_26b_a4b_it_q4_k_m",
+          "revision": "10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d",
+          "sha256": "a07f72221e8e3f77455ab0d7f7652d01a9f63c262b954aa6932a53275a0e895a"
         },
         {
           "id": "gemma-4-26b-a4b-it-qat-q4_0",
@@ -1193,19 +1422,25 @@
           "draftHfRepo": "unsloth/gemma-4-26B-A4B-it-qat-GGUF",
           "draftFileName": "mtp-gemma-4-26B-A4B-it.gguf",
           "draftSizeBytes": 251939328,
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_26b_a4b_it_qat_q4_0"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_26b_a4b_it_qat_q4_0",
+          "revision": "d1c082be9cf3c8a514acf63b8761f4b41935842e",
+          "sha256": "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
+          "draftRevision": "7b92b5b28818151e8669af2e45e88d6086f490dd",
+          "draftSha256": "7272d97595f0d4c74bd7b623492b7dbdaafd8b7c72f329a8270ba4eca68f768a"
         },
         {
           "id": "gemma-4-e4b-it-q4_k_m",
           "name": "Gemma 4 E4B",
           "size": "5.4GB",
-          "sizeBytes": 5812137984,
+          "sizeBytes": 5405170144,
           "description": "Google's latest multimodal, strong reasoning",
           "fileName": "google_gemma-4-E4B-it-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 262144,
+          "contextLength": 131072,
           "hfRepo": "bartowski/google_gemma-4-E4B-it-GGUF",
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e4b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e4b_it_q4_k_m",
+          "revision": "029e94146666900b08caf49a3b47b413dfa8ec66",
+          "sha256": "d35a3aa7a6d47de237fd488bb6f7f3efd62908d828f85a63da0ee93acdbefe9f"
         },
         {
           "id": "gemma-4-e4b-it-qat-q4_0",
@@ -1215,25 +1450,31 @@
           "description": "Google's official QAT build, strong reasoning, smaller size",
           "fileName": "gemma-4-E4B_q4_0-it.gguf",
           "quantization": "q4_0",
-          "contextLength": 262144,
+          "contextLength": 131072,
           "hfRepo": "google/gemma-4-E4B-it-qat-q4_0-gguf",
           "draftHfRepo": "unsloth/gemma-4-E4B-it-qat-GGUF",
           "draftFileName": "mtp-gemma-4-E4B-it.gguf",
           "draftSizeBytes": 59678016,
           "recommended": true,
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e4b_it_qat_q4_0"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e4b_it_qat_q4_0",
+          "revision": "4b4a2c1d584be7264f87aac328a1bc739ce81b6c",
+          "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
+          "draftRevision": "8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265",
+          "draftSha256": "423074e537504b4f9ec5eafed5c639fac82c96631626efccacdd3c4039b20605"
         },
         {
           "id": "gemma-4-e2b-it-q4_k_m",
           "name": "Gemma 4 E2B",
           "size": "3.5GB",
-          "sizeBytes": 3711514624,
+          "sizeBytes": 3462680032,
           "description": "Google's compact Gemma 4, fast and efficient",
           "fileName": "google_gemma-4-E2B-it-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 262144,
+          "contextLength": 131072,
           "hfRepo": "bartowski/google_gemma-4-E2B-it-GGUF",
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e2b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e2b_it_q4_k_m",
+          "revision": "81012ba3538e061d5ee003f11f25335b17f82e2d",
+          "sha256": "923c4c86177d2ee173a7f5b4fa3d0ac65f5962ab15e6d6a5bc250aec4fd7bf7e"
         },
         {
           "id": "gemma-4-e2b-it-qat-q4_0",
@@ -1243,41 +1484,49 @@
           "description": "Google's official compact QAT build, quality preserved",
           "fileName": "gemma-4-E2B_q4_0-it.gguf",
           "quantization": "q4_0",
-          "contextLength": 262144,
+          "contextLength": 131072,
           "hfRepo": "google/gemma-4-E2B-it-qat-q4_0-gguf",
           "draftHfRepo": "unsloth/gemma-4-E2B-it-qat-GGUF",
           "draftFileName": "mtp-gemma-4-E2B-it.gguf",
           "draftSizeBytes": 59235648,
-          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e2b_it_qat_q4_0"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_4_e2b_it_qat_q4_0",
+          "revision": "675cff42a74c774d6cb76f76d8eacb49b48c9b93",
+          "sha256": "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634",
+          "draftRevision": "66a399f68ddd113b06dff02fca9523e55465d11d",
+          "draftSha256": "586f2460b909008640981ec34060aa864e03c144fbabfb3173c4335087e4aae0"
         },
         {
           "id": "gemma-3-12b-it-q4_k_m",
           "name": "Gemma 3 12B",
           "size": "7.3GB",
-          "sizeBytes": 7847624704,
+          "sizeBytes": 7300575264,
           "description": "Google's mid-range model, strong reasoning",
           "fileName": "google_gemma-3-12b-it-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 131072,
           "hfRepo": "bartowski/google_gemma-3-12b-it-GGUF",
-          "descriptionKey": "models.descriptions.local.gemma_gemma_3_12b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_3_12b_it_q4_k_m",
+          "revision": "648e3a36a77c8a9f12d86e741f9dcb9089c769c4",
+          "sha256": "fc57f67efa46d711c346e587cbef7d049e95f3df8db2eb2271153343ef0acc7b"
         },
         {
           "id": "gemma-3-4b-it-q4_k_m",
           "name": "Gemma 3 4B",
-          "size": "2.49GB",
+          "size": "2.5GB",
           "sizeBytes": 2489758112,
           "description": "Google's open-weight model, great balance of speed and quality",
           "fileName": "google_gemma-3-4b-it-Q4_K_M.gguf",
           "quantization": "q4_k_m",
           "contextLength": 131072,
           "hfRepo": "bartowski/google_gemma-3-4b-it-GGUF",
-          "descriptionKey": "models.descriptions.local.gemma_gemma_3_4b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_3_4b_it_q4_k_m",
+          "revision": "71506238f970075ca85125cd749c28b1b0eee84e",
+          "sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
         },
         {
           "id": "gemma-3-1b-it-q4_k_m",
           "name": "Gemma 3 1B",
-          "size": "0.81GB",
+          "size": "806MB",
           "sizeBytes": 806058496,
           "description": "Ultra-fast Google model, best for short dictation cleanup",
           "fileName": "google_gemma-3-1b-it-Q4_K_M.gguf",
@@ -1285,7 +1534,23 @@
           "contextLength": 32768,
           "hfRepo": "bartowski/google_gemma-3-1b-it-GGUF",
           "recommended": false,
-          "descriptionKey": "models.descriptions.local.gemma_gemma_3_1b_it_q4_k_m"
+          "descriptionKey": "models.descriptions.local.gemma_gemma_3_1b_it_q4_k_m",
+          "revision": "116f76234503685a98f572982177b11d44ec8ff1",
+          "sha256": "12bf0fff8815d5f73a3c9b586bd8fee8e7b248c935de70dec367679873d0f29d"
+        },
+        {
+          "id": "gemma-4-12b-it-qat-q4_0",
+          "name": "Gemma 4 12B IT QAT",
+          "description": "Long notes, summaries and chat",
+          "fileName": "gemma-4-12b-it-qat-q4_0.gguf",
+          "quantization": "q4_0",
+          "hfRepo": "google/gemma-4-12B-it-qat-q4_0-gguf",
+          "descriptionKey": "models.descriptions.local.gemma12",
+          "size": "7.0GB",
+          "sizeBytes": 6975879296,
+          "contextLength": 262144,
+          "revision": "29d097773436b69ff9feafd636ab4cf873786537",
+          "sha256": "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b"
         }
       ]
     },
@@ -1297,63 +1562,93 @@
         {
           "id": "lfm2.5-1.2b-instruct-q4_k_m",
           "name": "LFM2.5 1.2B",
-          "size": "0.73GB",
+          "size": "731MB",
           "sizeBytes": 730895168,
           "description": "Liquid AI's efficient on-device model, excellent instruction following",
           "fileName": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 32768,
+          "contextLength": 128000,
           "hfRepo": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
           "recommended": true,
-          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_1_2b_instruct_q4_k_m"
+          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_1_2b_instruct_q4_k_m",
+          "revision": "8ed288026e23958ad9dfa92d53ed773a8eee7125",
+          "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5"
         },
         {
           "id": "lfm2.5-8b-a1b-q4_k_m",
           "name": "LFM2.5 8B MoE",
-          "size": "4.8GB",
+          "size": "5.2GB",
           "sizeBytes": 5155564768,
           "description": "Liquid AI's MoE, high quality with only 1.5B active params",
           "fileName": "LFM2.5-8B-A1B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 32768,
+          "contextLength": 128000,
           "hfRepo": "LiquidAI/LFM2.5-8B-A1B-GGUF",
-          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_8b_a1b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_8b_a1b_q4_k_m",
+          "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+          "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0"
         },
         {
           "id": "lfm2-2.6b-q4_k_m",
           "name": "LFM2 2.6B",
-          "size": "1.5GB",
+          "size": "1.6GB",
           "sizeBytes": 1563668704,
           "description": "Balanced LFM2 for higher quality cleanup",
           "fileName": "LFM2-2.6B-Q4_K_M.gguf",
           "quantization": "q4_k_m",
-          "contextLength": 32768,
+          "contextLength": 128000,
           "hfRepo": "LiquidAI/LFM2-2.6B-GGUF",
-          "descriptionKey": "models.descriptions.local.liquidai_lfm2_2_6b_q4_k_m"
+          "descriptionKey": "models.descriptions.local.liquidai_lfm2_2_6b_q4_k_m",
+          "revision": "a759abdc5955d4ca97763e5cb7ff3940589ba898",
+          "sha256": "384bc877b6c37064982f96885bef69e4475919f5969218ed4e3b9399ae0340df"
         },
         {
           "id": "lfm2.5-350m-q8_0",
           "name": "LFM2.5 350M",
-          "size": "0.38GB",
+          "size": "379MB",
           "sizeBytes": 379217632,
           "description": "Ultra-light model for fast dictation cleanup",
           "fileName": "LFM2.5-350M-Q8_0.gguf",
           "quantization": "q8_0",
-          "contextLength": 32768,
+          "contextLength": 128000,
           "hfRepo": "LiquidAI/LFM2.5-350M-GGUF",
-          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_350m_q8_0"
+          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_350m_q8_0",
+          "revision": "657e078c94084481950a2d555a941481f715536b",
+          "sha256": "be036a757295e550098b85e13f6af2735d0fa73b41e1156a40c7d8e8e32a5766"
         },
         {
           "id": "lfm2.5-230m-q8_0",
           "name": "LFM2.5 230M",
-          "size": "0.25GB",
+          "size": "247MB",
           "sizeBytes": 246598496,
           "description": "Tiny model, instant cleanup on modest hardware",
           "fileName": "LFM2.5-230M-Q8_0.gguf",
           "quantization": "q8_0",
-          "contextLength": 32768,
+          "contextLength": 128000,
           "hfRepo": "LiquidAI/LFM2.5-230M-GGUF",
-          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_230m_q8_0"
+          "descriptionKey": "models.descriptions.local.liquidai_lfm2_5_230m_q8_0",
+          "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9",
+          "sha256": "855be85429300602eda72958547614703541b7d6dd965a8f8f6052b85a7aa935"
+        },
+        {
+          "id": "lfm2.5-2.6b-q4_k_m",
+          "name": "LFM2.5 2.6B",
+          "description": "Compact model for everyday writing",
+          "fileName": "LFM2.5-2.6B-Q4_K_M.gguf",
+          "quantization": "q4_k_m",
+          "hfRepo": "LiquidAI/LFM2.5-2.6B-GGUF",
+          "descriptionKey": "models.descriptions.local.liquid26",
+          "sampling": {
+            "top_k": 50,
+            "repeat_penalty": 1.1
+          },
+          "size": "1.7GB",
+          "sizeBytes": 1674455040,
+          "contextLength": 131072,
+          "revision": "e7caca5d835a3901a8e0d63e94009429bafafdfc",
+          "sha256": "02a8b7e17487d326e46d68ce0ba24211e1b80a14c4cd0597fa73c1cd697f52ed",
+          "supportsThinking": true,
+          "closeThinkingBlock": true
         }
       ]
     }

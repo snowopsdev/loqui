@@ -11,6 +11,7 @@ import {
 import { byteParts, type VoiceDownloadState } from "../../utils/onboardingDownload";
 import {
   ONBOARDING_SPEECH_MODELS,
+  availableVoices,
   supportsSpeechLanguage,
 } from "../../utils/onboardingSpeechModels";
 import LanguageSelector from "../ui/LanguageSelector";
@@ -36,7 +37,7 @@ export interface VoiceStepProps {
   onCancelDownload(): void;
 }
 
-const ORGANIZATION: Record<string, string> = { oruk: "Oruk", nvidia: "NVIDIA" };
+const ORGANIZATION: Record<string, string> = { oruk: "Oruk", nvidia: "NVIDIA", whisper: "Whisper" };
 
 export function VoiceStep(props: VoiceStepProps) {
   const {
@@ -223,7 +224,7 @@ export function VoiceStep(props: VoiceStepProps) {
             idPrefix="onb-voice"
             value={selectedModel}
             onChange={onSelectModel}
-            options={ONBOARDING_SPEECH_MODELS.map((entry) => {
+            options={availableVoices(profile.sherpaSupported).map((entry) => {
               const entryOutcome = outcomeFor(entry.id);
               const reason = busy
                 ? t("setupFlow.voice.lockedWhileDownloading")

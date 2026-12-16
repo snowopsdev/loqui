@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
-import type { PersonalInferenceAPI } from "../services/ai/personalInferenceTypes";
+import { Check, Copy, FolderOpen, Terminal } from "./icons";
+import { writeClipboardText } from "../utils/writeClipboardText";
+import type { CodexDiagnostics, PersonalInferenceAPI } from "../services/ai/personalInferenceTypes";
 import codexPolicy from "../config/codex.json";
 import {
   ensureRouteFactsSubscribed,
@@ -10,6 +12,89 @@ import {
 } from "../stores/routeFactsStore";
 
 type Status = Awaited<ReturnType<PersonalInferenceAPI["codexStatus"]>>;
+
+function connectionError(error: Error) {
+  return error.message.replace(
+    /^Error invoking remote method ['"]personal-inference:codex-[\w-]+['"]:\s*(?:Error:\s*)?/i,
+    ""
+  );
+}
+
+function DiagnosticsResult({ result }: { result: CodexDiagnostics }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const ok = result.outcome === "compatible";
+  const manual = result.source === "manual";
+  const copyReport = async () => {
+    // Only fixed tags and validated version numbers. The local path, account,
+    // raw environment, and CLI / IPC error output must never enter the report.
+    const report = [
+      `Loqui · Codex CLI (${result.platform} ${result.arch})`,
+      `Result: ${result.outcome}`,
+      `Version: ${result.version ?? "unknown"} (minimum ${result.minimumVersion})`,
+      `Source: ${result.source ?? "none"}`,
+      `Checked: ${result.searched.join(", ")}`,
+    ];
+    setCopied(await writeClipboardText(report.join("\n")));
+  };
+  return (
+    <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm" role="status">
+      <p className="font-medium" dir="ltr">
+        Codex CLI {result.version}{" "}
+        {result.source && (
+          <>
+            · <bdi>{manual ? t("codexConnection.diagnostics.manual") : result.source}</bdi>
+          </>
+        )}
+      </p>
+      {result.location && (
+        <code className="block select-text break-all text-xs text-muted-foreground" dir="ltr">
+          {result.selectedLocation ? (
+            <>
+              {result.selectedLocation}
+              <br />→ {result.location}
+            </>
+          ) : (
+            result.location
+          )}
+        </code>
+      )}
+      <p>
+        {t(`codexConnection.diagnostics.${result.outcome}`, {
+          minimumVersion: result.minimumVersion,
+          checkStatus: t("codexConnection.checkStatus"),
+        })}
+      </p>
+      {!ok && (
+        <div className="text-xs text-muted-foreground">
+          {t("codexConnection.diagnostics.terminal")}
+          <code dir="ltr" className="block select-text break-words text-foreground">
+            command -v codex &amp;&amp; codex --version
+          </code>
+        </div>
+      )}
+      {!manual && (
+        <p className="text-xs text-muted-foreground">
+          {t("codexConnection.diagnostics.searched", { sources: result.searched.join(", ") })}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => void copyReport()}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          {copied ? t("common.copied") : t("codexConnection.diagnostics.copy")}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          {t(
+            copied === false
+              ? "codexConnection.diagnostics.copyFailed"
+              : "codexConnection.diagnostics.privacy"
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function CodexConnection({
   onSignedInChange,
   onStatusChecked,
@@ -33,6 +118,8 @@ export default function CodexConnection({
   const [status, setStatus] = useState<Status | null>(null);
   const [loginId, setLoginId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<CodexDiagnostics | null>(null);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
   const api = window.electronAPI?.personalInference;
@@ -60,6 +147,7 @@ export default function CodexConnection({
     // it must not update state or tell the owner about an account change.
     if (!mountedRef.current || seq !== refreshSeqRef.current) return;
     setStatus(next);
+    setDiagnostics(null);
     onStatusCheckedRef.current?.();
     const signedIn = next.account?.type === "chatgpt";
     // The first read only establishes the baseline; later changes are reported.
@@ -87,7 +175,7 @@ export default function CodexConnection({
   }, [api]);
   // Onboarding only; see checkStatusOnMount.
   useEffect(() => {
-    if (checkStatusOnMount) void refresh().catch((error) => setError(error.message));
+    if (checkStatusOnMount) void refresh().catch((error) => setError(connectionError(error)));
   }, [checkStatusOnMount, refresh]);
   // Account events follow an explicit sign-in or sign-out (the app server runs
   // only after one of the buttons below), so they still refresh.
@@ -99,17 +187,53 @@ export default function CodexConnection({
           setLoginId(null);
           setError(String(event.params.error || t("codexConnection.loginFailed")));
         }
-        void refresh().catch((error) => setError(error.message));
+        void refresh().catch((error) => setError(connectionError(error)));
       }),
     [api, refresh, t]
   );
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
+    setDiagnostics(null);
     setError("");
     try {
       await fn();
     } catch (error) {
-      setError((error as Error).message);
+      setError(connectionError(error as Error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const diagnose = () =>
+    run(async () => {
+      setChecking(true);
+      try {
+        setDiagnostics(await api.codexDiagnostics());
+      } catch {
+        setError(t("codexConnection.diagnostics.failed"));
+      } finally {
+        setChecking(false);
+      }
+    });
+  const changeCli = async (reset: boolean) => {
+    setBusy(true);
+    try {
+      const change = await (reset ? api.codexResetCli() : api.codexChooseCli());
+      if (!change || !mountedRef.current) return;
+      if ("reason" in change) {
+        setError(
+          t(`codexConnection.diagnostics.${change.reason}`, {
+            minimumVersion: codexPolicy.minimumVersion,
+          })
+        );
+        return;
+      }
+      // A failed status check for the previous location must not disable Connect.
+      ++refreshSeqRef.current;
+      setStatus((previous) => (previous?.available === false ? null : previous));
+      setError("");
+      setDiagnostics(change.diagnostics);
+    } catch {
+      setError(t("codexConnection.diagnostics.failed"));
     } finally {
       setBusy(false);
     }
@@ -128,7 +252,7 @@ export default function CodexConnection({
       <p className="text-sm text-muted-foreground">
         {t("codexConnection.description", { minimumVersion: codexPolicy.minimumVersion })}
       </p>
-      {signedIn ? (
+      {signedIn && (
         <>
           <p className="text-sm">
             {status?.account?.type === "chatgpt"
@@ -142,6 +266,11 @@ export default function CodexConnection({
               {t("codexConnection.remaining", { percent: Math.round(remaining) })}
             </p>
           )}
+        </>
+      )}
+      {loginId && !signedIn && <p className="text-sm">{t("codexConnection.waiting")}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {signedIn ? (
           <Button
             variant="outline"
             disabled={busy}
@@ -149,10 +278,7 @@ export default function CodexConnection({
           >
             {t("codexConnection.disconnect")}
           </Button>
-        </>
-      ) : loginId ? (
-        <>
-          <p className="text-sm">{t("codexConnection.waiting")}</p>
+        ) : loginId ? (
           <Button
             variant="outline"
             disabled={busy}
@@ -165,36 +291,79 @@ export default function CodexConnection({
           >
             {t("codexConnection.cancel")}
           </Button>
-        </>
-      ) : (
-        // Connect is the explicit action that starts Codex; only a status read that
-        // found Codex unavailable disables it.
+        ) : (
+          // Connect is the explicit action that starts Codex; only a status read that
+          // found Codex unavailable disables it.
+          <Button
+            disabled={busy || status?.available === false}
+            onClick={() =>
+              void action(async () => {
+                const login = await api.codexLogin();
+                setLoginId(login.loginId);
+              })
+            }
+          >
+            {t("codexConnection.connect")}
+          </Button>
+        )}
         <Button
-          disabled={busy || status?.available === false}
-          onClick={() =>
-            void action(async () => {
-              const login = await api.codexLogin();
-              setLoginId(login.loginId);
-            })
-          }
+          variant="ghost"
+          disabled={busy}
+          data-action="codex-check-status"
+          title={t("codexConnection.checkStatusTitle")}
+          onClick={() => void run(refresh)}
         >
-          {t("codexConnection.connect")}
+          {t("codexConnection.checkStatus")}
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={busy}
+          data-action="codex-diagnostics"
+          title={t("codexConnection.diagnostics.title")}
+          onClick={() => void diagnose()}
+        >
+          <Terminal aria-hidden />
+          {t(checking ? "codexConnection.diagnostics.running" : "codexConnection.diagnostics.run")}
+        </Button>
+      </div>
+      {diagnostics && (
+        <DiagnosticsResult
+          key={diagnostics.source + ":" + diagnostics.location}
+          result={diagnostics}
+        />
       )}
-      <Button
-        className="ms-2"
-        variant="ghost"
-        disabled={busy}
-        data-action="codex-check-status"
-        title={t("codexConnection.checkStatusTitle")}
-        onClick={() => void run(refresh)}
-      >
-        {t("codexConnection.checkStatus")}
-      </Button>
-      {(error || status?.error) && (
+      {(error || (!diagnostics && status?.error)) && (
         <p className="text-sm text-destructive" role="alert">
           {error || status.error}
         </p>
+      )}
+      {!loginId && (diagnostics || error || status?.error) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            data-action="codex-choose-cli"
+            onClick={() => void changeCli(false)}
+          >
+            <FolderOpen aria-hidden />
+            {t("codexConnection.diagnostics.choose")}
+          </Button>
+          {diagnostics?.source === "manual" && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              data-action="codex-reset-cli"
+              onClick={() => void changeCli(true)}
+            >
+              {t("codexConnection.diagnostics.automatic")}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

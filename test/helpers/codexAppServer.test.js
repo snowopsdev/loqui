@@ -65,6 +65,7 @@ async function setup(t, opts = {}) {
       queueMicrotask(() => {
         emit({ id: message.id, result });
         if (message.method === "turn/start") {
+          opts.onTurnStart?.();
           if (opts.tool) emit(fixture.dynamicTool);
           if (!opts.hang) {
             emit({
@@ -89,10 +90,11 @@ async function setup(t, opts = {}) {
     env: {
       PATH: process.env.PATH,
       OPENAI_API_KEY: "fixture-key-not-to-forward",
+      GITHUB_TOKEN: "fixture-token-not-for-probes",
       CODEX_HOME: "/do-not-inherit",
       ...opts.env,
     },
-    homeDir: opts.homeDir,
+    homeDir: opts.homeDir || dir,
     resolveExecutable: async () => "/verified/codex",
     verifyRelease: async (options) => {
       verification = options;
@@ -153,6 +155,7 @@ test("isolates auth/config, never forwards provider keys, and disables native to
   const { server, spawnOptions, sent, verification, probe } = await setup(t);
   assert.equal((await server.status()).account.type, "chatgpt");
   assert.equal(probe().env.OPENAI_API_KEY, undefined);
+  assert.equal(probe().env.GITHUB_TOKEN, undefined);
   assert.equal(probe().env.CODEX_HOME, spawnOptions().env.CODEX_HOME);
   assert.equal(probe().cwd, spawnOptions().cwd);
   assert.equal(verification().executable, probe().executable);
@@ -284,7 +287,7 @@ test("managed sign-in and cancellation never return auth tokens", async (t) => {
 
 test("missing CLI and expired subscription sessions produce actionable errors", async (t) => {
   const missing = await setup(t);
-  missing.server.runFile = async () => {
+  missing.server.resolveExecutable = async () => {
     throw Object.assign(new Error("not found"), { code: "ENOENT" });
   };
   assert.equal((await missing.server.status()).code, "CODEX_MISSING");
@@ -551,4 +554,211 @@ test("a connected account without a stable reported identity never acknowledges 
   const models = await h.server.models();
   assert.deepEqual(models.data, fixture.models.data, "existing explicit discovery still works");
   assert.deepEqual(h.server.modelCatalog(), { connected: true, data: [] });
+});
+
+test("CLI diagnostics re-scan GUI installs and use the same native file as verified startup", async (t) => {
+  const homeDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "loqui-gui-")));
+  t.after(() => fs.rm(homeDir, { recursive: true, force: true }));
+  const { server, probe, sent, verification, spawnOptions } = await setup(t, {
+    homeDir,
+    env: { PATH: path.join(homeDir, "gui"), CODEX_HOME: path.join(homeDir, "personal") },
+  });
+  const { resolveCodexExecutable } = require("../../src/helpers/codexCli");
+  // Isolate system directories even on development machines with Codex installed.
+  server.resolveExecutable = (opts) => {
+    if (!opts.executable.startsWith(homeDir + path.sep))
+      throw Object.assign(new Error("absent"), { code: "ENOENT" });
+    return resolveCodexExecutable(opts);
+  };
+  assert.equal((await server.diagnostics()).outcome, "missing");
+  assert.equal((await server.status()).code, "CODEX_MISSING");
+  const wrapper = path.join(homeDir, "gui", "codex");
+  await fs.mkdir(path.dirname(wrapper));
+  await fs.symlink(path.join(homeDir, "removed-by-upgrade"), wrapper);
+  const broken = await server.diagnostics();
+  assert.equal(broken.outcome, "launcher");
+  assert.equal(broken.location, "~/gui/codex");
+  await fs.unlink(wrapper);
+  await fs.writeFile(wrapper, "#!/bin/sh\nexit 99", { mode: 0o755 });
+  assert.equal((await server.diagnostics()).outcome, "launcher");
+  const bin = path.join(homeDir, ".nvm", "versions", "node", "v24.10.0", "bin");
+  const native = path.join(bin, "codex");
+  await fs.mkdir(bin, { recursive: true });
+  await fs.writeFile(native, "\x7fELF fixture", { mode: 0o755 });
+  const check = await server.diagnostics();
+  assert.equal(check.outcome, "compatible");
+  assert.equal(check.version, "0.154.0");
+  assert.equal(check.source, "nvm");
+  assert.equal(check.location, "~/.nvm/versions/node/v24.10.0/bin/codex");
+  assert.ok(check.searched.includes("PATH"));
+  assert.doesNotMatch(JSON.stringify(check), /loqui-gui-|fixture-key|personal/);
+  assert.equal(probe().executable, native);
+  assert.deepEqual(probe().args, ["--version"]);
+  assert.equal(probe().env.OPENAI_API_KEY, undefined);
+  assert.equal(probe().env.GITHUB_TOKEN, undefined);
+  assert.notEqual(probe().env.CODEX_HOME, server.home);
+  assert.equal(existsSync(probe().env.CODEX_HOME), false, "temporary profile removed");
+  assert.equal(verification(), undefined);
+  assert.equal(spawnOptions(), undefined);
+  assert.deepEqual(sent, []);
+  assert.equal((await server.status()).available, true);
+  assert.equal(verification().executable, native);
+  assert.equal(spawnOptions().executable, native);
+});
+
+test("a stale PATH install cannot mask a compatible CLI or bypass verification", async (t) => {
+  const { server, spawnOptions, verification } = await setup(t, {
+    env: { PATH: ["/outdated", "/alias", "/working"].join(path.delimiter) },
+    verificationError: Object.assign(new Error("wrong hash"), { code: "CODEX_UNVERIFIED" }),
+  });
+  server.resolveExecutable = async ({ executable }) => executable.replace("/alias/", "/outdated/");
+  const probes = [];
+  server.runFile = async (file) => {
+    probes.push(file);
+    return { stdout: file === "/working/codex" ? fixture.version : "codex-cli 0.153.0" };
+  };
+  assert.equal((await server.status()).code, "CODEX_UNVERIFIED");
+  assert.deepEqual(probes, ["/outdated/codex", "/working/codex"]);
+  assert.equal(verification().executable, "/working/codex");
+  assert.equal(spawnOptions(), undefined);
+});
+
+test("diagnostics distinguish inaccessible, broken, slow and incompatible CLIs without leaking output", async (t) => {
+  const { server, sent, verification } = await setup(t);
+  server.executable = "/specific/codex";
+  for (const [code, outcome] of [
+    ["EACCES", "permissions"],
+    ["ETIMEDOUT", "timeout"],
+    ["ENOENT", "failed"],
+  ]) {
+    server.runFile = async () => {
+      throw Object.assign(new Error("secret stderr"), { code });
+    };
+    const result = await server.diagnostics();
+    assert.equal(result.outcome, outcome);
+    assert.doesNotMatch(JSON.stringify(result), /secret/);
+  }
+  for (const version of ["0.153.0", "0.160.0-alpha.1", "0.160.0\nsecret stdout"]) {
+    server.runFile = async () => ({ stdout: "codex-cli " + version });
+    const result = await server.diagnostics();
+    assert.equal(result.outcome, "version");
+    assert.equal(result.version, version.includes("secret") ? undefined : version);
+    assert.doesNotMatch(JSON.stringify(result), /secret/);
+    assert.doesNotMatch((await server.status()).error, /secret/);
+  }
+  assert.equal(verification(), undefined);
+  assert.deepEqual(sent, []);
+});
+
+test("manual CLI selection survives restart, follows upgrades and still requires official verification", async (t) => {
+  const { resolveCodexExecutable } = require("../../src/helpers/codexCli");
+  const { server, probe, sent, verification, spawnOptions } = await setup(t);
+  const root = server.homeDir;
+  const chosen = path.join(root, "Custom tools", "codex");
+  const first = path.join(root, "v1", "codex");
+  const next = path.join(root, "v2", "codex");
+  for (const file of [chosen, first, next]) await fs.mkdir(path.dirname(file), { recursive: true });
+  for (const file of [first, next]) await fs.writeFile(file, "\x7fELF fixture", { mode: 0o755 });
+  await fs.symlink(first, chosen);
+  server.resolveExecutable = resolveCodexExecutable;
+  const { diagnostics } = await server.changeCli(async () => chosen);
+  assert.equal(diagnostics.outcome, "compatible");
+  assert.equal(diagnostics.source, "manual");
+  assert.equal(diagnostics.selectedLocation, "~/Custom tools/codex");
+  assert.equal(probe().executable, await fs.realpath(first));
+  assert.equal(existsSync(probe().env.CODEX_HOME), false);
+  assert.equal(verification(), undefined);
+  assert.equal(spawnOptions(), undefined);
+  assert.deepEqual(sent, []);
+  assert.equal((await fs.stat(server.cliPreference)).mode & 0o777, 0o600);
+  await fs.unlink(chosen);
+  const stale = await server.diagnostics();
+  assert.equal(stale.outcome, "missing");
+  assert.equal(stale.source, "manual");
+  assert.equal(stale.location, "~/Custom tools/codex");
+  await fs.symlink(next, chosen);
+  let verified;
+  let spawned = false;
+  const restarted = new CodexAppServer({
+    userDataPath: root,
+    homeDir: root,
+    env: { PATH: root },
+    runFile: server.runFile,
+    verifyRelease: async ({ executable }) => {
+      verified = executable;
+      throw Object.assign(new Error("changed bytes"), { code: "CODEX_UNVERIFIED" });
+    },
+    spawnProcess: () => {
+      spawned = true;
+    },
+  });
+  assert.equal((await restarted.status()).code, "CODEX_UNVERIFIED");
+  assert.equal(verified, await fs.realpath(next));
+  assert.equal(spawned, false);
+  await restarted.erase();
+  assert.equal(existsSync(server.cliPreference), false);
+  assert.equal(restarted.executable, "codex");
+  assert.equal(existsSync(next), true, "device reset never removes the selected file");
+});
+
+test("cancellation, unrelated files and invalid versions keep the previous CLI selection", async (t) => {
+  const { resolveCodexExecutable } = require("../../src/helpers/codexCli");
+  const { server, probe } = await setup(t);
+  const root = server.homeDir;
+  const good = path.join(root, "codex-x86_64-unknown-linux-musl");
+  await server.changeCli(async () => good);
+  const previous = probe();
+  const previousPref = await fs.readFile(server.cliPreference, "utf8");
+  assert.equal(await server.changeCli(async () => null), null);
+  for (const file of ["codex", "relative/codex", "/bin/other", "/bin/codex --help"])
+    assert.deepEqual(await server.changeCli(async () => file), { reason: "invalid" });
+
+  server.resolveExecutable = resolveCodexExecutable;
+  const bad = path.join(root, "codex");
+  const unrelated = path.join(root, "unrelated");
+  await fs.writeFile(unrelated, "\x7fELF fixture", { mode: 0o755 });
+  await fs.symlink(unrelated, bad);
+  assert.deepEqual(await server.changeCli(async () => bad), { reason: "launcher" });
+  await fs.unlink(bad);
+  await fs.writeFile(bad, "#!/bin/sh\nexit 99", { mode: 0o755 });
+  assert.deepEqual(await server.changeCli(async () => bad), { reason: "launcher" });
+  await fs.chmod(bad, 0o600);
+  assert.deepEqual(await server.changeCli(async () => bad), { reason: "permissions" });
+  assert.equal(probe(), previous, "unrelated executables and scripts were never run");
+  await fs.chmod(bad, 0o755);
+  await fs.writeFile(bad, "\x7fELF fixture");
+  server.runFile = async () => ({ stdout: "codex-cli 0.153.0" });
+  assert.deepEqual(await server.changeCli(async () => bad), { reason: "version" });
+  assert.equal(await fs.readFile(server.cliPreference, "utf8"), previousPref);
+  assert.equal(server.executable, good);
+});
+
+test("automatic discovery can be restored and a delayed picker cannot undo a device reset", async (t) => {
+  const { server } = await setup(t);
+  const file = path.join(server.homeDir, "custom", "codex");
+  assert.equal((await server.changeCli(async () => file)).diagnostics.source, "manual");
+  assert.equal((await server.changeCli()).diagnostics.source, "PATH");
+  assert.equal(existsSync(server.cliPreference), false);
+  assert.equal(server.executable, "codex");
+  const { promise, resolve } = Promise.withResolvers();
+  const picking = server.changeCli(() => promise);
+  await server.erase();
+  resolve(file);
+  assert.deepEqual(await picking, { reason: "busy" });
+  assert.equal(existsSync(server.cliPreference), false);
+});
+
+test("selecting a new CLI never interrupts an active turn", async (t) => {
+  const started = Promise.withResolvers();
+  const { server, child, emit } = await setup(t, { hang: true, onTurnStart: started.resolve });
+  const turn = server.generate({ model: "fixture-model", messages: [] });
+  await started.promise;
+  assert.deepEqual(await server.changeCli(async () => "/other/codex"), { reason: "busy" });
+  assert.equal(server.child, child);
+  assert.equal(existsSync(server.cliPreference), false);
+  emit({
+    method: "turn/completed",
+    params: { threadId: "thread-1", turn: { status: "completed" } },
+  });
+  await turn;
 });

@@ -14,10 +14,18 @@ export interface ModelDefinition {
   fileName: string;
   quantization: string;
   contextLength: number;
-  /** Curated 1-5 ratings; absent ratings are estimated from file size. */
+  /** Only explicitly curated ratings may be displayed. */
   speedTier?: number;
   qualityTier?: number;
   hfRepo: string;
+  revision?: string;
+  sha256?: string;
+  draftRevision?: string;
+  draftSha256?: string;
+  closeThinkingBlock?: boolean;
+  sampling?: { top_k: number; repeat_penalty: number };
+  cleanupOnly?: boolean;
+  supportedLanguages?: string[];
   recommended?: boolean;
   imported?: boolean;
   architecture?: string;
@@ -92,6 +100,7 @@ export interface WhisperModelInfo {
   descriptionKey?: string;
   size: string;
   sizeMb: number;
+  expectedSizeBytes?: number;
   fileName: string;
   downloadUrl: string;
   recommended?: boolean;
@@ -116,7 +125,8 @@ export interface ParakeetModelInfo {
   language: string;
   supportedLanguages: string[];
   runtime?: "offline" | "online";
-  modelType?: "transducer" | "cohere-transcribe";
+  modelType?: "transducer" | "cohere-transcribe" | "qwen3-asr";
+  autoDetect?: boolean;
   /** Verified sherpa decoder type; skips redundant encoder loading during detection. */
   sherpaModelType?: "nemo_transducer";
   organization?: { id: string; name: string };
@@ -230,7 +240,7 @@ class ModelRegistry {
         baseUrl: providerData.baseUrl,
         models: providerData.models,
         getDownloadUrl(model: ModelDefinition): string {
-          return `${providerData.baseUrl}/${model.hfRepo}/resolve/main/${model.fileName}`;
+          return `${providerData.baseUrl}/${model.hfRepo}/resolve/${model.revision ?? "main"}/${model.fileName}`;
         },
       });
     }
@@ -317,12 +327,15 @@ function buildReasoningProviders(): ReasoningProviders {
 
   providers.local = {
     name: "Local AI",
-    models: modelRegistry.getAllModels().map((model) => ({
-      value: model.id,
-      label: model.name,
-      description: `${model.description} (${model.size})`,
-      descriptionKey: model.descriptionKey,
-    })),
+    models: modelRegistry
+      .getAllModels()
+      .filter((model) => !model.cleanupOnly)
+      .map((model) => ({
+        value: model.id,
+        label: model.name,
+        description: `${model.description} (${model.size})`,
+        descriptionKey: model.descriptionKey,
+      })),
   };
 
   return providers;
@@ -333,12 +346,15 @@ export const REASONING_PROVIDERS = buildReasoningProviders();
 export function applyImportedModels(models: ModelDefinition[]): void {
   const provider = modelRegistry.getProvider("imported");
   if (provider) provider.models = models.filter((model) => model.imported);
-  REASONING_PROVIDERS.local.models = modelRegistry.getAllModels().map((model) => ({
-    value: model.id,
-    label: model.name,
-    description: `${model.description} (${model.size})`,
-    descriptionKey: model.descriptionKey,
-  }));
+  REASONING_PROVIDERS.local.models = modelRegistry
+    .getAllModels()
+    .filter((model) => !model.cleanupOnly)
+    .map((model) => ({
+      value: model.id,
+      label: model.name,
+      description: `${model.description} (${model.size})`,
+      descriptionKey: model.descriptionKey,
+    }));
 }
 
 export function getTinfoilModels(): CloudModelDefinition[] {

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { WHISPER_FALLBACK } from "../../utils/onboardingSpeechModels";
 import { useModelDownload } from "../../hooks/useModelDownload";
 import {
   clampPercent,
@@ -64,9 +65,15 @@ export function useVoiceDownload(modelId: string | null): {
     const request = ++refreshRequest.current;
     let value = false;
     try {
-      value = Boolean(
-        (await window.electronAPI?.checkParakeetModelStatus?.(requested))?.downloaded
-      );
+      if (requested === WHISPER_FALLBACK) {
+        const result = await window.electronAPI?.listWhisperModels?.();
+        value =
+          !!result?.success && result.models.some((m) => m.model === requested && m.downloaded);
+      } else {
+        value = Boolean(
+          (await window.electronAPI?.checkParakeetModelStatus?.(requested))?.downloaded
+        );
+      }
     } catch {
       value = false;
     }
@@ -75,7 +82,10 @@ export function useVoiceDownload(modelId: string | null): {
     }
   }, []);
 
-  const download = useModelDownload({ modelType: "parakeet", onDownloadComplete: refresh });
+  const download = useModelDownload({
+    modelType: modelId === WHISPER_FALLBACK ? "whisper" : "parakeet",
+    onDownloadComplete: refresh,
+  });
 
   useEffect(() => {
     mounted.current = true;

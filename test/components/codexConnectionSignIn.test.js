@@ -62,6 +62,10 @@ async function mount(t, onSignedInChange, readStatus) {
       tagName: tag.toUpperCase(),
       namespaceURI: "http://www.w3.org/1999/xhtml",
     });
+  document.createElementNS = (namespaceURI, tag) => ({
+    ...document.createElement(tag),
+    namespaceURI,
+  });
   document.createTextNode = (data) => node(3, { nodeName: "#text", data, textContent: data });
   const vite = await createRendererServer(t, { cachePrefix: "loqui-codex-connection-test-" });
   const { default: CodexConnection } = await vite.ssrLoadModule("/components/CodexConnection.tsx");

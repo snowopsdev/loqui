@@ -56,10 +56,19 @@ async function findExecutable(executable, env, platform = process.platform) {
         .flatMap((dir) => names.map((name) => path.join(dir, name)));
   let accessError;
   for (const candidate of candidates) {
+    let entry;
     try {
+      entry = await fs.lstat(candidate);
       await fs.access(candidate, constants.X_OK);
-      if ((await fs.stat(candidate)).isFile()) return candidate;
+      if (entry.isFile() || (entry.isSymbolicLink() && (await fs.stat(candidate)).isFile()))
+        return candidate;
     } catch (error) {
+      if (entry?.isSymbolicLink() && ["ENOENT", "ENOTDIR", "ELOOP"].includes(error.code)) {
+        const broken = failure("The Codex launcher link is broken.");
+        if (explicitPath) throw broken;
+        accessError ??= broken;
+        continue;
+      }
       if (error.code === "EACCES" && !explicitPath) {
         accessError = error;
         continue;
@@ -97,24 +106,39 @@ async function resolveCodexExecutable({
   platform = process.platform,
   arch = process.arch,
   runFile,
+  cwd,
 }) {
   let selected = await findExecutable(executable, env, platform);
   const seen = new Set();
   for (let depth = 0; depth < 4; depth++) {
-    const real = await fs.realpath(selected);
+    const real = await fs.realpath(selected).catch((error) => {
+      if (error.code === "ENOENT") throw failure("The Codex launcher target is missing.");
+      throw error;
+    });
     if (seen.has(real)) break;
     seen.add(real);
     const header = await readHeader(real);
-    const manager = /[/\\]\.volta[/\\]bin[/\\]/.test(selected)
-      ? "volta"
-      : !isNative(header) && /\bmise\b/.test(header.toString())
-        ? "mise"
-        : null;
-    if (manager) {
-      const command = await findExecutable(manager, env, platform);
+    const native = isNative(header);
+    const miseLink = native && path.basename(real) === "mise";
+    const volta =
+      /[/\\]\.volta[/\\]bin[/\\]/.test(selected) || path.basename(real) === "volta-shim";
+    if (volta || miseLink || (!native && /\bmise\b/.test(header.toString()))) {
+      // A mise shim can be a symlink to the native manager even when the
+      // GUI's PATH doesn't include the directory containing mise itself.
+      let command = real;
+      if (!miseLink) {
+        try {
+          command = await findExecutable(volta ? "volta" : "mise", env, platform);
+        } catch (error) {
+          if (error.code === "ENOENT") break;
+          throw error;
+        }
+      }
       const result = await runFile(command, ["which", "codex"], {
-        env,
+        env: { ...env, MISE_OFFLINE: "1" },
+        cwd,
         timeout: 10000,
+        killSignal: "SIGKILL",
         maxBuffer: 16384,
         windowsHide: true,
       });
@@ -123,7 +147,7 @@ async function resolveCodexExecutable({
       selected = resolved;
       continue;
     }
-    if (isNative(header)) return real;
+    if (native) return real;
 
     // pnpm global shims point into a versioned package store. Follow the literal
     // package launcher path without evaluating the shell or running JavaScript.
@@ -184,7 +208,7 @@ async function resolveCodexExecutable({
     selected = binary;
   }
   throw failure(
-    "Could not locate the native official Codex CLI behind this launcher. Reinstall Codex from OpenAI's official installer, npm package, or Homebrew, then click Refresh."
+    "Could not locate the native official Codex CLI behind this launcher. Reinstall Codex from OpenAI's official installer, npm package, or Homebrew, then check ChatGPT status again."
   );
 }
 
@@ -206,7 +230,7 @@ async function getResponse(url, fetchImpl, timeoutMs) {
   if (!response.ok) {
     if (response.status === 404)
       throw failure(
-        "This Codex CLI version has no matching official release. Install an official stable release, then click Refresh."
+        "This Codex CLI version has no matching official release. Install an official stable release, then check ChatGPT status again."
       );
     throw new Error(`Release lookup failed (${response.status})`);
   }
@@ -243,7 +267,7 @@ async function publishedHash(version, platform, target, fetchImpl, timeoutMs) {
   );
   if (release.tag_name !== tag || release.draft !== false || release.prerelease !== false)
     throw failure(
-      "This Codex CLI is not an official stable release. Install an official stable release, then click Refresh."
+      "This Codex CLI is not an official stable release. Install an official stable release, then check ChatGPT status again."
     );
 
   if (platform === "win32")
@@ -328,13 +352,13 @@ async function verifyOfficialCodex({
   } catch (error) {
     if (error.code === "CODEX_UNVERIFIED") throw error;
     throw failure(
-      "Could not verify Codex CLI with OpenAI's official release on GitHub. Check your connection and click Refresh.",
+      "Could not verify Codex CLI with OpenAI's official release on GitHub. Check your GitHub connection, then select Check ChatGPT status.",
       "CODEX_VERIFICATION_UNAVAILABLE"
     );
   }
   if (actual !== expected)
     throw failure(
-      "This Codex CLI binary does not match OpenAI's official release. Reinstall the official CLI, then click Refresh."
+      "This Codex CLI binary does not match OpenAI's official release. Reinstall the official CLI, then check ChatGPT status again."
     );
   verifiedReleases.set(key, expected);
 }

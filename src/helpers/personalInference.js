@@ -314,6 +314,7 @@ function registerPersonalInferenceIPC({
   fetchModels = (...args) => globalThis.fetch(...args),
   saveCredential,
   openExternal,
+  pickCodexCli,
   codex = new CodexAppServer({ userDataPath }),
   modelFactory = createModel,
   getEnterpriseConfig = () => ({}),
@@ -378,6 +379,9 @@ function registerPersonalInferenceIPC({
       for (const sender of subscribers) send(sender, { type: "account", ...payload });
   };
   codex.on("notification", notification);
+  handle("codex-diagnostics", () => codex.diagnostics());
+  handle("codex-choose-cli", (event) => codex.changeCli(() => pickCodexCli(event.sender)));
+  handle("codex-reset-cli", () => codex.changeCli());
   handle("codex-status", async (event) => {
     track(event.sender);
     return codex.status();

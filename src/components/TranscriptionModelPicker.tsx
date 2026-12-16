@@ -814,10 +814,12 @@ export default function TranscriptionModelPicker({
       const info = WHISPER_MODEL_INFO[model.model] ?? {
         name: model.model,
         sizeMb: undefined,
+        descriptionKey: undefined,
+        description: "",
+        expectedSizeBytes: undefined,
         recommended: false,
       };
-      // size_mb is only reported once a file exists; fall back to the registry.
-      const sizeMb = model.size_mb ?? info.sizeMb;
+      const sizeMb = info.sizeMb ?? model.size_mb;
       return cartridgeFromLocalModel(
         {
           id: model.model,
@@ -826,6 +828,9 @@ export default function TranscriptionModelPicker({
           recommended: info.recommended,
         },
         {
+          description: info.descriptionKey
+            ? t(info.descriptionKey, { defaultValue: info.description })
+            : info.description,
           downloaded: model.downloaded ?? false,
           downloading: isDownloadingModel(model.model),
           cancelling: isCancellingModel(model.model),
@@ -893,9 +898,12 @@ export default function TranscriptionModelPicker({
         name: model.model,
         modelCardUrl: undefined,
         sizeMb: undefined,
+        descriptionKey: undefined,
+        description: "",
+        expectedSizeBytes: undefined,
         recommended: false,
       };
-      const sizeMb = model.size_mb ?? info.sizeMb;
+      const sizeMb = info.sizeMb ?? model.size_mb;
       return cartridgeFromLocalModel(
         {
           id: model.model,
@@ -904,7 +912,11 @@ export default function TranscriptionModelPicker({
           recommended: info.recommended,
         },
         {
+          description: info.descriptionKey
+            ? t(info.descriptionKey, { defaultValue: info.description })
+            : info.description,
           downloaded: model.downloaded ?? false,
+          downloadBytes: info.expectedSizeBytes,
           downloading: isDownloadingParakeetModel(model.model),
           cancelling: isCancellingParakeetModel(model.model),
           installing: parakeetDownloads[model.model]?.phase === "installing",
@@ -1101,6 +1113,7 @@ export default function TranscriptionModelPicker({
             providers={localProviderTabs}
             selectedId={internalLocalProvider}
             onSelect={handleLocalProviderChange}
+            wrap
             colorScheme="purple"
           />
           {internalLocalProvider === "oruk" && (

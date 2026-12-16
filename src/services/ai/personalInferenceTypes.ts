@@ -63,11 +63,34 @@ export interface ModelDiscoveryDescription {
   present: boolean;
   generation: number;
 }
+export interface CodexDiagnostics {
+  outcome: "compatible" | "missing" | "launcher" | "permissions" | "timeout" | "version" | "failed";
+  platform: string;
+  arch: string;
+  minimumVersion: string;
+  version?: string;
+  source?: string;
+  /** Display locally only. Never include either path in a support report. */
+  location?: string;
+  selectedLocation?: string;
+  searched: string[];
+}
+
+type CodexCliChange =
+  | { diagnostics: CodexDiagnostics }
+  | {
+      reason:
+        Exclude<CodexDiagnostics["outcome"], "compatible"> | "invalid" | "busy" | "saveFailed";
+    };
+
 export interface PersonalInferenceAPI {
   captureTextOperation(descriptor: TextOperationDescriptor): Promise<string>;
   runTextOperation(input: { token: string; request: CapturedTextInput }): Promise<{ text: string }>;
   retireTextOperation(token: string): Promise<void>;
   describeModels(input: ModelDiscoveryInput): Promise<ModelDiscoveryDescription>;
+  codexDiagnostics(): Promise<CodexDiagnostics>;
+  codexChooseCli(): Promise<CodexCliChange | null>;
+  codexResetCli(): Promise<CodexCliChange>;
   codexStatus(): Promise<{
     available: boolean;
     version?: string;

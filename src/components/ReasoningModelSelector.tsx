@@ -343,6 +343,7 @@ export default function ReasoningModelSelector({
   editorIdentity,
 }: ReasoningModelSelectorProps) {
   const { t } = useTranslation();
+  const preferredLanguage = useSettingsStore((s) => s.preferredLanguage);
   const openaiApiKey = useSettingsStore((s) => s.openaiApiKey);
   const setOpenaiApiKey = useSettingsStore((s) => s.setOpenaiApiKey);
   const anthropicApiKey = useSettingsStore((s) => s.anthropicApiKey);
@@ -727,6 +728,8 @@ export default function ReasoningModelSelector({
       {effectiveMode === "local" && (
         <>
           <LocalModelPicker
+            task={editorIdentity}
+            language={preferredLanguage}
             providers={localProviders}
             selectedModel={reasoningModel}
             selectedProvider={selectedLocalProvider}

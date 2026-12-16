@@ -9,7 +9,8 @@ import { ConfirmDialog } from "./ui/dialog";
 import { ModelCartridgeGrid } from "./ui/ModelCartridgeGrid";
 import { cartridgeFromLocalModel, usedByMap } from "./ui/cartridgeMath";
 import { useResolvedRoutes } from "../lib/routes";
-import { useTotalMemory } from "../hooks/useTotalMemory";
+import { useSystemProfile } from "./onboarding/useSystemProfile";
+import { availableForTask, recommendLocalModels } from "../utils/localRecommendations";
 import { useDialogs } from "../hooks/useDialogs";
 import { useModelDownload, type ModelType } from "../hooks/useModelDownload";
 import { MODEL_PICKER_COLORS, type ColorScheme } from "../utils/modelPickerStyles";
@@ -20,7 +21,9 @@ export interface LocalModel {
   size: string;
   sizeBytes?: number;
   contextLength?: number;
-  /** Curated 1-5 ratings from the registry; the cartridge estimates from size when absent. */
+  draftSizeBytes?: number;
+  cleanupOnly?: boolean;
+  supportedLanguages?: string[];
   speedTier?: number;
   qualityTier?: number;
   description: string;
@@ -41,6 +44,8 @@ export interface LocalProvider {
 }
 
 interface LocalModelPickerProps {
+  task?: string;
+  language?: string;
   providers: LocalProvider[];
   selectedModel: string;
   selectedProvider: string;
@@ -53,6 +58,8 @@ interface LocalModelPickerProps {
 }
 
 export default function LocalModelPicker({
+  task = "",
+  language = "auto",
   providers,
   selectedModel,
   selectedProvider,
@@ -64,7 +71,10 @@ export default function LocalModelPicker({
   onDownloadComplete,
 }: LocalModelPickerProps) {
   const { t } = useTranslation();
-  const totalMemory = useTotalMemory();
+  const profile = useSystemProfile();
+  const totalMemory = profile?.totalMemoryBytes ?? null;
+  const [browseAll, setBrowseAll] = useState(selectedProvider === "imported");
+  const [ceilings, setCeilings] = useState<Record<string, number>>({});
   const routes = useResolvedRoutes();
   const [downloadedModels, setDownloadedModels] = useState<Set<string>>(new Set());
   const loadDownloadedModelsRequestRef = useRef(0);
@@ -76,7 +86,12 @@ export default function LocalModelPicker({
     () =>
       modelType === "llm"
         ? [
-            ...providers.filter((provider) => provider.id !== "imported"),
+            ...providers
+              .filter((provider) => provider.id !== "imported")
+              .map((provider) => ({
+                ...provider,
+                models: provider.models.filter((model) => availableForTask(model, task, language)),
+              })),
             {
               id: "imported",
               name: t("localModels.importedProvider"),
@@ -84,7 +99,7 @@ export default function LocalModelPicker({
             },
           ]
         : providers,
-    [providers, modelType, importedModels, t]
+    [providers, modelType, importedModels, task, language, t]
   );
 
   const knownModelIds = useMemo(
@@ -120,9 +135,16 @@ export default function LocalModelPicker({
           );
         }
       } else {
-        const result = await window.electronAPI?.modelGetAll?.();
+        const result = await window.electronAPI?.modelGetAll?.(true);
         if (result && Array.isArray(result)) {
           if (requestId === loadDownloadedModelsRequestRef.current) {
+            setCeilings(
+              Object.fromEntries(
+                result.flatMap((model) =>
+                  model.contextCeiling ? [[model.id, model.contextCeiling]] : []
+                )
+              )
+            );
             const imports = result.filter((model) => model.imported) as ModelDefinition[];
             setImportedModels(imports);
             applyImportedModels(imports);
@@ -200,6 +222,7 @@ export default function LocalModelPicker({
       if (result.success && result.modelId) {
         await loadDownloadedModels();
         onProviderSelect("imported");
+        setBrowseAll(true);
         await testModel(result.modelId, true);
       } else if (!result.canceled) {
         setOperationMessage(result.error || t("localModels.importFailed"));
@@ -262,7 +285,7 @@ export default function LocalModelPicker({
           downloadedModels: downloaded,
           knownModelIds: known,
         } = selectionStateRef.current;
-        if (current !== selectedWhenStarted) return;
+        if (current !== selectedWhenStarted || !known.has(downloadedId)) return;
 
         const selectionGone = known.has(current) && !downloaded.has(current);
         if (!current || selectionGone) {
@@ -286,8 +309,20 @@ export default function LocalModelPicker({
     [showConfirmDialog, deleteModel, loadDownloadedModels, t, modelOperation]
   );
 
-  const currentProvider = effectiveProviders.find((p) => p.id === selectedProvider);
-  const models = useMemo(() => currentProvider?.models || [], [currentProvider?.models]);
+  const currentProvider =
+    effectiveProviders.find((p) => p.id === selectedProvider) ?? effectiveProviders[0];
+  const picks = useMemo(
+    () => recommendLocalModels(allModels, task, profile, selectedModel),
+    [allModels, task, profile, selectedModel]
+  );
+  const recommended = modelType === "llm" && picks.length > 0 && !browseAll;
+  const models = useMemo(
+    () => (recommended ? picks : (currentProvider?.models ?? [])),
+    [recommended, picks, currentProvider]
+  );
+  const selectedSpecialist = providers
+    .flatMap((provider) => provider.models)
+    .find((model) => model.id === selectedModel && model.cleanupOnly);
   const activeModels = allModels.filter((model) => downloads[model.id]);
   const usedBy = useMemo(
     () => usedByMap(models, routes, (routeId) => t(`routes.names.${routeId}`)),
@@ -296,13 +331,25 @@ export default function LocalModelPicker({
 
   return (
     <div className={className}>
-      <ProviderTabs
-        providers={effectiveProviders}
-        selectedId={selectedProvider}
-        onSelect={onProviderSelect}
-        colorScheme={colorScheme}
-        wrap
-      />
+      {modelType === "llm" && picks.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h5 className={styles.header}>
+            {t(recommended ? "cartridge.forDevice" : "common.availableModels")}
+          </h5>
+          <Button variant="outline" size="sm" onClick={() => setBrowseAll(!browseAll)}>
+            {t(recommended ? "cartridge.browseAll" : "cartridge.forDevice")}
+          </Button>
+        </div>
+      )}
+      {!recommended && (
+        <ProviderTabs
+          providers={effectiveProviders}
+          selectedId={currentProvider?.id ?? ""}
+          onSelect={onProviderSelect}
+          colorScheme={colorScheme}
+          wrap
+        />
+      )}
 
       {modelType === "llm" && (
         <div className="my-3 space-y-2">
@@ -349,6 +396,14 @@ export default function LocalModelPicker({
         </div>
       )}
 
+      {selectedSpecialist && !knownModelIds.has(selectedSpecialist.id) && (
+        <p role="status" className="text-xs text-destructive">
+          {selectedSpecialist.name} ·{" "}
+          {selectedSpecialist.descriptionKey
+            ? t(selectedSpecialist.descriptionKey, { defaultValue: selectedSpecialist.description })
+            : selectedSpecialist.description}
+        </p>
+      )}
       {activeModels.length > 0 && (
         <div className="space-y-2">
           {activeModels.map((model) => {
@@ -370,12 +425,20 @@ export default function LocalModelPicker({
       )}
 
       <div className="mt-2">
-        <h5 className={`${styles.header} mb-2`}>{t("common.availableModels")}</h5>
+        {modelType !== "llm" && (
+          <h5 className={`${styles.header} mb-2`}>{t("common.availableModels")}</h5>
+        )}
 
         <ModelCartridgeGrid
+          key={recommended ? "picks" : selectedProvider}
+          preserveOrder={recommended}
           label={t("cartridge.groupLabel")}
           models={models.map((model) =>
             cartridgeFromLocalModel(model, {
+              description: model.descriptionKey
+                ? t(model.descriptionKey, { defaultValue: model.description })
+                : model.description,
+              contextCeiling: ceilings[model.id],
               downloaded: !!(
                 downloadedModels.has(model.id) ||
                 model.isDownloaded ||

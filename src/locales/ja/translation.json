@@ -2128,14 +2128,17 @@
     "noneAvailable": "利用可能なモデルがありません",
     "descriptions": {
       "cohere": {
-        "cohere_transcribe_03_2026": "最高精度のローカルASR(平均WER 5.42%、14言語)。言語の自動検出はありません"
+        "cohere_transcribe_03_2026": "14言語に対応。話す言語を選択してください。"
       },
       "parakeet": {
         "parakeet_tdt_0_6b_v3": "高速多言語 ASR、自動言語検出対応（25 言語）",
-        "parakeet_unified_en_0_6b": "英語専用の最先端精度ASR（平均WER 5.91%）",
+        "parakeet_unified_en_0_6b": "英語の音声入力と短い文章の編集",
         "nemotron_speech_streaming_en_0_6b": "NVIDIA Nemotron の英語ストリーミング ASR",
         "nemotron_3_5_asr_streaming_0_6b": "NVIDIA Nemotron の多言語ストリーミング ASR、自動言語検出対応（15 言語）",
-        "orukeet": "多言語音声認識向けに調整したParakeet"
+        "orukeet": "多言語音声認識向けに調整したParakeet",
+        "ultra": "欧州の25言語向けにMoondreamが調整",
+        "qwenAsr": "30言語を自動認識",
+        "nano": "14言語を自動検出して逐語的に文字起こし"
       },
       "whisper": {
         "tiny": "最速、品質は低め",
@@ -2143,7 +2146,8 @@
         "small": "より高品質、やや低速",
         "medium": "高品質",
         "large": "最高品質、最も低速",
-        "turbo": "高速で高品質"
+        "turbo": "高速で高品質",
+        "turboQ5": "軽量な多言語文字起こし"
       },
       "transcription": {
         "openai_gpt_transcribe": "最新かつ最も正確な文字起こし",
@@ -2219,8 +2223,8 @@
         "vertex_gemini_2_5_pro": "Advanced reasoning via Vertex"
       },
       "local": {
-        "qwen_qwen3_5_9b_q4_k_m": "強力なハイブリッドモデル",
-        "qwen_qwen3_5_4b_q4_k_m": "汎用向けバランス型 Qwen3.5",
+        "qwen_qwen3_5_9b_q4_k_m": "長いメモ、要約、チャット",
+        "qwen_qwen3_5_4b_q4_k_m": "多言語での編集と翻訳",
         "qwen_qwen3_5_2b_q4_k_m": "軽量タスク向けコンパクト Qwen3.5",
         "qwen_qwen3_8b_q4_k_m": "思考モード対応の最新 Qwen3",
         "qwen_qwen3_8b_q5_k_m": "思考モード対応の高品質 Qwen3",
@@ -2244,7 +2248,7 @@
         "gemma_gemma_4_26b_a4b_it_q4_k_m": "Google の MoE Gemma 4、4B アクティブパラメータで高速",
         "gemma_gemma_4_26b_a4b_it_qat_q4_0": "Google 公式の QAT MoE ビルド、品質を保ちながら軽量",
         "gemma_gemma_4_e4b_it_q4_k_m": "Google の最新マルチモーダルモデル、高度な推論",
-        "gemma_gemma_4_e4b_it_qat_q4_0": "Google 公式の QAT ビルド、高度な推論をより小さく",
+        "gemma_gemma_4_e4b_it_qat_q4_0": "多言語での編集と翻訳",
         "gemma_gemma_4_e2b_it_q4_k_m": "Google のコンパクトな Gemma 4、高速で効率的",
         "gemma_gemma_4_e2b_it_qat_q4_0": "Google 公式のコンパクトな QAT ビルド、品質を維持",
         "gemma_gemma_3_12b_it_q4_k_m": "Google の中型モデル、強力な推論",
@@ -2253,7 +2257,10 @@
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "Liquid AIのMoE、わずか1.5Bのアクティブパラメータで高品質",
         "liquidai_lfm2_2_6b_q4_k_m": "より高品質なクリーンアップ向けのバランス型LFM2",
         "liquidai_lfm2_5_350m_q8_0": "高速な口述クリーンアップ向けの超軽量モデル",
-        "liquidai_lfm2_5_230m_q8_0": "小型モデル、控えめなハードウェアでも即座にクリーンアップ"
+        "liquidai_lfm2_5_230m_q8_0": "小型モデル、控えめなハードウェアでも即座にクリーンアップ",
+        "muesli": "英語の音声入力の修正専用。固定の指示を使用します。",
+        "gemma12": "長いメモ、要約、チャット",
+        "liquid26": "日常の文章作成向けの軽量モデル"
       },
       "diarization": {
         "segmentation": "話者分離のための発話区間検出",
@@ -3919,7 +3926,30 @@
     "loginFailed": "サインインを完了できませんでした。",
     "signedInStored": "この端末で ChatGPT にログイン済みです。状態を確認するとアカウントと残りの使用量が表示されます。",
     "checkStatus": "ChatGPT の状態を確認",
-    "checkStatusTitle": "Codex アプリを起動し、ChatGPT にログイン状態と残りの使用量を問い合わせます。Loqui 起動後の初回確認では、Codex が公式リリースかどうか GitHub にも問い合わせます。保存済みキーは送信しません。"
+    "checkStatusTitle": "Codex アプリを起動し、ChatGPT にログイン状態と残りの使用量を問い合わせます。Loqui 起動後の初回確認では、Codex が公式リリースかどうか GitHub にも問い合わせます。保存済みキーは送信しません。",
+    "diagnostics": {
+      "run": "CLI を診断",
+      "running": "CLI を確認中…",
+      "title": "サインインや GitHub への接続を行わず、ローカルの Codex CLI バージョンを確認します。",
+      "compatible": "対応バージョンです。「{{checkStatus}}」を選択して、公式リリースかどうかとサインイン状態を確認してください。",
+      "missing": "Codex CLI が見つかりません。ターミナルで動作する場合は、下のボタンからインストール済みの codex ファイルを選択してください。",
+      "launcher": "ランチャーは見つかりましたが、Codex CLI 本体が見つかりません。インストール状況を確認するか、公式 CLI を再インストールしてください。",
+      "permissions": "このファイルを実行できません。権限を確認するか、公式 CLI を再インストールしてください。",
+      "version": "Codex CLI の公式安定版 {{minimumVersion}} 以降をインストールして再試行してください。",
+      "timeout": "バージョンの確認がタイムアウトしました。ターミナルで CLI が応答することを確認して再試行してください。",
+      "failed": "ローカル確認に失敗しました。このデバイスで Codex CLI が動作することを確認して再試行してください。",
+      "terminal": "ターミナルで比較",
+      "searched": "確認先 {{sources}}",
+      "copy": "レポートをコピー",
+      "privacy": "個人のパスやアカウント情報は含みません。",
+      "copyFailed": "レポートをコピーできませんでした。もう一度お試しください。",
+      "choose": "Codex CLI を選択…",
+      "automatic": "自動検出に戻す",
+      "manual": "保存済みの場所",
+      "invalid": "codex 実行ファイルまたは公式ランチャーを選択してください。以前の設定は変更されていません。",
+      "busy": "Codex が処理中か、接続が変更されました。処理の完了後に再試行してください。",
+      "saveFailed": "CLI の場所を保存できませんでした。ファイルの権限を確認して再試行してください。"
+    }
   },
   "personal": {
     "onboarding": "Set up permissions, speech recognition, text models, and shortcuts. Your notes stay on this device. Models download only when you choose them.",
@@ -4257,10 +4287,10 @@
     "quality": "品質",
     "memory": "メモリ使用量",
     "meter": "{{label}}：5段階中{{value}}",
-    "estimate": "実測値がない場合、指標はファイルサイズから推定します。何もアップロードされません。",
-    "context": "{{k}}k コンテキスト",
+    "estimate": "メモリ使用量はファイルサイズに基づく推定値です。データは送信されません。",
+    "context": "モデル上限 {{k}}K",
     "tight": "このデバイスではメモリに余裕がありません",
-    "tooLarge": "このデバイスには大きすぎます：約{{needs}}が必要ですが、このデバイスのメモリは{{total}}です",
+    "tooLarge": "メモリ不足の可能性があります（約 {{needs}} 必要、搭載 {{total}}）",
     "notDownloaded": "未ダウンロード",
     "download": "ダウンロード",
     "downloadNamed": "{{name}}をダウンロード",
@@ -4269,7 +4299,12 @@
     "delete": "{{name}}を削除",
     "inUseBy": "使用中のタスク",
     "showFewer": "表示を減らす",
-    "showAll_other": "すべて表示（{{count}}件）"
+    "showAll_other": "すべて表示（{{count}}件）",
+    "forDevice": "このデバイスにおすすめ",
+    "browseAll": "すべてのモデルを見る",
+    "effective": "この端末で最大 {{k}}K",
+    "transfer": "ダウンロード {{size}}",
+    "onDisk": "ディスク上 {{size}}"
   },
   "storage": {
     "title": "ストレージ",
@@ -4650,6 +4685,10 @@
         "liveMultilingual": {
           "name": "リアルタイムで、さらに多くの言語に",
           "description": "日本語、アラビア語、ヒンディー語など15言語で、話している間に文字が表示されます。"
+        },
+        "whisper": {
+          "name": "軽量な多言語文字起こし",
+          "description": "このデバイスで音声を認識し、話している言語を自動で検出します。"
         }
       }
     },
@@ -4775,7 +4814,7 @@
         "readyNetwork": "{{provider}}の{{name}}でテキスト補正がオンになっています。",
         "needsKey": "設定で{{provider}}のキーを追加すると、テキスト補正をオンにできます。それまでは話した言葉がそのまま残ります。",
         "needsConnection": "上でChatGPTに接続すると、テキスト補正をオンにできます。それまでは話した言葉がそのまま残ります。",
-        "needsModel": "ローカルのテキスト補正モデルは、まだこのデバイスにありません。設定の「言語モデル」からダウンロードしてください（1.3 GB）。",
+        "needsModel": "ローカルのテキスト補正モデルは、まだこのデバイスにありません。設定の「言語モデル」からダウンロードしてください（1.4 GB）。",
         "unreachable": "現在、Loquiは{{provider}}に接続できません。話した言葉はそのまま保持されます。",
         "modelSetup": "ChatGPT に接続済みです。モデル一覧を取得して、テキスト整形に使うモデルを選んでください。",
         "review": "変更を確認してから「適用」を選んでください。"

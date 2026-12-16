@@ -1,3 +1,4 @@
+const path = require("path");
 const modelRegistryData = require("../models/modelRegistryData.json");
 
 const TRANSDUCER_MODEL_FILES = [
@@ -23,9 +24,7 @@ function getModelRuntime(modelName) {
 }
 
 function getModelType(modelName) {
-  return getModelInfo(modelName)?.modelType === "cohere-transcribe"
-    ? "cohere-transcribe"
-    : "transducer";
+  return getModelInfo(modelName)?.modelType || "transducer";
 }
 
 function getSherpaModelType(modelName) {
@@ -39,9 +38,51 @@ function getSherpaModelType(modelName) {
 }
 
 function getRequiredModelFiles(modelName) {
-  return getModelType(modelName) === "cohere-transcribe"
-    ? COHERE_TRANSCRIBE_MODEL_FILES
-    : TRANSDUCER_MODEL_FILES;
+  if (getModelType(modelName) === "qwen3-asr") {
+    return [
+      "conv_frontend.onnx",
+      "encoder.int8.onnx",
+      "decoder.int8.onnx",
+      "tokenizer/vocab.json",
+      "tokenizer/merges.txt",
+      "tokenizer/tokenizer_config.json",
+    ];
+  }
+  if (getModelType(modelName) === "cohere-transcribe") {
+    return getModelInfo(modelName).autoDetect
+      ? ["cohere-encoder.int8.onnx", "cohere-decoder.int8.onnx", "tokens.txt"]
+      : COHERE_TRANSCRIBE_MODEL_FILES;
+  }
+  return TRANSDUCER_MODEL_FILES;
+}
+
+function getModelArgs(modelName, modelDir, language) {
+  const file = (name) => path.join(modelDir, name);
+  const type = getModelType(modelName);
+  if (type === "qwen3-asr") {
+    return [
+      `--qwen3-asr-conv-frontend=${file("conv_frontend.onnx")}`,
+      `--qwen3-asr-encoder=${file("encoder.int8.onnx")}`,
+      `--qwen3-asr-decoder=${file("decoder.int8.onnx")}`,
+      `--qwen3-asr-tokenizer=${file("tokenizer")}`,
+    ];
+  }
+  const tokens = `--tokens=${file("tokens.txt")}`;
+  if (type === "cohere-transcribe") {
+    const prefix = getModelInfo(modelName).autoDetect ? "cohere-" : "";
+    return [
+      tokens,
+      `--cohere-transcribe-encoder=${file(prefix + "encoder.int8.onnx")}`,
+      `--cohere-transcribe-decoder=${file(prefix + "decoder.int8.onnx")}`,
+      ...(language ? [`--cohere-transcribe-language=${language}`] : []),
+    ];
+  }
+  return [
+    tokens,
+    `--encoder=${file("encoder.int8.onnx")}`,
+    `--decoder=${file("decoder.int8.onnx")}`,
+    `--joiner=${file("joiner.int8.onnx")}`,
+  ];
 }
 
 // Both providers route to the parakeet/sherpa-onnx stack; only whisper differs.
@@ -49,9 +90,7 @@ function isSherpaLocalProvider(provider) {
   return provider === "nvidia" || provider === "cohere";
 }
 
-// Cohere Transcribe has no auto language detection — the WS server is started
-// for exactly one language. Maps the app language (e.g. "auto", "zh-CN") to a
-// supported code, falling back to English. Self-detecting models get null.
+// Only the original Cohere checkpoint requires an explicit language.
 function resolveModelLanguage(modelName, language) {
   if (getModelType(modelName) !== "cohere-transcribe") return null;
   const base =
@@ -59,10 +98,11 @@ function resolveModelLanguage(modelName, language) {
       ? language.trim().replace(/_/g, "-").split("-")[0].toLowerCase()
       : "";
   const supported = getModelInfo(modelName)?.supportedLanguages || [];
-  return supported.includes(base) ? base : "en";
+  return supported.includes(base) ? base : getModelInfo(modelName)?.autoDetect ? null : "en";
 }
 
 module.exports = {
+  getModelArgs,
   getModelRuntime,
   getModelType,
   getSherpaModelType,

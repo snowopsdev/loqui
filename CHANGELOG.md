@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.5 - 2026-12-16
+
+- If Codex works in your terminal but Loqui cannot find it, open the ChatGPT connection panel. Run CLI diagnostics, copy a report without personal paths or account details, or choose the installed Codex CLI. Loqui remembers your choice and still verifies the official release before connecting.
+- Loqui recommends local models based on your hardware, language and task. New speech downloads include Whisper Turbo Q5_0, Parakeet Ultra, Qwen3-ASR 0.6B and Cohere Transcribe 2 Nano. New text models include Muesli 2B v12 for English dictation cleanup, LFM2.5 2.6B and Gemma 4 12B IT QAT.
+- Multilingual Whisper setup keeps automatic language detection on. Translation and History retries skip English-only cleanup when the source language is unknown or set to another language.
+- Dictation shows when transcription and cleanup are running. Settings adds a ten-second microphone check and optional timing diagnostics. Fixed a bug that could prevent local cleanup from reaching the model.
+- Review dictations alongside your notes, turn a dictation into a private note, quote a meeting transcript and preview search results before opening them.
+- Updated Electron to 45.6.1 and improved archive extraction for speech and speaker identification models.
+
+Publication requires microphone, shortcut, paste and meeting-capture checks on the draft installers and beta.4 to beta.5 update checks on macOS and Linux. See docs/RELEASING.md and docs/VERIFICATION.md.
+
 ## 0.1.0-beta.4 - 2026-12-04
 
 - On macOS, every local engine (the local model, whisper-server, the Parakeet servers and Qdrant) runs in a sandbox with no network access and talks to Loqui over a private Unix socket instead of a network port. Loqui checks each sandbox before the engine starts, says so when an engine has to run without it, and can refuse that with `LOQUI_ENGINE_SANDBOX=required`.

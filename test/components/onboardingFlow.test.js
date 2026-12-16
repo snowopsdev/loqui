@@ -2005,13 +2005,14 @@ test("actual meaningful settings ABA during passive Codex availability cannot re
 });
 
 test("Voice uses the Whisper installation, download and route on a Mac without sherpa support", async (t) => {
+  const locales = ["fr-FR", "en-US"];
   const { ui } = await mountFlow(
     t,
     { initialStep: "speech" },
     {
-      api: voiceApi(["en-US"], {
+      api: voiceApi(locales, {
         getSystemProfile: async () => ({
-          locales: ["en-US"],
+          locales,
           freeDiskBytes: 5e11,
           gpu: { kind: "apple-silicon", name: null },
           sherpaSupported: false,
@@ -2029,6 +2030,8 @@ test("Voice uses the Whisper installation, download and route on a Mac without s
   ).useSettingsStore.getState();
   assert.equal(settings.localTranscriptionProvider, "whisper");
   assert.equal(settings.whisperModel, "turbo-q5_0");
+  assert.deepEqual(settings.spokenLanguages, locales);
+  assert.equal(settings.preferredLanguage, "auto");
   assert.deepEqual(
     ui.calls.filter(([name]) => ["downloadWhisperModel", "downloadParakeetModel"].includes(name)),
     [["downloadWhisperModel", "turbo-q5_0"]]

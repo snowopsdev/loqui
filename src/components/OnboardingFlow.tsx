@@ -62,7 +62,6 @@ import type { InstrumentRailProps } from "./onboarding/InstrumentRail";
 import { SETTLE_MS, DRAW_MS, dockMark, type InstrumentMode } from "./onboarding/instrumentMath";
 import { keycapLabel } from "../utils/onboardingShortcut";
 import { trialContext } from "../utils/onboardingTrialContext";
-import { getLocalModel } from "../models/ModelRegistry";
 import { ONBOARDING_SPEECH_MODELS, WHISPER_FALLBACK } from "../utils/onboardingSpeechModels";
 import { useTrialSession } from "./onboarding/useTrialSession";
 import {
@@ -77,6 +76,7 @@ import { useTicker } from "./onboarding/useTicker";
 import { HotkeyTrial } from "./onboarding/HotkeyTrial";
 import { SuccessBand } from "./onboarding/SuccessBand";
 import {
+  baseLanguages,
   detectVoice,
   isOnboardingVoice,
   modelDownloadBytes,
@@ -115,6 +115,16 @@ interface Props {
   onExplore?: () => void;
   initialStep?: OnboardingStep;
   previewConfig?: OnboardingPreviewConfig;
+}
+
+function isCommittedVoice(
+  settings: ReturnType<typeof useSettingsStore.getState>,
+  model: string | null
+) {
+  if (settings.transcriptionMode !== "local") return false;
+  return model === WHISPER_FALLBACK
+    ? settings.localTranscriptionProvider === "whisper" && settings.whisperModel === model
+    : settings.localTranscriptionProvider === "nvidia" && settings.parakeetModel === model;
 }
 
 const cleanupModelCatalog: CleanupModelCatalog = {
@@ -338,7 +348,9 @@ export default function OnboardingFlow({
     if (typeof result === "string" || (!result.applied && result.plan.kind !== "noop"))
       return false;
     store.setSpokenLanguages(spokenLanguages);
-    if (spokenLanguages[0]) store.setPreferredLanguage(spokenLanguages[0]);
+    store.setPreferredLanguage(
+      isWhisper && baseLanguages(spokenLanguages).length > 1 ? "auto" : spokenLanguages[0]
+    );
     return true;
   };
   const voicePrimary = async () => {
@@ -347,19 +359,12 @@ export default function OnboardingFlow({
       voiceDownload.start();
     goTo("try");
   };
-  const transcriptionMode = useSettingsStore((s) => s.transcriptionMode);
-  const localProvider = useSettingsStore((s) => s.localTranscriptionProvider);
-  const parakeetModel = useSettingsStore((s) => s.parakeetModel);
-  const whisperModel = useSettingsStore((s) => s.whisperModel);
   // F04: installation is a candidate fact, never authority to admit recording.
   // Plan03's resolved route remains the readiness authority; no new renderer readiness flags.
   const dictationRoute = useResolvedRoute("dictationStt");
-  const voiceCommitted =
-    voiceCompatible &&
-    transcriptionMode === "local" &&
-    (isWhisper
-      ? localProvider === "whisper" && whisperModel === selectedModel
-      : localProvider === "nvidia" && parakeetModel === selectedModel);
+  const voiceCommitted = useSettingsStore(
+    (s) => voiceCompatible && isCommittedVoice(s, selectedModel)
+  );
   const useLocalSpeech = useSettingsStore((s) => s.useLocalWhisper);
   const localVoiceActive =
     useLocalSpeech &&
@@ -465,11 +470,8 @@ export default function OnboardingFlow({
       const failedModel = selectedModel;
       notify(
         voiceFailedNotice(t, voiceState.message, () => {
-          const store = useSettingsStore.getState();
           if (
-            store.transcriptionMode === "local" &&
-            store.localTranscriptionProvider === "nvidia" &&
-            store.parakeetModel === failedModel &&
+            isCommittedVoice(useSettingsStore.getState(), failedModel) &&
             selectedVoiceRef.current === failedModel
           ) {
             startVoiceDownload();
@@ -528,14 +530,7 @@ export default function OnboardingFlow({
           const reuseKey = config
             ? `${onboardingPreviewStorageKey(config)}.reuseCleanup`
             : "loqui.onboarding.reuseCleanup";
-          const cleanupOnly =
-            choicePatch.cleanupMode === "local" &&
-            getLocalModel(choicePatch.cleanupModel ?? "")?.cleanupOnly;
-          if (
-            choicePatch.useCleanupModel &&
-            !cleanupOnly &&
-            localStorage.getItem(reuseKey) === "true"
-          ) {
+          if (choicePatch.useCleanupModel && localStorage.getItem(reuseKey) === "true") {
             const state = useSettingsStore.getState();
             for (const scope of [
               "chatIntelligence",

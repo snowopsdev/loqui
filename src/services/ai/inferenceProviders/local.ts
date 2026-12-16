@@ -48,7 +48,7 @@ export const localProvider: InferenceProvider = {
       getLocalModel(model)?.cleanupOnly
     ) {
       options.inferenceScope = "dictationCleanup";
-      options.language = ctx.getPreferredLanguage();
+      options.language = config.language ?? ctx.getPreferredLanguage();
     }
     const result = await window.electronAPI.processLocalReasoning(
       userContent,

@@ -92,6 +92,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
     retireTextOperation: (token) =>
       invokeTextOperation("personal-inference:text-operation-retire", token),
     describeModels: (input) => ipcRenderer.invoke("personal-inference:describe-models", input),
+    codexDiagnostics: () => ipcRenderer.invoke("personal-inference:codex-diagnostics"),
+    codexChooseCli: () => ipcRenderer.invoke("personal-inference:codex-choose-cli"),
+    codexResetCli: () => ipcRenderer.invoke("personal-inference:codex-reset-cli"),
     codexStatus: () => ipcRenderer.invoke("personal-inference:codex-status"),
     codexLogin: () => ipcRenderer.invoke("personal-inference:codex-login"),
     codexCancelLogin: (loginId) =>
@@ -705,7 +708,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
 
   // Model management functions
-  modelGetAll: () => ipcRenderer.invoke("model-get-all"),
+  modelGetAll: (includeContext) => ipcRenderer.invoke("model-get-all", includeContext),
   modelGetActiveDownloads: () => ipcRenderer.invoke("model-get-active-downloads"),
   modelCheck: (modelId) => ipcRenderer.invoke("model-check", modelId),
   modelDownload: (modelId) => ipcRenderer.invoke("model-download", modelId),

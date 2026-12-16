@@ -2128,14 +2128,17 @@
     "noneAvailable": "没有可用的模型",
     "descriptions": {
       "cohere": {
-        "cohere_transcribe_03_2026": "最准确的本地语音识别(平均 WER 5.42%,支持 14 种语言)。不支持自动语言检测"
+        "cohere_transcribe_03_2026": "支持 14 种语言。请选择所说的语言。"
       },
       "parakeet": {
         "parakeet_tdt_0_6b_v3": "快速多语言语音识别，自动语言检测（25 种语言）",
-        "parakeet_unified_en_0_6b": "仅英语 ASR，最先进的准确度（平均 WER 5.91%）",
+        "parakeet_unified_en_0_6b": "英语听写和简短编辑",
         "nemotron_speech_streaming_en_0_6b": "NVIDIA Nemotron 英语流式语音识别",
         "nemotron_3_5_asr_streaming_0_6b": "NVIDIA Nemotron 多语言流式语音识别，自动语言检测（15 种语言）",
-        "orukeet": "针对多语言语音识别微调的 Parakeet"
+        "orukeet": "针对多语言语音识别微调的 Parakeet",
+        "ultra": "Moondream 针对 25 种欧洲语言微调",
+        "qwenAsr": "自动识别 30 种语言",
+        "nano": "逐字转写，自动检测 14 种语言"
       },
       "whisper": {
         "tiny": "最快速度，较低质量",
@@ -2143,7 +2146,8 @@
         "small": "更好质量，较慢速度",
         "medium": "高质量",
         "large": "最佳质量，最慢速度",
-        "turbo": "快速且质量良好"
+        "turbo": "快速且质量良好",
+        "turboQ5": "轻量多语言转写"
       },
       "transcription": {
         "openai_gpt_transcribe": "最新、最准确的转录",
@@ -2219,8 +2223,8 @@
         "vertex_gemini_2_5_pro": "通过 Vertex 提供的高级推理模型"
       },
       "local": {
-        "qwen_qwen3_5_9b_q4_k_m": "强大的混合模型",
-        "qwen_qwen3_5_4b_q4_k_m": "均衡的 Qwen3.5，通用用途",
+        "qwen_qwen3_5_9b_q4_k_m": "长笔记、摘要和聊天",
+        "qwen_qwen3_5_4b_q4_k_m": "多语言编辑和翻译",
         "qwen_qwen3_5_2b_q4_k_m": "紧凑的 Qwen3.5，快速任务",
         "qwen_qwen3_8b_q4_k_m": "最新 Qwen3，支持思维模式",
         "qwen_qwen3_8b_q5_k_m": "更高质量 Qwen3，支持思维模式",
@@ -2244,7 +2248,7 @@
         "gemma_gemma_4_26b_a4b_it_q4_k_m": "Google MoE Gemma 4，4B 活跃参数，速度快",
         "gemma_gemma_4_26b_a4b_it_qat_q4_0": "Google 官方 QAT MoE 构建，体积更小且质量不减",
         "gemma_gemma_4_e4b_it_q4_k_m": "Google 最新多模态模型，强大推理能力",
-        "gemma_gemma_4_e4b_it_qat_q4_0": "Google 官方 QAT 构建，强大推理能力，体积更小",
+        "gemma_gemma_4_e4b_it_qat_q4_0": "多语言编辑和翻译",
         "gemma_gemma_4_e2b_it_q4_k_m": "Google 紧凑型 Gemma 4，快速高效",
         "gemma_gemma_4_e2b_it_qat_q4_0": "Google 官方紧凑型 QAT 构建，质量不减",
         "gemma_gemma_3_12b_it_q4_k_m": "Google 中型模型，强推理能力",
@@ -2253,7 +2257,10 @@
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "Liquid AI 的 MoE 模型，仅 1.5B 激活参数即可实现高质量",
         "liquidai_lfm2_2_6b_q4_k_m": "更高质量清理的均衡 LFM2 模型",
         "liquidai_lfm2_5_350m_q8_0": "超轻量模型，快速清理听写文本",
-        "liquidai_lfm2_5_230m_q8_0": "微型模型，低配硬件也能即时清理"
+        "liquidai_lfm2_5_230m_q8_0": "微型模型，低配硬件也能即时清理",
+        "muesli": "仅用于英语听写整理，使用固定提示词。",
+        "gemma12": "长笔记、摘要和聊天",
+        "liquid26": "适用于日常写作的轻量模型"
       },
       "diarization": {
         "segmentation": "用于说话人分离的语音边界检测",
@@ -3919,7 +3926,30 @@
     "loginFailed": "无法完成登录。",
     "signedInStored": "此设备已登录 ChatGPT。检查状态可查看账户和剩余用量。",
     "checkStatus": "检查 ChatGPT 状态",
-    "checkStatusTitle": "启动 Codex 应用，向 ChatGPT 查询登录状态和剩余用量。Loqui 启动后的首次检查还会向 GitHub 确认 Codex 是否为官方版本。不发送已保存的密钥。"
+    "checkStatusTitle": "启动 Codex 应用，向 ChatGPT 查询登录状态和剩余用量。Loqui 启动后的首次检查还会向 GitHub 确认 Codex 是否为官方版本。不发送已保存的密钥。",
+    "diagnostics": {
+      "run": "运行 CLI 诊断",
+      "running": "正在检查 CLI…",
+      "title": "检查本地 Codex CLI 版本，无需登录或访问 GitHub。",
+      "compatible": "此版本兼容。请选择“{{checkStatus}}”以验证官方版本并查看登录状态。",
+      "missing": "Loqui 找不到 Codex CLI。如果在终端中可以运行，请在下方选择已安装的 codex 文件。",
+      "launcher": "Loqui 找到了启动器，但找不到 Codex CLI 的原生可执行文件。请检查安装情况或重新安装官方 CLI。",
+      "permissions": "Loqui 无法运行此文件。请检查权限或重新安装官方 CLI。",
+      "version": "请安装 Codex CLI 官方稳定版 {{minimumVersion}} 或更高版本，然后重试。",
+      "timeout": "版本检查超时。请确认 CLI 在终端中能响应，然后重试。",
+      "failed": "本地检查失败。请确认 Codex CLI 能在此设备上运行，然后重试。",
+      "terminal": "在终端中对比",
+      "searched": "已检查 {{sources}}",
+      "copy": "复制报告",
+      "privacy": "不含个人路径和账户信息。",
+      "copyFailed": "无法复制报告，请重试。",
+      "choose": "选择 Codex CLI…",
+      "automatic": "使用自动检测",
+      "manual": "已保存的位置",
+      "invalid": "请选择 codex 可执行文件或官方启动器。之前的设置保持不变。",
+      "busy": "Codex 正忙或连接已更改。请等待当前任务完成后重试。",
+      "saveFailed": "Loqui 无法保存 CLI 的位置。请检查文件权限并重试。"
+    }
   },
   "personal": {
     "onboarding": "Set up permissions, speech recognition, text models, and shortcuts. Your notes stay on this device. Models download only when you choose them.",
@@ -4257,10 +4287,10 @@
     "quality": "质量",
     "memory": "内存用量",
     "meter": "{{label}}：{{value}}/5",
-    "estimate": "未有实测数据时，指标根据文件大小估算。不会上传任何内容。",
-    "context": "{{k}}k 上下文",
+    "estimate": "内存用量根据文件大小估算，不会上传任何数据。",
+    "context": "模型上限 {{k}}K",
     "tight": "此设备内存较紧张",
-    "tooLarge": "此模型超出设备容量：约需 {{needs}}，此设备有 {{total}}",
+    "tooLarge": "内存可能不足（约需 {{needs}}，已安装 {{total}}）",
     "notDownloaded": "尚未下载",
     "download": "下载",
     "downloadNamed": "下载 {{name}}",
@@ -4269,7 +4299,12 @@
     "delete": "删除 {{name}}",
     "inUseBy": "使用此模型的任务",
     "showFewer": "收起",
-    "showAll_other": "显示全部 {{count}} 个"
+    "showAll_other": "显示全部 {{count}} 个",
+    "forDevice": "适合此设备的推荐模型",
+    "browseAll": "浏览全部模型",
+    "effective": "此设备最高 {{k}}K",
+    "transfer": "下载 {{size}}",
+    "onDisk": "占用磁盘 {{size}}"
   },
   "storage": {
     "title": "存储",
@@ -4650,6 +4685,10 @@
         "liveMultilingual": {
           "name": "实时识别，支持更多语言",
           "description": "支持日语、阿拉伯语和印地语等 15 种语言，边说边显示文字。"
+        },
+        "whisper": {
+          "name": "轻量多语言转写",
+          "description": "在此设备上识别语音，自动检测所说的语言。"
         }
       }
     },
@@ -4775,7 +4814,7 @@
         "readyNetwork": "已启用文本整理，使用 {{provider}} 上的 {{name}}。",
         "needsKey": "在设置中添加你的 {{provider}} 密钥即可启用文本整理。在此之前，你的话会原样保留。",
         "needsConnection": "在上方连接 ChatGPT 即可启用文本整理。在此之前，你的话会原样保留。",
-        "needsModel": "此设备上还没有本地文本整理模型。请在“设置 → 语言模型”中下载（1.3 GB）。",
+        "needsModel": "此设备上还没有本地文本整理模型。请在“设置 → 语言模型”中下载（1.4 GB）。",
         "unreachable": "Loqui 目前无法连接 {{provider}}。你的话会原样保留。",
         "modelSetup": "已连接 ChatGPT。请获取模型列表，选择用于文本润色的模型。",
         "review": "请查看此更改，然后选择“应用”。"

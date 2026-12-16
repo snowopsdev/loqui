@@ -10,6 +10,8 @@ export const LOCAL_ASR_ORGANIZATIONS = [
   { id: "whisper", name: "Whisper" },
   { id: "nvidia", name: "NVIDIA" },
   { id: "cohere", name: "Cohere" },
+  { id: "qwen", name: "Qwen" },
+  { id: "moondream", name: "Moondream" },
 ];
 
 export function getASRModelOrganization(modelId: string): string {
@@ -25,5 +27,7 @@ export function getSelectedASROrganization(backend: string, modelId: string): st
 }
 
 export function usesParakeetManager(organizationId: string): boolean {
-  return organizationId === "oruk" || organizationId === "nvidia" || organizationId === "cohere";
+  return (
+    organizationId !== "whisper" && LOCAL_ASR_ORGANIZATIONS.some(({ id }) => id === organizationId)
+  );
 }

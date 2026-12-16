@@ -292,3 +292,20 @@ test("actual preload carries canonical streaming operation on all sends/finalize
     assert.deepEqual(invocations.at(-1), [prefix + "-stop", operation]);
   }
 });
+
+test("Codex diagnostics preload invokes only the fixed local check", async () => {
+  const { api, invocations, sends } = loadPreloadApi();
+  await api.personalInference.codexDiagnostics("ignored");
+  assert.deepEqual(invocations, [["personal-inference:codex-diagnostics"]]);
+  assert.deepEqual(sends, []);
+});
+
+test("Codex CLI selection exposes only argument-free choose and reset actions", async () => {
+  const { api, invocations } = loadPreloadApi();
+  await api.personalInference.codexChooseCli("/injected/codex");
+  await api.personalInference.codexResetCli("/injected/codex");
+  assert.deepEqual(invocations, [
+    ["personal-inference:codex-choose-cli"],
+    ["personal-inference:codex-reset-cli"],
+  ]);
+});

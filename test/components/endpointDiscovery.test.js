@@ -382,3 +382,147 @@ test("change-driving: browsing Tinfoil uses the local catalog without a provider
   await probes.settle();
   assert.deepEqual(calls, []);
 });
+
+test("Codex diagnostics run on demand and copy only nonpersonal findings", async (t) => {
+  const calls = [];
+  let report;
+  const result = {
+    outcome: "compatible",
+    platform: "darwin",
+    arch: "arm64",
+    source: "nvm",
+    version: "0.157.0",
+    minimumVersion: "0.154.0",
+    location: "/Users/private-name/bin/codex",
+    searched: ["PATH", "nvm"],
+  };
+  installBrowserGlobals(t, {
+    window: {
+      electronAPI: routeTestApi({
+        extra: {
+          personalInference: {
+            codexDiagnostics: async () => {
+              calls.push("diagnostics");
+              return result;
+            },
+            codexStatus: async () => {
+              calls.push("status");
+              return { available: true, account: null };
+            },
+            codexLogin: async () => {
+              calls.push("login");
+              throw new Error(
+                "Error invoking remote method 'personal-inference:codex-login': Error: CLI missing"
+              );
+            },
+            onTextEvent: () => () => {},
+          },
+          writeClipboard: async (text) => {
+            report = text;
+            return { success: true };
+          },
+        },
+      }),
+    },
+  });
+  const vite = await rendererServer(t, "loqui-codex-diagnostics-");
+  const CodexConnection = (await vite.ssrLoadModule("/components/CodexConnection.tsx")).default;
+  await primeRouteFacts(vite);
+  const probes = createProbeRoot(t);
+  const connection = await probes.mount("connection", () => CodexConnection({}));
+  const action = (name) =>
+    findElement(connection(), (node) => node.props?.["data-action"] === name);
+  const panel = () => findElement(connection(), (node) => node.type?.name === "DiagnosticsResult");
+  assert.equal(panel(), null);
+  assert.deepEqual(calls, []);
+  const connect = findElement(
+    connection(),
+    (node) => node.props?.children === "codexConnection.connect"
+  );
+  await probes.act(() => connect.props.onClick());
+  assert.equal(
+    findElement(connection(), (node) => node.props?.role === "alert").props.children,
+    "CLI missing"
+  );
+  await probes.act(() => action("codex-diagnostics").props.onClick());
+  assert.deepEqual(calls, ["login", "diagnostics"]);
+  assert.equal(
+    findElement(connection(), (node) => node.props?.role === "alert"),
+    null
+  );
+  const { type, props } = panel();
+  const details = await probes.mount("details", () => type(props));
+  assert.ok(findElement(details(), (node) => node.props?.children === result.location));
+  assert.equal(report, undefined);
+  const copy = findElement(details(), (node) => typeof node.props?.onClick === "function");
+  await probes.act(() => copy.props.onClick());
+  assert.match(report, /compatible/);
+  assert.match(report, /0\.157\.0/);
+  assert.match(report, /PATH, nvm/);
+  assert.doesNotMatch(report, /private-name|Users|login|CLI missing/);
+  assert.deepEqual(calls, ["login", "diagnostics"]);
+  await probes.act(() => action("codex-check-status").props.onClick());
+  assert.deepEqual(calls, ["login", "diagnostics", "status"]);
+  assert.equal(panel(), null);
+});
+
+test("a failed ChatGPT status offers a local file picker and recovery without starting sign-in", async (t) => {
+  const calls = [];
+  const selected = {
+    source: "manual",
+    outcome: "compatible",
+    version: "0.157.0",
+    searched: ["manual"],
+  };
+  const choices = [null, { reason: "invalid" }, { diagnostics: selected }];
+  installBrowserGlobals(t, {
+    window: {
+      electronAPI: routeTestApi({
+        extra: {
+          personalInference: {
+            codexStatus: async () => {
+              calls.push("status");
+              return { available: false, error: "CLI missing" };
+            },
+            codexChooseCli: async () => {
+              calls.push("choose");
+              return choices.shift();
+            },
+            codexResetCli: async () => {
+              calls.push("reset");
+              return { diagnostics: { outcome: "missing", searched: ["PATH"] } };
+            },
+            codexLogin: async () => calls.push("login"),
+            onTextEvent: () => () => {},
+          },
+        },
+      }),
+    },
+  });
+  const vite = await rendererServer(t, "loqui-codex-location-");
+  const CodexConnection = (await vite.ssrLoadModule("/components/CodexConnection.tsx")).default;
+  await primeRouteFacts(vite);
+  const probes = createProbeRoot(t);
+  const connection = await probes.mount("connection", () => CodexConnection({}));
+  const action = (name) =>
+    findElement(connection(), (node) => node.props?.["data-action"] === name);
+  const click = (name) => probes.act(() => action(name).props.onClick());
+  const error = () =>
+    findElement(connection(), (node) => node.props?.role === "alert")?.props.children;
+  const connect = () =>
+    findElement(connection(), (node) => node.props?.children === "codexConnection.connect");
+  assert.deepEqual(calls, []);
+  await click("codex-check-status");
+  assert.equal(connect().props.disabled, true);
+  await click("codex-choose-cli");
+  assert.equal(error(), "CLI missing", "cancel preserves the previous status");
+  await click("codex-choose-cli");
+  assert.match(error(), /diagnostics.invalid/);
+  await click("codex-choose-cli");
+  assert.equal(error(), undefined);
+  assert.equal(connect().props.disabled, false);
+  assert.ok(findElement(connection(), (node) => node.props?.result === selected));
+  await click("codex-reset-cli");
+  assert.equal(action("codex-reset-cli"), null);
+  assert.deepEqual(calls, ["status", "choose", "choose", "choose", "reset"]);
+});

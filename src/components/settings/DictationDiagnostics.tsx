@@ -6,6 +6,7 @@ import {
   TIMING_CHANNEL,
   type DictationSample,
 } from "../../lib/dictationTiming";
+import { wrapCleanupTranscript } from "../../config/prompts";
 import { useResolvedRoute } from "../../lib/routes";
 import { selectResolvedLLMConfig, useSettingsStore } from "../../stores/settingsStore";
 import { Cpu, Mic, Clock, Check } from "../icons";
@@ -165,10 +166,12 @@ function LocalModelTest({
     const start = performance.now();
     try {
       const response = await window.electronAPI.processLocalReasoning(
-        "good morning we can meet on friday",
+        wrapCleanupTranscript("good morning we can meet on friday"),
         model,
         null,
         {
+          inferenceScope: "dictationCleanup",
+          language: "en",
           systemPrompt: "Return only the sentence with corrected punctuation and capitalization.",
           temperature: 0,
           maxTokens: 64,

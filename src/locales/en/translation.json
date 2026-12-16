@@ -2222,14 +2222,17 @@
     "noneAvailable": "No models available",
     "descriptions": {
       "cohere": {
-        "cohere_transcribe_03_2026": "Most accurate local ASR (5.42% avg WER, 14 languages). No auto language detection"
+        "cohere_transcribe_03_2026": "14 languages. Select a spoken language."
       },
       "parakeet": {
         "parakeet_tdt_0_6b_v3": "Fast multilingual ASR with auto language detection (25 languages)",
-        "parakeet_unified_en_0_6b": "English-only ASR with state-of-the-art accuracy (5.91% avg WER)",
+        "parakeet_unified_en_0_6b": "English dictation",
         "nemotron_speech_streaming_en_0_6b": "English streaming ASR from NVIDIA Nemotron",
         "nemotron_3_5_asr_streaming_0_6b": "Multilingual streaming ASR from NVIDIA Nemotron with auto language detection (15 languages)",
-        "orukeet": "Parakeet fine-tune for multilingual speech recognition"
+        "orukeet": "Parakeet fine-tune for multilingual speech recognition",
+        "ultra": "Moondream fine-tune for 25 European languages",
+        "qwenAsr": "Automatic recognition across 30 languages",
+        "nano": "Verbatim transcription with automatic detection in 14 languages"
       },
       "diarization": {
         "segmentation": "Speech boundary detection for speaker diarization",
@@ -2241,7 +2244,8 @@
         "small": "Better quality, slower",
         "medium": "High quality",
         "large": "Best quality, slowest",
-        "turbo": "Fast with good quality"
+        "turbo": "Fast with good quality",
+        "turboQ5": "Compact multilingual transcription"
       },
       "transcription": {
         "openai_gpt_transcribe": "Newest, most accurate transcription",
@@ -2317,9 +2321,9 @@
         "vertex_gemini_2_5_pro": "Advanced reasoning via Vertex"
       },
       "local": {
-        "qwen_qwen3_5_9b_q4_k_m": "Powerful hybrid model",
-        "qwen_qwen3_5_4b_q4_k_m": "Balanced Qwen3.5 for general use",
-        "qwen_qwen3_5_2b_q4_k_m": "Small Qwen3.5 for quick tasks",
+        "qwen_qwen3_5_9b_q4_k_m": "Long notes, summaries and chat",
+        "qwen_qwen3_5_4b_q4_k_m": "Multilingual editing and translation",
+        "qwen_qwen3_5_2b_q4_k_m": "Short dictation and everyday edits",
         "qwen_qwen3_8b_q4_k_m": "Latest Qwen3 with thinking mode support",
         "qwen_qwen3_8b_q5_k_m": "Higher quality Qwen3 with thinking mode",
         "qwen_qwen3_4b_q4_k_m": "Compact Qwen3 with reasoning capabilities",
@@ -2342,16 +2346,19 @@
         "gemma_gemma_4_26b_a4b_it_q4_k_m": "Google's MoE Gemma 4, fast with 4B active params",
         "gemma_gemma_4_26b_a4b_it_qat_q4_0": "Google's official QAT MoE build, smaller with quality preserved",
         "gemma_gemma_4_e4b_it_q4_k_m": "Google's latest multimodal, strong reasoning",
-        "gemma_gemma_4_e4b_it_qat_q4_0": "Google's official QAT build, strong reasoning, smaller size",
+        "gemma_gemma_4_e4b_it_qat_q4_0": "Multilingual editing and translation",
         "gemma_gemma_4_e2b_it_q4_k_m": "Google's compact Gemma 4, fast and efficient",
         "gemma_gemma_4_e2b_it_qat_q4_0": "Google's official compact QAT build, quality preserved",
         "gemma_gemma_3_12b_it_q4_k_m": "Google's mid-range model, strong reasoning",
         "gemma_gemma_3_1b_it_q4_k_m": "Ultra-fast Google model, best for short dictation cleanup",
-        "liquidai_lfm2_5_1_2b_instruct_q4_k_m": "Liquid AI's efficient on-device model, excellent instruction following",
+        "liquidai_lfm2_5_1_2b_instruct_q4_k_m": "Lightweight option for short edits",
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "Liquid AI's MoE, high quality with only 1.5B active params",
         "liquidai_lfm2_2_6b_q4_k_m": "Balanced LFM2 for higher quality cleanup",
         "liquidai_lfm2_5_350m_q8_0": "Ultra-light model for fast dictation cleanup",
-        "liquidai_lfm2_5_230m_q8_0": "Tiny model, instant cleanup on modest hardware"
+        "liquidai_lfm2_5_230m_q8_0": "Tiny model, instant cleanup on modest hardware",
+        "muesli": "English dictation cleanup only. Uses a fixed prompt.",
+        "gemma12": "Long notes, summaries and chat",
+        "liquid26": "Compact model for everyday writing"
       }
     },
     "errors": {
@@ -3937,7 +3944,30 @@
     "loginFailed": "Sign-in could not be completed.",
     "signedInStored": "Signed in to ChatGPT on this device. Check ChatGPT status to see the account and remaining usage.",
     "checkStatus": "Check ChatGPT status",
-    "checkStatusTitle": "Starts the Codex app, which asks ChatGPT (via the Codex app) for your sign-in and remaining usage. The first check after Loqui starts also asks GitHub to confirm the Codex app is an official release. Loqui sends no saved key."
+    "checkStatusTitle": "Starts the Codex app, which asks ChatGPT (via the Codex app) for your sign-in and remaining usage. The first check after Loqui starts also asks GitHub to confirm the Codex app is an official release. Loqui sends no saved key.",
+    "diagnostics": {
+      "run": "Run CLI diagnostics",
+      "running": "Checking CLI…",
+      "title": "Checks the local Codex CLI version without signing in or contacting GitHub.",
+      "compatible": "This version is compatible. Select “{{checkStatus}}” to verify the release and check sign-in.",
+      "missing": "Loqui couldn’t find Codex CLI. If it works in Terminal, choose the installed codex file below.",
+      "launcher": "Loqui found a launcher but couldn’t locate the native Codex CLI. Check the installation or reinstall the official CLI.",
+      "permissions": "Loqui can’t run this file. Check its permissions or reinstall the official CLI.",
+      "version": "Install an official stable Codex CLI release {{minimumVersion}} or newer and try again.",
+      "timeout": "The version check timed out. Check that the CLI responds in Terminal and try again.",
+      "failed": "The local check failed. Confirm that Codex CLI runs on this device and try again.",
+      "terminal": "Compare in Terminal",
+      "searched": "Checked {{sources}}",
+      "copy": "Copy report",
+      "privacy": "Excludes personal paths and account details.",
+      "copyFailed": "Couldn’t copy the report. Try again.",
+      "choose": "Choose Codex CLI…",
+      "automatic": "Use automatic detection",
+      "manual": "Saved location",
+      "invalid": "Choose the codex executable or its official launcher. The previous setting is unchanged.",
+      "busy": "Codex is busy or the connection changed. Wait for current tasks to finish and try again.",
+      "saveFailed": "Loqui couldn’t save the CLI location. Check your file permissions and try again."
+    }
   },
   "personal": {
     "onboarding": "Set up permissions, speech recognition, text models, and shortcuts. Your notes stay on this device. Models download only when you choose them.",
@@ -4263,10 +4293,10 @@
     "quality": "Quality",
     "memory": "Memory use",
     "meter": "{{label}} {{value}} of 5",
-    "estimate": "Meters are estimates from file size unless measured. Nothing is uploaded.",
-    "context": "{{k}}k context",
+    "estimate": "Memory use is estimated from file size. Nothing is uploaded.",
+    "context": "{{k}}K context limit",
     "tight": "Tight on this device",
-    "tooLarge": "Too large for this device: needs about {{needs}}, this device has {{total}}",
+    "tooLarge": "May run out of memory (about {{needs}} needed, {{total}} installed)",
     "notDownloaded": "Not downloaded yet",
     "download": "Download",
     "downloadNamed": "Download {{name}}",
@@ -4276,7 +4306,12 @@
     "inUseBy": "In use by",
     "showAll_one": "Show all {{count}}",
     "showAll_other": "Show all {{count}}",
-    "showFewer": "Show fewer"
+    "showFewer": "Show fewer",
+    "forDevice": "Recommended for your device",
+    "browseAll": "Browse all models",
+    "effective": "Up to {{k}}K on this device",
+    "transfer": "{{size}} download",
+    "onDisk": "{{size}} on disk"
   },
   "storage": {
     "title": "Storage",
@@ -4680,6 +4715,10 @@
         "liveMultilingual": {
           "name": "Live, more languages",
           "description": "Words appear as you speak, in 15 languages including Japanese, Arabic and Hindi."
+        },
+        "whisper": {
+          "name": "Compact multilingual transcription",
+          "description": "Recognizes speech on this device and detects the spoken language automatically."
         }
       }
     },
@@ -4808,7 +4847,7 @@
         "readyNetwork": "Cleanup is on with {{name}} at {{provider}}.",
         "needsKey": "Add your {{provider}} key in Settings to turn cleanup on. Until then, your words stay as you said them.",
         "needsConnection": "Connect ChatGPT above to turn cleanup on. Until then, your words stay as you said them.",
-        "needsModel": "The local cleanup model isn't on this device yet. Download it in Settings, Language Models (1.3 GB).",
+        "needsModel": "The local cleanup model isn't on this device yet. Download it in Settings, Language Models (1.4 GB).",
         "unreachable": "Loqui can't reach {{provider}} right now. Your words are kept as you said them.",
         "modelSetup": "ChatGPT is connected. List its models to choose one for cleanup.",
         "review": "Review this change, then choose Apply."

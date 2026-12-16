@@ -769,6 +769,7 @@ export interface LlamaVulkanDownloadProgress {
 }
 
 interface LocalLLMModelStatus extends ModelDefinition {
+  contextCeiling?: number;
   imported?: boolean;
   architecture?: string;
   loadStatus?: "untested" | "ready" | "failed";
@@ -827,6 +828,7 @@ interface ConversationPreview {
 }
 
 export interface SystemProfile {
+  sherpaSupported?: boolean;
   locales: string[]; // OS preferred languages, deduped, max 8
   totalMemoryBytes: number | null; // Composed from Plan 03's getTotalMemory in the renderer
   freeDiskBytes: number | null; // Advisory free space where models are stored
@@ -1694,7 +1696,7 @@ declare global {
       getParakeetDiagnostics: () => Promise<ParakeetDiagnosticsResult>;
 
       // Local AI model management
-      modelGetAll: () => Promise<LocalLLMModelStatus[]>;
+      modelGetAll: (includeContext?: boolean) => Promise<LocalLLMModelStatus[]>;
       modelGetActiveDownloads: () => Promise<LocalModelDownloadStatus[]>;
       modelCheck: (modelId: string) => Promise<boolean>;
       modelDownload: (modelId: string) => Promise<{

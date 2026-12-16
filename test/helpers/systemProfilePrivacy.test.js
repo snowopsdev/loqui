@@ -110,6 +110,7 @@ function fixture({ smi = "missing", wmiError = false, onProbe = () => {} } = {})
     "../helpers/debugLogger": logger,
   });
   const profile = load("src/helpers/systemProfile.js", {
+    "./parakeetCapability": require("../../src/helpers/parakeetCapability"),
     path: path.win32,
     "fs/promises": { statfs: async () => ({ bavail: 10, bsize: 4096 }) },
   });

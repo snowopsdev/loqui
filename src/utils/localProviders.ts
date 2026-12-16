@@ -8,6 +8,9 @@ export interface RegistryLocalModel {
   name: string;
   size: string;
   sizeBytes: number;
+  draftSizeBytes?: number;
+  cleanupOnly?: boolean;
+  supportedLanguages?: string[];
   description: string;
   descriptionKey?: string;
   hfRepo?: string;
@@ -32,6 +35,8 @@ export function toLocalProviders(providers: readonly RegistryLocalProvider[]): L
       name: model.name,
       size: model.size,
       sizeBytes: model.sizeBytes,
+      ...(model.draftSizeBytes && { draftSizeBytes: model.draftSizeBytes }),
+      ...(model.cleanupOnly && { cleanupOnly: true, supportedLanguages: model.supportedLanguages }),
       description: model.description,
       descriptionKey: model.descriptionKey,
       specUrl: model.hfRepo ? `https://huggingface.co/${model.hfRepo}` : undefined,

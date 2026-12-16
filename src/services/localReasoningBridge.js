@@ -33,6 +33,8 @@ class LocalReasoningService {
 
     try {
       const inferenceConfig = {
+        inferenceScope: config.inferenceScope,
+        language: config.cleanupContext?.language ?? config.language,
         maxTokens: config.maxTokens ?? this.calculateMaxTokens(text.length),
         temperature: config.temperature ?? 0.7,
         topK: config.topK ?? 40,

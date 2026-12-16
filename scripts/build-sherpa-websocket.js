@@ -31,9 +31,13 @@ const ROOT = path.join(__dirname, "..");
 const SOURCE_COMMIT = "11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf";
 const SOURCE_URL = `https://github.com/k2-fsa/sherpa-onnx/archive/${SOURCE_COMMIT}.tar.gz`;
 // Applied in this order.
-const PATCH_PATHS = ["sherpa-onnx-loopback.patch", "sherpa-onnx-unix-socket.patch"].map((name) =>
-  path.join(ROOT, "resources", "patches", name)
-);
+const PATCH_PATHS = [
+  "sherpa-onnx-loopback.patch",
+  "sherpa-onnx-unix-socket.patch",
+  // Backport only the four runtime files from k2-fsa/sherpa-onnx#4481
+  // (6c0b71b67a56dfde0ceb08e41789e66419818583). Keeps the pinned ONNX ABI.
+  "sherpa-onnx-cohere-nano.patch",
+].map((name) => path.join(ROOT, "resources", "patches", name));
 const CACHE_DIR = path.join(ROOT, ".cache", "sherpa-websocket");
 const SUPPORTED_TARGETS = ["linux-x64", "darwin-arm64"];
 const SERVERS = [

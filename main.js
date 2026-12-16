@@ -484,6 +484,16 @@ function initializeCoreManagers() {
       };
     },
     openExternal: (url) => shell.openExternal(url),
+    pickCodexCli: async (sender) => {
+      const parent = BrowserWindow.fromWebContents(sender);
+      if (!parent || parent.isDestroyed()) return null;
+      const result = await dialog.showOpenDialog(parent, {
+        title: "Codex CLI",
+        properties: ["openFile", "showHiddenFiles", "dontAddToRecent"],
+      });
+      if (result.canceled || sender.isDestroyed()) return null;
+      return result.filePaths[0] || null;
+    },
   });
   updateManager = require("./src/helpers/updateIPC").attachUpdateIPC({
     app,

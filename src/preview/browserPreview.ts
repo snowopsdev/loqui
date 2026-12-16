@@ -168,6 +168,9 @@ function createBrowserPreviewAPI(
     describeModels: async () => {
       throw new Error("unavailable");
     },
+    codexDiagnostics: unavailable,
+    codexChooseCli: unavailable,
+    codexResetCli: unavailable,
     codexStatus: setup.cleanupChecks.codexStatus,
     codexLogin: unavailable,
     codexCancelLogin: unavailable,

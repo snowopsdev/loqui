@@ -124,7 +124,11 @@ function describeModels(
   for (const input of Object.values(llm)) {
     if (!input.model) continue;
     const local = getLocalModel(input.model);
-    if (local) models[`llm:${input.model}`] = { name: local.name, sizeBytes: local.sizeBytes };
+    if (local)
+      models[`llm:${input.model}`] = {
+        name: local.name,
+        sizeBytes: local.sizeBytes + (local.draftSizeBytes ?? 0),
+      };
     const cloud = input.provider ? getCloudModel(input.model, input.provider) : undefined;
     if (cloud) models[`cloud:${input.provider}:${input.model}`] = { name: cloud.name };
   }

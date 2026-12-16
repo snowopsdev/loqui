@@ -1,7 +1,9 @@
-// Pure helpers for model cartridges (SET-R4 B). Tiers are estimates from file
-// size unless the registry carries curated speedTier/qualityTier.
+// Only memory is estimated from file size.
 
 export interface CartridgeModel {
+  description?: string;
+  contextCeiling?: number;
+  downloadBytes?: number;
   id: string;
   name: string;
   sizeBytes?: number;
@@ -33,11 +35,9 @@ const bucket = (bytes: number, edges: number[]) => {
 export function estimateTiers(m: Pick<CartridgeModel, "sizeBytes" | "speedTier" | "qualityTier">) {
   const size = m.sizeBytes;
   const memory = size ? bucket(size, [1.5, 3, 5, 8]) : null;
-  const sizeSpeed = size ? 6 - bucket(size, [1, 2, 4, 8]) : null;
-  const sizeQuality = size ? Math.min(5, bucket(size, [1, 2, 4, 8]) + 1) : null;
   return {
-    speed: m.speedTier ?? sizeSpeed,
-    quality: m.qualityTier ?? sizeQuality,
+    speed: m.speedTier ?? null,
+    quality: m.qualityTier ?? null,
     memory,
     // Memory is always size-derived when shown, even with curated speed/quality.
     // Without a size, no size-derived meter is visible.
@@ -83,6 +83,7 @@ export function visibleModels<T extends Pick<CartridgeModel, "id">>(
 }
 
 export interface LocalModelFacts {
+  draftSizeBytes?: number;
   id: string;
   name: string;
   sizeBytes?: number;
@@ -93,6 +94,9 @@ export interface LocalModelFacts {
 }
 
 export interface CartridgeState {
+  description?: string;
+  contextCeiling?: number;
+  downloadBytes?: number;
   downloaded: boolean;
   downloading: boolean;
   cancelling?: boolean;
@@ -112,7 +116,10 @@ export function cartridgeFromLocalModel(
   return {
     id: model.id,
     name: model.name,
-    sizeBytes: model.sizeBytes,
+    sizeBytes: model.sizeBytes ? model.sizeBytes + (model.draftSizeBytes ?? 0) : undefined,
+    ...(state.downloadBytes && { downloadBytes: state.downloadBytes }),
+    ...(state.description && { description: state.description }),
+    ...(state.contextCeiling && { contextCeiling: state.contextCeiling }),
     contextLength: model.contextLength,
     recommended: model.recommended,
     speedTier: model.speedTier,

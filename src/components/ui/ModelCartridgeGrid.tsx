@@ -21,6 +21,7 @@ const COLUMNS = 2;
 
 export interface ModelCartridgeGridProps {
   label: string;
+  preserveOrder?: boolean;
   models: CartridgeModel[];
   selectedId: string;
   totalMemoryBytes: number | null;
@@ -58,7 +59,7 @@ export function ModelCartridgeGrid(props: ModelCartridgeGridProps) {
   // null = nothing inside the grid has focus; the checked card is the tab stop.
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const radios = useRef<(HTMLDivElement | null)[]>([]);
-  const sorted = sortForDisplay(props.models);
+  const sorted = props.preserveOrder ? props.models : sortForDisplay(props.models);
   const shown = visibleModels(sorted, props.selectedId, expanded);
   const checkedIndex = shown.findIndex((m) => m.id === props.selectedId);
   const anchor = checkedIndex >= 0 ? checkedIndex : 0;
@@ -138,7 +139,7 @@ export function ModelCartridgeGrid(props: ModelCartridgeGridProps) {
                 }}
                 className="cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span id={nameId} className="text-sm font-semibold text-foreground">
                     {m.name}
                   </span>
@@ -148,7 +149,10 @@ export function ModelCartridgeGrid(props: ModelCartridgeGridProps) {
                     </span>
                   )}
                 </div>
-                <div className="mt-2 grid grid-cols-[82px_1fr] items-center gap-x-2 gap-y-1">
+                {m.description && (
+                  <p className="mt-1 text-xs text-muted-foreground">{m.description}</p>
+                )}
+                <div className="mt-2 grid grid-cols-[minmax(0,auto)_1fr] items-center gap-x-2 gap-y-1">
                   {tiers.speed !== null && (
                     <Pips label={t("cartridge.speed")} value={tiers.speed} />
                   )}
@@ -161,7 +165,17 @@ export function ModelCartridgeGrid(props: ModelCartridgeGridProps) {
                 </div>
                 <p id={factsId} className="mt-2 text-[11px] text-muted-foreground">
                   {[
-                    m.sizeBytes ? formatDecimalBytes(m.sizeBytes) : null,
+                    m.downloadBytes && !m.isDownloaded
+                      ? t("cartridge.transfer", { size: formatDecimalBytes(m.downloadBytes) })
+                      : null,
+                    m.sizeBytes
+                      ? m.downloadBytes
+                        ? t("cartridge.onDisk", { size: formatDecimalBytes(m.sizeBytes) })
+                        : formatDecimalBytes(m.sizeBytes)
+                      : null,
+                    m.contextCeiling
+                      ? t("cartridge.effective", { k: Math.floor(m.contextCeiling / 1024) })
+                      : null,
                     m.contextLength
                       ? t("cartridge.context", { k: Math.round(m.contextLength / 1024) })
                       : null,
@@ -240,7 +254,6 @@ export function ModelCartridgeGrid(props: ModelCartridgeGridProps) {
                     variant={m.recommended ? "default" : "outline"}
                     tabIndex={stop}
                     data-model-action={m.id}
-                    disabled={tooLarge}
                     onFocus={onFocus}
                     onKeyDown={(event) => move(event, i)}
                     onClick={() => props.onDownload(m.id)}

@@ -851,12 +851,14 @@ class LlamaServerManager {
       payload.chat_template_kwargs = { enable_thinking: false };
     }
 
-    const templated = await this._requestJson(
-      "/apply-template",
-      payload,
-      PREFLIGHT_TIMEOUT_MS,
-      options.execution
-    );
+    const templated = options.rawPrompt
+      ? { prompt: options.rawPrompt }
+      : await this._requestJson(
+          "/apply-template",
+          payload,
+          PREFLIGHT_TIMEOUT_MS,
+          options.execution
+        );
     if (typeof templated?.prompt !== "string") return null;
 
     options.execution?.assertLive();
@@ -878,8 +880,13 @@ class LlamaServerManager {
 
     this.clearIdleTimer();
 
+    const { rawPrompt } = options;
     const requestBody = {
-      messages,
+      ...(rawPrompt ? { prompt: rawPrompt, stop: ["<|im_end|>"] } : { messages }),
+      ...(options.sampling && {
+        top_k: options.sampling.top_k,
+        repeat_penalty: options.sampling.repeat_penalty,
+      }),
       temperature: options.temperature ?? 0.7,
       max_tokens: options.max_tokens ?? 512,
       stream: false,
@@ -888,7 +895,7 @@ class LlamaServerManager {
     // Without this, Qwen chat templates think into `reasoning_content` first
     // and can spend the whole budget there. Non-Qwen templates ignore it.
     const suppressThinking = options.disableThinking !== false;
-    if (suppressThinking) {
+    if (suppressThinking && !rawPrompt) {
       requestBody.chat_template_kwargs = { enable_thinking: false };
     }
 
@@ -900,7 +907,7 @@ class LlamaServerManager {
       const req = http.request(
         {
           ...target,
-          path: "/v1/chat/completions",
+          path: rawPrompt ? "/v1/completions" : "/v1/chat/completions",
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -928,7 +935,7 @@ class LlamaServerManager {
             try {
               const response = JSON.parse(data);
               const choice = response.choices?.[0];
-              const message = choice?.message;
+              const message = rawPrompt ? { content: choice?.text } : choice?.message;
               const truncated = ["length", "max_tokens"].includes(choice?.finish_reason);
               // A cut-off reply with no content spent its whole budget reasoning
               // (#2187): there is no answer to return, whichever field the

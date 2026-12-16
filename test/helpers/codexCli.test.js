@@ -377,3 +377,61 @@ test("missing and non-executable CLI paths retain distinct errors", async (t) =>
     code: "EACCES",
   });
 });
+
+test("desktop discovery includes standalone, package manager and versioned Node installs", async (t) => {
+  const { codexLocations } = require("../../src/helpers/codexDiscovery");
+  const { dir } = await fixture(t);
+  const env = {
+    PATH: "/gui:.:/gui",
+    NVM_DIR: path.join(dir, "custom nvm"),
+    NPM_CONFIG_PREFIX: path.join(dir, "prefix"),
+  };
+  const installs = [
+    "custom nvm/versions/node/v22.9.0/bin",
+    "custom nvm/versions/node/v22.11.0/bin",
+    "Library/Application Support/fnm/node-versions/v24.0.0/installation/bin",
+    ".local/share/mise/installs/node/24.0.1/bin",
+    ".asdf/installs/nodejs/22.3.0/bin",
+  ];
+  for (const install of installs) await fs.mkdir(path.join(dir, install), { recursive: true });
+  const { locations, searchPath } = await codexLocations(env, dir, "darwin");
+  const directories = [...locations.keys()];
+  assert.doesNotMatch(searchPath, /\.codex|node-versions|custom nvm/);
+  assert.equal(directories[0], "/gui");
+  assert.ok(!directories.includes("."));
+  for (const install of [
+    ...installs,
+    "prefix/bin",
+    ".codex/packages/standalone/current/bin",
+    ".bun/bin",
+    "Library/pnpm/bin",
+  ])
+    assert.ok(directories.includes(path.join(dir, install)), install);
+  assert.ok(
+    directories.indexOf(path.join(dir, installs[1])) <
+      directories.indexOf(path.join(dir, installs[0]))
+  );
+  assert.ok(directories.includes("/opt/homebrew/bin"));
+  const { locations: linux } = await codexLocations(env, dir, "linux");
+  assert.equal(linux.get("/usr/lib/openai-codex/bin"), "openai-codex");
+  assert.equal(linux.get(path.join(dir, ".local/share/pnpm")), "pnpm");
+});
+
+test("a native mise shim resolves to the CLI even if mise is missing from GUI PATH", async (t) => {
+  const { dir, options } = await fixture(t);
+  const mise = path.join(dir, "mise");
+  const shims = path.join(dir, "shims");
+  await fs.mkdir(shims);
+  await fs.writeFile(mise, binary, { mode: 0o755 });
+  await fs.symlink(mise, path.join(shims, "codex"));
+  const resolved = await resolveCodexExecutable({
+    env: { PATH: shims },
+    runFile: async (file, args, opts) => {
+      assert.equal(file, mise);
+      assert.deepEqual(args, ["which", "codex"]);
+      assert.equal(opts.env.MISE_OFFLINE, "1");
+      return { stdout: options.executable };
+    },
+  });
+  assert.equal(resolved, options.executable);
+});

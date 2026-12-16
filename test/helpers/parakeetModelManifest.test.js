@@ -65,6 +65,9 @@ function setup(t, options = {}) {
       }
     },
     "./downloadUtils": {
+      async sha256File() {
+        return options.corrupt ? "0".repeat(64) : info.sha256;
+      },
       async downloadFile(url, target, { signal }) {
         if (options.downloadAbort) throw options.downloadAbort;
         calls.downloads.push(url);
@@ -390,3 +393,13 @@ for (const archiveStat of [18, null, 0]) {
     assert.equal(h.manager.currentDownloadProcess, null);
   });
 }
+
+test("a full-size cached archive with the wrong SHA-256 is replaced before extraction", async (t) => {
+  const h = setup(t, { corrupt: true });
+  const archive = path.join(h.root, `${MODEL}.tar.bz2`);
+  fs.writeFileSync(archive, "");
+  fs.truncateSync(archive, info.expectedSizeBytes);
+  await h.manager.downloadParakeetModel(MODEL);
+  assert.deepEqual(h.calls.downloads, [info.downloadUrl]);
+  assert.deepEqual(h.calls.events.slice(0, 2), ["downloaded", "extracted"]);
+});

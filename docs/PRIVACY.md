@@ -48,6 +48,10 @@ Settings windows never hold a saved credential. They learn only whether a slot i
 
 Codex authentication is separate from provider API keys. Loqui starts `codex app-server` with its own profile and file-based Codex credential storage; it does not copy an existing CLI session. Treat the entire Codex profile as sensitive.
 
+**Run CLI diagnostics** searches for installed Codex executables and checks the native CLI with `--version` in a temporary profile. It can ask mise or Volta for the CLI location with `which codex`. The check skips GitHub release verification, account lookup and sign-in. The path is visible locally. **Copy report** writes the platform, architecture, version, minimum version, search locations by category and result to your clipboard. It excludes personal paths, account details, credentials and raw command output. Loqui does not send this report.
+
+**Choose Codex CLI…** uses the system file picker and the same local version check. Loqui stores the chosen path in `codex-cli.json` in the Loqui profile. Both the selected path and the resolved executable path stay out of copied reports. **Use automatic detection** or a device reset clears the preference without deleting the executable. Manual selection keeps official release verification in place before starting the server.
+
 `LOQUI_CACHE_ROOT` explicitly selects another model-cache location. Unpackaged development/test runs can use `LOQUI_PROFILE_DIR` to select a separate profile. These overrides do not migrate another application's data. Beta and stable Loqui releases share the production profile. Loqui does not import, move, or delete OpenWhispr or Whispr Personal data.
 
 Uninstalling the application may leave its profile, model cache, compiled shader caches, and OS credential entries. Review what you need to retain before deleting any of them; local deletion does not remove independent backups or copies already sent to a provider.

@@ -5,6 +5,7 @@ const debugLogger = require("./debugLogger");
 const { extractTarBz2InJs, runSystemTar } = require("./systemTar");
 const {
   downloadFile,
+  sha256File,
   fetchJson,
   createDownloadSignal,
   createDownloadInProgressError,
@@ -27,6 +28,8 @@ function getParakeetModelConfig(modelName) {
   if (!modelInfo) return null;
   return {
     url: modelInfo.downloadUrl,
+    sha256: modelInfo.sha256,
+    installedSize: modelInfo.sizeMb * 1_000_000,
     manifestUrl: modelInfo.manifestUrl,
     size: modelInfo.expectedSizeBytes || modelInfo.sizeMb * 1_000_000,
     expectedSizeBytes: modelInfo.expectedSizeBytes,
@@ -70,15 +73,14 @@ class ParakeetManager {
     return this.serverManager.isModelDownloaded(modelName);
   }
 
-  // Cohere models keep their weights in encoder.int8.onnx.data; transducers in
-  // encoder.int8.onnx. Used as the reported on-disk size of a model.
   _getModelWeightsSize(modelDir) {
-    for (const file of ["encoder.int8.onnx.data", "encoder.int8.onnx"]) {
+    return getRequiredModelFiles(path.basename(modelDir)).reduce((total, file) => {
       try {
-        return fs.statSync(path.join(modelDir, file)).size;
-      } catch {}
-    }
-    return 0;
+        return total + fs.statSync(path.join(modelDir, file)).size;
+      } catch {
+        return total;
+      }
+    }, 0);
   }
 
   async initializeAtStartup(settings = {}) {
@@ -353,10 +355,11 @@ class ParakeetManager {
     try {
       await fsPromises.mkdir(modelsDir, { recursive: true });
 
-      const spaceCheck = await checkDiskSpace(modelsDir, modelConfig.size * 2.5);
+      const requiredBytes = Math.ceil((modelConfig.size + modelConfig.installedSize) * 1.1);
+      const spaceCheck = await checkDiskSpace(modelsDir, requiredBytes);
       if (!spaceCheck.ok) {
         throw new Error(
-          `Not enough disk space to download and extract model. Need ~${Math.round((modelConfig.size * 2.5) / 1_000_000)}MB, ` +
+          `Not enough disk space to download and extract model. Need ~${Math.round(requiredBytes / 1_000_000)}MB, ` +
             `only ${Math.round(spaceCheck.availableBytes / 1_000_000)}MB available.`
         );
       }
@@ -364,8 +367,11 @@ class ParakeetManager {
       let archiveReady = false;
       try {
         const stats = await fsPromises.stat(archivePath);
-        // A visibly truncated leftover would just fail extraction forever.
-        if (stats.size >= modelConfig.size * 0.9) {
+        // A retry must enforce the same pin as a fresh download.
+        if (
+          stats.size === modelConfig.size &&
+          (await sha256File(archivePath)) === modelConfig.sha256
+        ) {
           archiveReady = true;
           debugLogger.info("Reusing existing archive from previous attempt", {
             archivePath,
@@ -376,8 +382,13 @@ class ParakeetManager {
         }
       } catch {}
 
+      // A cancel can arrive while hashing a cached archive.
+      if (signal.aborted)
+        throw Object.assign(new Error("Download cancelled"), { isAbort: true, keptBytes: 0 });
       if (!archiveReady) {
         await downloadFile(modelConfig.url, archivePath, {
+          expectedSize: modelConfig.size,
+          sha256: modelConfig.sha256,
           timeout: 600000,
           signal,
           onProgress: (downloadedBytes, totalBytes) => {

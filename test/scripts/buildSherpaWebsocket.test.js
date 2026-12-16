@@ -119,7 +119,7 @@ test("the patch moves both pinned listeners to 127.0.0.1 and announces it", () =
 test("the Unix socket patch, applied second, adds --unix-socket and keeps loopback the default", () => {
   assert.deepEqual(
     PATCH_PATHS.map((file) => path.basename(file)),
-    ["sherpa-onnx-loopback.patch", "sherpa-onnx-unix-socket.patch"]
+    ["sherpa-onnx-loopback.patch", "sherpa-onnx-unix-socket.patch", "sherpa-onnx-cohere-nano.patch"]
   );
   const patch = fs.readFileSync(PATCH_PATHS[1], "utf8");
   for (const server of ["offline", "online"]) {

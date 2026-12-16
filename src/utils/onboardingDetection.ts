@@ -3,11 +3,14 @@ import {
   DEFAULT_ONBOARDING_SPEECH_MODEL_ID,
   ONBOARDING_SPEECH_MODELS,
   supportsSpeechLanguage,
+  availableVoices,
+  WHISPER_FALLBACK,
 } from "./onboardingSpeechModels";
 
 // Detection uses OS language preferences and advisory disk space only. It never
 // listens to speech or infers a language from the user's voice.
-export type VoiceOutcome = "fastEnglish" | "manyLanguages" | "liveCaptions" | "liveMultilingual";
+export type VoiceOutcome =
+  "fastEnglish" | "manyLanguages" | "liveCaptions" | "liveMultilingual" | "whisper";
 
 export type VoiceReason =
   | { kind: "english" }
@@ -23,10 +26,8 @@ export interface VoicePick {
   disk: { neededBytes: number; freeBytes: number } | null;
 }
 
-/** parakeet.js needs size × 2.5 available to download and extract. */
-export const DISK_HEADROOM = 2.5;
-
 const OUTCOME_BY_MODEL: Record<string, VoiceOutcome> = {
+  [WHISPER_FALLBACK]: "whisper",
   "parakeet-unified-en-0.6b": "fastEnglish",
   "orukeet-v0.1.0": "manyLanguages",
   "parakeet-tdt-0.6b-v3": "manyLanguages",
@@ -40,7 +41,7 @@ export function outcomeFor(modelId: string): VoiceOutcome | null {
 
 export function modelDownloadBytes(modelId: string): number | null {
   const model = ONBOARDING_SPEECH_MODELS.find((entry) => entry.id === modelId);
-  return model ? Math.round(model.sizeMb * 1_000_000) : null;
+  return model ? (model.expectedSizeBytes ?? Math.round(model.sizeMb * 1_000_000)) : null;
 }
 
 export function baseLanguages(locales: readonly string[]): string[] {
@@ -55,39 +56,47 @@ export function baseLanguages(locales: readonly string[]): string[] {
 const supportsAll = (modelId: string, languages: readonly string[]) =>
   languages.every((language) => supportsSpeechLanguage(modelId, language));
 
-function chooseModel(languages: readonly string[]): {
+function chooseModel(
+  languages: readonly string[],
+  sherpaSupported = true
+): {
   modelId: string | null;
   reason: VoiceReason;
 } {
+  const voices = availableVoices(sherpaSupported);
   const supported = languages.filter((language) =>
-    ONBOARDING_SPEECH_MODELS.some((model) => supportsSpeechLanguage(model.id, language))
+    voices.some((model) => supportsSpeechLanguage(model.id, language))
   );
   if (supported.length === 0)
     return { modelId: null, reason: { kind: "unsupported", language: languages[0] } };
-  if (supported.every((language) => language === "en")) {
+  if (sherpaSupported && supported.every((language) => language === "en")) {
     return { modelId: DEFAULT_ONBOARDING_SPEECH_MODEL_ID, reason: { kind: "english" } };
   }
 
-  const allLanguages =
-    ONBOARDING_SPEECH_MODELS.find(
-      (model) => model.runtime !== "online" && supportsAll(model.id, supported)
-    ) ?? ONBOARDING_SPEECH_MODELS.find((model) => supportsAll(model.id, supported));
+  const allLanguages = voices.find((model) => supportsAll(model.id, supported));
   if (allLanguages && supported.length > 1) {
     return { modelId: allLanguages.id, reason: { kind: "multilingual", languages: supported } };
   }
 
   const primary = supported[0];
   const primaryModel =
-    allLanguages ??
-    ONBOARDING_SPEECH_MODELS.find((model) => supportsSpeechLanguage(model.id, primary));
+    allLanguages ?? voices.find((model) => supportsSpeechLanguage(model.id, primary));
   return { modelId: primaryModel?.id ?? null, reason: { kind: "language", language: primary } };
 }
 
-export function detectVoice(profile: Pick<SystemProfile, "locales" | "freeDiskBytes">): VoicePick {
+export function detectVoice(
+  profile: Pick<SystemProfile, "locales" | "freeDiskBytes" | "sherpaSupported">
+): VoicePick {
   const detectedLanguages = baseLanguages(profile.locales);
-  const { modelId, reason } = chooseModel(detectedLanguages);
+  const { modelId, reason } = chooseModel(detectedLanguages, profile.sherpaSupported);
   const size = modelId ? modelDownloadBytes(modelId) : null;
-  const neededBytes = size === null ? null : Math.round(size * DISK_HEADROOM);
+  const model = ONBOARDING_SPEECH_MODELS.find((entry) => entry.id === modelId);
+  const neededBytes =
+    !model || size === null
+      ? null
+      : model.id === WHISPER_FALLBACK
+        ? Math.ceil(size * 1.2)
+        : Math.ceil((size + model.sizeMb * 1_000_000) * 1.1);
   const freeBytes = profile.freeDiskBytes;
   return {
     modelId,
@@ -121,16 +130,16 @@ export function voiceSupportsAll(modelId: string, languages: readonly string[]):
   );
 }
 
-/** Keep a compatible voice, otherwise select the first offline-compatible catalog voice. */
+/** Keep a compatible voice, otherwise prefer compatible sherpa voices before Whisper. */
 export function reconcileVoice(
   modelId: string | null,
-  languages: readonly string[]
+  languages: readonly string[],
+  sherpaSupported = true
 ): { modelId: string | null; changed: boolean } {
-  if (modelId && voiceSupportsAll(modelId, languages)) return { modelId, changed: false };
-  const replacement =
-    ONBOARDING_SPEECH_MODELS.find(
-      (model) => model.runtime !== "online" && voiceSupportsAll(model.id, languages)
-    ) ?? ONBOARDING_SPEECH_MODELS.find((model) => voiceSupportsAll(model.id, languages));
+  const voices = availableVoices(sherpaSupported);
+  if (modelId && voices.some((v) => v.id === modelId) && voiceSupportsAll(modelId, languages))
+    return { modelId, changed: false };
+  const replacement = voices.find((model) => voiceSupportsAll(model.id, languages));
   const nextModelId = replacement?.id ?? null;
   return { modelId: nextModelId, changed: nextModelId !== modelId };
 }

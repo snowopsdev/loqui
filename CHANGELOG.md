@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-beta.6 - 2026-12-17
+
+- Choose a ChatGPT model by name in setup or Settings. For dictation cleanup, go to Language Models → Dictation Cleanup → Cloud Providers, choose ChatGPT (Codex), then open Model. Loqui asks Codex for the models available to your signed-in account when you first open the list or refresh it.
+- Search Settings for ChatGPT, Codex, or the task you want to configure. Prompt Studio opens directly from search. Expand the signed-in account row to check usage or run CLI diagnostics.
+- Review cloud changes with Apply and Discard always in reach, including in smaller windows. OpenRouter now offers model search during setup.
+- This beta uses the existing Loqui profile. If you're updating from beta.4, it also includes the local model recommendations, Codex diagnostics, and dictation improvements described in the beta.5 notes.
+
 ## 0.1.0-beta.5 - 2026-12-16
 
 - If Codex works in your terminal but Loqui cannot find it, open the ChatGPT connection panel. Run CLI diagnostics, copy a report without personal paths or account details, or choose the installed Codex CLI. Loqui remembers your choice and still verifies the official release before connecting.

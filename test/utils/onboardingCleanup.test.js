@@ -42,11 +42,12 @@ function createChooser({ settings, bridge }) {
   let latest = 0;
   return {
     statuses,
-    async choose(choice) {
+    async choose(choice, codexModel) {
       const { applyCleanupChoice } = await load();
       const request = ++latest;
       return applyCleanupChoice({
         choice,
+        codexModel,
         settings,
         bridge,
         catalog,
@@ -228,6 +229,18 @@ test("Codex cleanup selects a model Codex lists instead of the local default", a
   assert.equal(settings.state.useCleanupModel, true);
   assert.equal(settings.state.provider, "codex");
   assert.equal(settings.state.model, "codex-fixture-a");
+});
+
+test("a stale explicit ChatGPT pick never falls back to the current account default", async () => {
+  const settings = createSettings({ model: "original" });
+  const chooser = createChooser({
+    settings,
+    bridge: { personalInference: { codexModelCatalog: async () => signedIn } },
+  });
+  await chooser.choose("codex", "previous-account-only");
+  assert.equal(settings.state.model, "original");
+  assert.equal(settings.state.useCleanupModel, false);
+  assert.equal(chooser.statuses.at(-1), "modelSetup");
 });
 
 test("a Codex model the account already serves is kept", async () => {

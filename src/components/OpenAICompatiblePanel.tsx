@@ -153,6 +153,15 @@ export default function OpenAICompatiblePanel({
   const current = listing && listing.identity === identity ? listing : null;
   const models = current?.kind === "done" ? current.models : [];
 
+  const modelList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // When discovery expands the list below the review bar, reveal the
+    // first results without moving keyboard focus or scrolling a hidden tab.
+    if (current?.kind === "done" && modelList.current?.getClientRects?.().length) {
+      modelList.current.scrollIntoView({ block: "nearest" });
+    }
+  }, [current]);
+
   // C1: the only discovery path. It runs on this click, against the committed
   // host, with the slot the button names (main resolves it, personalInference.js:286-301).
   const listModels = async () => {
@@ -261,7 +270,7 @@ export default function OpenAICompatiblePanel({
         )}
       </div>
 
-      <div className="space-y-2 pt-3">
+      <div ref={modelList} className="scroll-mb-2 space-y-2 pt-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-medium text-foreground">{t("reasoning.availableModels")}</h4>
           <Button

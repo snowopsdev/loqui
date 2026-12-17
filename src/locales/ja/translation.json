@@ -875,7 +875,10 @@
       "euOnly": "Corti のモデルは EU リージョンでのみ利用できます。"
     },
     "codex": {
-      "listModels": "ChatGPT のモデルを一覧表示（Codex アプリ経由）",
+      "listModels": "ChatGPT のモデルを表示",
+      "defaultModel": "デフォルト",
+      "noModels": "モデルが見つかりません。ChatGPT の状態を確認してから、もう一度お試しください。",
+      "unavailable": "このモデルは現在の一覧にありません。別のモデルを選ぶか、一覧を更新してください。",
       "listModelsTitle": "Codex アプリが ChatGPT へのログインを使ってモデルを問い合わせます。Loqui は保存済みキーを送信しません。"
     }
   },
@@ -1532,7 +1535,7 @@
         "providers": "クラウドプロバイダー",
         "local": "ローカル",
         "selfHosted": "セルフホスト",
-        "providersDesc": "自分のAPIキーを使用。",
+        "providersDesc": "ChatGPT のサブスクリプションまたはプロバイダーの API キーを使用します。",
         "localDesc": "このデバイス上で実行します。外部には何も送信されません。",
         "selfHostedDesc": "自前サーバーをネットワーク上に。",
         "enterprise": "エンタープライズ",
@@ -1925,7 +1928,7 @@
       "audioStorageUnavailable": "Loqui が音声フォルダーを読み取れなかったため、現在は保存済みの音声を表示または削除できません。"
     },
     "prompts": {
-      "description": "テキスト補正と指示検出を行う統合システムプロンプトの表示、カスタマイズ、テスト",
+      "description": "音声入力の補正指示を確認、編集、テストします。",
       "title": "プロンプトスタジオ"
     },
     "speechToText": {
@@ -3924,7 +3927,7 @@
     "connect": "ChatGPT を接続",
     "refresh": "更新",
     "loginFailed": "サインインを完了できませんでした。",
-    "signedInStored": "この端末で ChatGPT にログイン済みです。状態を確認するとアカウントと残りの使用量が表示されます。",
+    "signedInStored": "この端末で ChatGPT にログイン済み",
     "checkStatus": "ChatGPT の状態を確認",
     "checkStatusTitle": "Codex アプリを起動し、ChatGPT にログイン状態と残りの使用量を問い合わせます。Loqui 起動後の初回確認では、Codex が公式リリースかどうか GitHub にも問い合わせます。保存済みキーは送信しません。",
     "diagnostics": {

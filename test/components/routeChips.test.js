@@ -125,9 +125,10 @@ test("[change-driving] route chips", async (t) => {
     assert.match(custom, /locality\.customEndpoint/);
     const unchosen = renderToStaticMarkup(
       React.createElement(chips.RouteDestinationChip, {
-        route: { locality: "remote", providerId: null, model: null },
+        route: { locality: "remote", providerId: null, model: "leftover-model" },
       })
     );
     assert.match(unchosen, /routes\.place\.chooseProvider/);
+    assert.doesNotMatch(unchosen, /leftover-model/);
   });
 });

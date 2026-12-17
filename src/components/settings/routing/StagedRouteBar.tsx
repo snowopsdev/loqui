@@ -49,54 +49,59 @@ export function StagedRouteBarView({
   return (
     <div
       role="region"
+      data-route-review=""
       aria-label={t("staging.region")}
       className={
         placement === "modal"
-          ? "sticky bottom-0 z-20 mt-6 rounded-lg border border-border/70 bg-background/95 px-4 py-3 text-xs shadow-sm backdrop-blur-md"
+          ? "flex max-h-[38vh] shrink-0 flex-col border-t border-border bg-background px-5 py-3 text-xs"
           : "mt-3 rounded-lg border border-border/70 bg-background px-4 py-3 text-xs"
       }
     >
       <p className="text-sm font-semibold text-foreground">{t("staging.heading")}</p>
-      <ul className="mt-2 space-y-2">
-        {plan.changes.map((change) => (
-          <li
-            key={change.id}
-            data-route={change.id}
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <span className="font-medium text-foreground">{t(`routes.names.${change.id}`)}</span>
-            {change.coupled && (
-              <span className="rounded-full border border-border px-1.5 text-[11px] text-muted-foreground">
-                {t("staging.coupled")}
+      <div className="min-h-0 overflow-y-auto">
+        <ul className="mt-1.5 space-y-2">
+          {plan.changes.map((change) => (
+            <li
+              key={change.id}
+              data-route={change.id}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="font-medium text-foreground">{t(`routes.names.${change.id}`)}</span>
+              {change.coupled && (
+                <span className="rounded-full border border-border px-1.5 text-[11px] text-muted-foreground">
+                  {t("staging.coupled")}
+                </span>
+              )}
+              <span aria-hidden="true" className="inline-block rtl:rotate-180">
+                →
               </span>
-            )}
-            <span aria-hidden="true" className="inline-block rtl:rotate-180">
-              →
-            </span>
-            <RouteDestinationChip route={change.after} />
-            {change.after.host && (
-              <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">
-                {change.after.host}
-              </span>
-            )}
-            <p className="basis-full text-muted-foreground">
-              {change.after.state.status === "off"
-                ? t("staging.offNote")
-                : change.after.sends
-                  ? t("staging.sends", { payload: change.after.sends })
-                  : t("staging.staysOnDevice")}
-            </p>
-          </li>
-        ))}
-      </ul>
-      {leaves && (
-        <p className="mt-2 text-[11px] text-muted-foreground">{t("routes.payload.metadataNote")}</p>
-      )}
-      {/* R2-9: Apply is disabled until every changed, enabled, off-device route is ready. */}
-      <p role="status" aria-live="polite" className="mt-1 font-medium text-foreground">
-        {plan.blocker ? t(blockerKey(plan.blocker), { provider: keyProvider }) : ""}
-      </p>
+              <RouteDestinationChip route={change.after} />
+              {change.after.host && (
+                <span dir="ltr" className="break-all font-mono text-[11px] text-muted-foreground">
+                  {change.after.host}
+                </span>
+              )}
+              <p className="basis-full text-muted-foreground">
+                {change.after.state.status === "off"
+                  ? t("staging.offNote")
+                  : change.after.sends
+                    ? t("staging.sends", { payload: change.after.sends })
+                    : t("staging.staysOnDevice")}
+              </p>
+            </li>
+          ))}
+        </ul>
+        {leaves && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            {t("routes.payload.metadataNote")}
+          </p>
+        )}
+      </div>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+        {/* R2-9: Apply is disabled until every changed, enabled, off-device route is ready. */}
+        <p role="status" aria-live="polite" className="me-auto font-medium text-foreground">
+          {plan.blocker ? t(blockerKey(plan.blocker), { provider: keyProvider }) : ""}
+        </p>
         <Button size="sm" variant="outline" onClick={onDiscard}>
           {t("staging.discard")}
         </Button>

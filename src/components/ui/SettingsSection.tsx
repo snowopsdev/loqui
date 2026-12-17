@@ -173,11 +173,11 @@ export function InferenceModeSelector({
   };
 
   return (
-    <SettingsPanel className="overflow-hidden">
+    <SettingsPanel className="@container overflow-hidden">
       <div
         role="radiogroup"
         aria-label={label}
-        className="divide-y divide-border/60 dark:divide-border-subtle/50"
+        className="grid divide-y divide-border/60 dark:divide-border-subtle/50 @xl:grid-flow-col @xl:auto-cols-fr @xl:divide-x @xl:divide-y-0"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null))
             setFocusIndex(null);
@@ -189,81 +189,63 @@ export function InferenceModeSelector({
           const isStaged = stagedMode === mode.id && stagedMode !== activeMode;
           const isDisabled = !!mode.disabled;
           return (
-            <SettingsPanelRow
+            <button
               key={mode.id}
-              className={`transition-colors duration-[var(--motion-fast)] ${
-                isDisabled ? "" : "hover:bg-foreground/3 dark:hover:bg-white/3"
-              }`}
+              role="radio"
+              aria-checked={isChecked}
+              tabIndex={index === tabStop ? 0 : -1}
+              type="button"
+              aria-disabled={isDisabled || undefined}
+              ref={(el) => {
+                refs.current[index] = el;
+              }}
+              onClick={() => {
+                if (!isDisabled && !isStaged) onSelect(mode.id);
+              }}
+              onFocus={() => setFocusIndex(index)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className={`flex min-w-0 flex-col gap-1.5 px-3.5 py-3 text-start outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                isChecked ? "bg-[var(--ms-selected)]" : ""
+              } ${isDisabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-foreground/5"}`}
             >
-              <button
-                role="radio"
-                aria-checked={isChecked}
-                tabIndex={index === tabStop ? 0 : -1}
-                type="button"
-                aria-disabled={isDisabled || undefined}
-                ref={(el) => {
-                  refs.current[index] = el;
-                }}
-                onClick={() => {
-                  if (!isDisabled) onSelect(mode.id);
-                }}
-                onFocus={() => setFocusIndex(index)}
-                onKeyDown={(event) => onKeyDown(event, index)}
-                className={`group flex w-full cursor-pointer items-center gap-3 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring ${isDisabled ? "cursor-not-allowed opacity-60" : ""}`}
-              >
-                <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors duration-[var(--motion-fast)] ${
-                    isChecked
-                      ? "bg-primary/10 dark:bg-primary/15"
-                      : "bg-muted/60 group-hover:bg-muted dark:bg-surface-raised dark:group-hover:bg-surface-3"
-                  }`}
-                >
-                  <div
-                    className={`transition-colors duration-[var(--motion-fast)] ${isChecked ? "text-foreground" : "text-muted-foreground"}`}
-                  >
-                    {mode.icon}
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-foreground">{mode.label}</span>
-                    {isCurrent && !isDisabled && (
-                      <span className="rounded-sm bg-muted px-1.5 py-px text-xs font-medium text-foreground">
-                        {t("routes.selection.current")}
-                      </span>
-                    )}
-                    {isCurrent && routeState && (
-                      <RouteStateChip state={routeState} className="h-5 px-0" />
-                    )}
-                    {isStaged && (
-                      <span className="rounded-sm border border-dashed border-locality-remote px-1.5 py-px text-xs font-medium text-foreground">
-                        {t("routes.selection.staged")}
-                      </span>
-                    )}
-                    {isDisabled && mode.badge && (
-                      <span className="rounded-sm bg-muted/80 px-1.5 py-px text-xs font-medium text-muted-foreground dark:bg-surface-3">
-                        {mode.badge}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{mode.description}</p>
-                </div>
+              <div className="flex w-full items-center gap-2">
+                <span className={isChecked ? "text-ring" : "text-muted-foreground"}>
+                  {mode.icon}
+                </span>
+                <span className="min-w-0 flex-1 text-[13px] font-semibold text-foreground">
+                  {mode.label}
+                </span>
                 <div
                   aria-hidden="true"
-                  className={`h-4 w-4 shrink-0 rounded-full border-2 transition-colors duration-[var(--motion-fast)] ${
-                    isChecked
-                      ? "border-ring bg-ring"
-                      : "border-muted-foreground dark:border-muted-foreground"
+                  className={`grid size-4 shrink-0 place-items-center rounded-full border-2 ${
+                    isChecked ? "border-ring bg-ring" : "border-muted-foreground"
                   }`}
                 >
-                  {isChecked && (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <div className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />
-                    </div>
-                  )}
+                  {isChecked && <div className="size-1.5 rounded-full bg-primary-foreground" />}
                 </div>
-              </button>
-            </SettingsPanelRow>
+              </div>
+              <p className="text-xs leading-snug text-muted-foreground">{mode.description}</p>
+              <div className="mt-auto flex flex-wrap items-center gap-1.5 empty:hidden">
+                {isCurrent && !isDisabled && (
+                  <span className="rounded-sm bg-muted px-1.5 py-px text-xs font-medium text-foreground">
+                    {t("routes.selection.current")}
+                  </span>
+                )}
+                {isCurrent && routeState && (
+                  <RouteStateChip state={routeState} className="h-5 px-0" />
+                )}
+                {isStaged && (
+                  <span className="rounded-sm border border-dashed border-locality-remote px-1.5 py-px text-xs font-medium text-foreground">
+                    {t("routes.selection.staged")}
+                  </span>
+                )}
+                {isDisabled && mode.badge && (
+                  <span className="rounded-sm bg-muted/80 px-1.5 py-px text-xs font-medium text-muted-foreground dark:bg-surface-3">
+                    {mode.badge}
+                  </span>
+                )}
+              </div>
+            </button>
           );
         })}
       </div>

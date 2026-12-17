@@ -875,7 +875,10 @@
       "euOnly": "Los modelos de Corti solo están disponibles en la región de la UE."
     },
     "codex": {
-      "listModels": "Listar modelos de ChatGPT (mediante Codex)",
+      "listModels": "Ver modelos de ChatGPT",
+      "defaultModel": "Predeterminado",
+      "noModels": "No se encontraron modelos. Comprueba el estado de ChatGPT y vuelve a intentarlo.",
+      "unavailable": "Este modelo no está en la lista actual. Elige otro o actualiza la lista.",
       "listModelsTitle": "Codex consulta los modelos de ChatGPT con tu sesión de ChatGPT. Loqui no envía claves guardadas."
     }
   },
@@ -1585,7 +1588,7 @@
         "providers": "Proveedores en la nube",
         "local": "Local",
         "selfHosted": "Autoalojado",
-        "providersDesc": "Usa tu propia clave API.",
+        "providersDesc": "Usa tu suscripción a ChatGPT o la clave API de un proveedor.",
         "localDesc": "Se ejecuta en este dispositivo. Nada sale de él.",
         "selfHostedDesc": "Tu servidor en tu red.",
         "enterprise": "Empresarial",
@@ -1978,7 +1981,7 @@
       "audioStorageUnavailable": "Loqui no pudo leer su carpeta de audio, así que ahora no puede mostrar ni borrar el audio almacenado."
     },
     "prompts": {
-      "description": "Visualiza, personaliza y prueba el prompt de sistema unificado que impulsa la corrección de texto y la detección de instrucciones",
+      "description": "Consulta, edita o prueba las instrucciones para corregir el dictado.",
       "title": "Estudio de prompts"
     },
     "speechToText": {
@@ -3929,7 +3932,7 @@
     "connect": "Conectar ChatGPT",
     "refresh": "Actualizar",
     "loginFailed": "No se pudo completar el inicio de sesión.",
-    "signedInStored": "Sesión de ChatGPT iniciada en este dispositivo. Consulta el estado para ver la cuenta y el uso restante.",
+    "signedInStored": "Sesión de ChatGPT iniciada en este dispositivo",
     "checkStatus": "Consultar estado de ChatGPT",
     "checkStatusTitle": "Inicia Codex para consultar en ChatGPT tu sesión y uso restante. La primera comprobación tras iniciar Loqui también consulta GitHub para confirmar que Codex es oficial. Loqui no envía claves guardadas.",
     "diagnostics": {

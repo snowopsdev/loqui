@@ -875,7 +875,10 @@
       "euOnly": "Corti-Modelle sind nur in der EU-Region verfügbar."
     },
     "codex": {
-      "listModels": "Modelle von ChatGPT auflisten (über die Codex-App)",
+      "listModels": "ChatGPT-Modelle anzeigen",
+      "defaultModel": "Standard",
+      "noModels": "Keine Modelle gefunden. Prüfen Sie den ChatGPT-Status und versuchen Sie es erneut.",
+      "unavailable": "Dieses Modell ist nicht auf der aktuellen Liste. Wählen Sie ein anderes Modell oder aktualisieren Sie die Liste.",
       "listModelsTitle": "Die Codex-App fragt mit Ihrer ChatGPT-Anmeldung nach Modellen. Loqui sendet keinen gespeicherten Schlüssel."
     }
   },
@@ -1627,7 +1630,7 @@
         "local": "Lokal",
         "selfHosted": "Selbst gehostet",
         "enterprise": "Enterprise",
-        "providersDesc": "Eigenen API-Schlüssel nutzen.",
+        "providersDesc": "ChatGPT-Abo oder API-Schlüssel eines Anbieters nutzen.",
         "localDesc": "Läuft auf diesem Gerät. Nichts verlässt es.",
         "selfHostedDesc": "Eigener Server in Ihrem Netzwerk.",
         "enterpriseDesc": "Nutzen Sie das Cloud-Konto Ihrer Organisation (AWS, Azure, GCP)."
@@ -2019,7 +2022,7 @@
       "audioStorageUnavailable": "Loqui konnte seinen Audioordner nicht lesen und kann gespeichertes Audio gerade weder anzeigen noch löschen."
     },
     "prompts": {
-      "description": "Den einheitlichen System-Prompt anzeigen, anpassen und testen, der Textbereinigung und Anweisungserkennung steuert",
+      "description": "Anweisungen für die Diktatbereinigung anzeigen, bearbeiten oder testen.",
       "title": "Prompt-Studio"
     },
     "speechToText": {
@@ -3926,7 +3929,7 @@
     "connect": "ChatGPT verbinden",
     "refresh": "Aktualisieren",
     "loginFailed": "Die Anmeldung konnte nicht abgeschlossen werden.",
-    "signedInStored": "Auf diesem Gerät bei ChatGPT angemeldet. Prüfen Sie den Status für Konto und verbleibende Nutzung.",
+    "signedInStored": "Auf diesem Gerät bei ChatGPT angemeldet",
     "checkStatus": "ChatGPT-Status prüfen",
     "checkStatusTitle": "Startet Codex und fragt ChatGPT nach Anmeldung und verbleibender Nutzung. Die erste Prüfung nach dem Start von Loqui fragt auch GitHub, ob Codex eine offizielle Version ist. Loqui sendet keinen gespeicherten Schlüssel.",
     "diagnostics": {

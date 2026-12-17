@@ -72,6 +72,11 @@ export default function SidebarModal<T extends string>({
     observerRef.current = observer;
   }, []);
 
+  const scrollPane = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (scrollPane.current) scrollPane.current.scrollTop = 0;
+  }, [activeSection, contentTitle]);
+
   const activeItem = sidebarItems.find((item) => item.id === activeSection);
 
   const actualSidebarWidth = isCompact ? "w-12" : sidebarWidth;
@@ -147,28 +152,33 @@ export default function SidebarModal<T extends string>({
               </div>
 
               {/* Main Content */}
-              <div className="flex-1 overflow-y-auto bg-background dark:bg-surface-1">
+              <div className="flex min-w-0 flex-1 flex-col bg-background dark:bg-surface-1">
                 <SettingsLayoutProvider value={{ isCompact }}>
-                  {search && isCompact && <div className="px-4 pt-4">{search}</div>}
-                  <SettingsTitleBar
-                    title={contentTitle ?? activeItem?.label ?? title}
-                    compact={isCompact}
-                    close={
-                      <DialogPrimitive.Close className="grid h-8 w-8 shrink-0 place-items-center rounded-md opacity-70 focus-visible:opacity-100 outline-none transition-[opacity,background-color] duration-[var(--motion-fast)] hover:opacity-100 hover:bg-muted dark:hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
-                        <X className="h-4 w-4 text-muted-foreground" />
-                        <span className="sr-only">{t("common.close")}</span>
-                      </DialogPrimitive.Close>
-                    }
-                  />
-                  <div className={isCompact ? "px-4 pb-4" : "px-6 pb-6"}>
-                    {notice && (
-                      <InfoBox className="mb-6 flex items-center gap-2.5 rounded-lg px-4 py-3 text-sm text-primary">
-                        {notice}
-                      </InfoBox>
-                    )}
-                    {children}
-                    {footer}
+                  <div
+                    ref={scrollPane}
+                    className="min-h-0 flex-1 scroll-pt-20 overflow-y-auto [scrollbar-gutter:stable]"
+                  >
+                    {search && isCompact && <div className="px-4 pt-4">{search}</div>}
+                    <SettingsTitleBar
+                      title={contentTitle ?? activeItem?.label ?? title}
+                      compact={isCompact}
+                      close={
+                        <DialogPrimitive.Close className="grid h-8 w-8 shrink-0 place-items-center rounded-md opacity-70 focus-visible:opacity-100 outline-none transition-[opacity,background-color] duration-[var(--motion-fast)] hover:opacity-100 hover:bg-muted dark:hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1">
+                          <X className="h-4 w-4 text-muted-foreground" />
+                          <span className="sr-only">{t("common.close")}</span>
+                        </DialogPrimitive.Close>
+                      }
+                    />
+                    <div className={isCompact ? "px-4 pb-4" : "px-6 pb-6"}>
+                      {notice && (
+                        <InfoBox className="mb-6 flex items-center gap-2.5 rounded-lg px-4 py-3 text-sm text-primary">
+                          {notice}
+                        </InfoBox>
+                      )}
+                      {children}
+                    </div>
                   </div>
+                  {footer}
                 </SettingsLayoutProvider>
               </div>
             </div>

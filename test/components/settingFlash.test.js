@@ -75,6 +75,16 @@ test("[change-driving] the landing waits for the anchor to mount, scrolls to it 
   assert.deepEqual(done, [true]);
 });
 
+test("a search result for a collapsed settings section reveals its controls", async () => {
+  const { landOnSetting } = await flash();
+  const el = fakeElement({ tagName: "DETAILS", open: false });
+  const f = frames();
+  landOnSetting("promptStudio", { root: rootOf(() => el), raf: f.raf, caf: f.caf });
+  f.step();
+  assert.equal(el.open, true);
+  assert.deepEqual(el.scrolled, [{ block: "start" }]);
+});
+
 test("[change-driving] the landing gives up quietly when the anchor never mounts", async () => {
   const { landOnSetting } = await flash();
   const f = frames();

@@ -31,11 +31,13 @@ interface CodexAccount {
   email?: string | null;
   planType?: string;
 }
-interface CodexModel {
-  id: string;
+export interface CodexModelOption {
   model: string;
-  displayName: string;
+  displayName?: string;
   isDefault?: boolean;
+}
+interface CodexModel extends CodexModelOption {
+  id: string;
   inputModalities?: string[];
 }
 export interface InferenceEvent {
@@ -105,7 +107,7 @@ export interface PersonalInferenceAPI {
   /** Passive main-RAM snapshot from explicit discovery in this account/session. */
   codexModelCatalog(): Promise<{
     connected: boolean;
-    data: Array<{ model: string; isDefault: boolean }>;
+    data: CodexModelOption[];
   }>;
   codexRateLimits(): Promise<{
     rateLimits?: { primary?: { usedPercent: number }; secondary?: { usedPercent: number } };

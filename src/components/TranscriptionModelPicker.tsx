@@ -44,6 +44,7 @@ import { DownloadProgressBar } from "./ui/DownloadProgressBar";
 import { GetApiKeyLink } from "./ui/GetApiKeyLink";
 import { Input } from "./ui/input";
 import ModelCardList from "./ui/ModelCardList";
+import { ProviderSelect } from "./ui/ProviderSelect";
 import { ProviderTabs } from "./ui/ProviderTabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
@@ -983,12 +984,10 @@ export default function TranscriptionModelPicker({
             </p>
           )}
           {cloudProviderTabs.length > 0 && (
-            <ProviderTabs
+            <ProviderSelect
               providers={cloudProviderTabs}
               selectedId={displayedCloudProvider}
               onSelect={handleCloudProviderChange}
-              colorScheme="purple"
-              wrap
             />
           )}
 

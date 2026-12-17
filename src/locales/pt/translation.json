@@ -854,7 +854,10 @@
       "euOnly": "Os modelos da Corti estão disponíveis apenas na região da UE."
     },
     "codex": {
-      "listModels": "Listar modelos do ChatGPT (pelo Codex)",
+      "listModels": "Ver modelos do ChatGPT",
+      "defaultModel": "Padrão",
+      "noModels": "Nenhum modelo encontrado. Verifique o estado do ChatGPT e tente novamente.",
+      "unavailable": "Este modelo não está na lista atual. Escolha outro modelo ou atualize a lista.",
       "listModelsTitle": "O Codex consulta os modelos do ChatGPT com seu acesso ao ChatGPT. O Loqui não envia chaves salvas."
     }
   },
@@ -1511,7 +1514,7 @@
         "providers": "Provedores na nuvem",
         "local": "Local",
         "selfHosted": "Auto-hospedado",
-        "providersDesc": "Use sua própria chave API.",
+        "providersDesc": "Use uma assinatura do ChatGPT ou a chave de API de um provedor.",
         "localDesc": "É executado neste dispositivo. Nada sai dele.",
         "selfHostedDesc": "Seu servidor na sua rede.",
         "enterprise": "Corporativo",
@@ -1904,7 +1907,7 @@
       "audioStorageUnavailable": "O Loqui não conseguiu ler a pasta de áudio, então não pode mostrar nem apagar o áudio armazenado agora."
     },
     "prompts": {
-      "description": "Visualize, personalize e teste o prompt de sistema unificado que alimenta a limpeza de texto e a detecção de instruções",
+      "description": "Veja, edite ou teste as instruções para corrigir o ditado.",
       "title": "Estúdio de prompts"
     },
     "speechToText": {
@@ -3929,7 +3932,7 @@
     "connect": "Conectar ChatGPT",
     "refresh": "Atualizar",
     "loginFailed": "Não foi possível concluir o login.",
-    "signedInStored": "Conectado ao ChatGPT neste dispositivo. Consulte o estado para ver a conta e o uso restante.",
+    "signedInStored": "Conectado ao ChatGPT neste dispositivo",
     "checkStatus": "Consultar estado do ChatGPT",
     "checkStatusTitle": "Inicia o Codex para consultar no ChatGPT seu acesso e uso restante. A primeira consulta após iniciar o Loqui também pede ao GitHub a confirmação da versão oficial do Codex. O Loqui não envia chaves salvas.",
     "diagnostics": {

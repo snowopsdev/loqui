@@ -452,8 +452,9 @@ test("passive model catalog never starts a process or reads accounts and contain
   await h.server.status();
   assert.deepEqual(h.server.modelCatalog(), { connected: true, data: [] });
   const models = await h.server.models(); // existing explicit list-models action only
-  const expected = models.data.map(({ model, isDefault }) => ({
+  const expected = models.data.map(({ model, displayName, isDefault }) => ({
     model,
+    displayName,
     isDefault: isDefault === true,
   }));
   const sentBefore = h.sent.length;
@@ -761,4 +762,49 @@ test("selecting a new CLI never interrupts an active turn", async (t) => {
     params: { threadId: "thread-1", turn: { status: "completed" } },
   });
   await turn;
+});
+
+test("only visible ChatGPT models enter the dropdown and passive catalog across pages", async (t) => {
+  const h = await setup(t);
+  const original = h.server.request.bind(h.server);
+  const cursors = [];
+  h.server.request = async (method, params) => {
+    if (method !== "model/list") return original(method, params);
+    cursors.push(params.cursor);
+    return params.cursor
+      ? {
+          data: [{ model: "one" }, { model: "two", displayName: "Second", isDefault: true }],
+          nextCursor: null,
+        }
+      : {
+          data: [
+            { model: "one", displayName: "First", id: "other-id" },
+            { model: "private", hidden: true },
+            { model: "  " },
+            {},
+          ],
+          nextCursor: "more",
+        };
+  };
+  assert.deepEqual(
+    (await h.server.models()).data.map((m) => m.model),
+    ["one", "two"]
+  );
+  assert.deepEqual(cursors, [undefined, "more"]);
+  assert.deepEqual(h.server.modelCatalog().data, [
+    { model: "one", displayName: "First", isDefault: false },
+    { model: "two", displayName: "Second", isDefault: true },
+  ]);
+});
+
+test("a stale sign-in cannot list models for an unsigned or API-key account", async (t) => {
+  for (const account of [null, { type: "apiKey" }]) {
+    const h = await setup(t, { account: { account } });
+    assert.deepEqual((await h.server.models()).data, []);
+    assert.equal(
+      h.sent.some((message) => message.method === "model/list"),
+      false
+    );
+    assert.deepEqual(h.server.modelCatalog(), { connected: false, data: [] });
+  }
 });

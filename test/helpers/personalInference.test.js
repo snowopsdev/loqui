@@ -180,11 +180,20 @@ test("passive Codex model IPC calls only the cached snapshot reader", async () =
     codex,
     userDataPath: "/fixture-unused",
   });
-  assert.deepEqual(await handlers.get("personal-inference:codex-model-catalog")({}), {
+  const sender = new EventEmitter();
+  sender.isDestroyed = () => false;
+  const notifications = [];
+  sender.send = (channel, event) => notifications.push([channel, event.type, event.method]);
+  assert.deepEqual(await handlers.get("personal-inference:codex-model-catalog")({ sender }), {
     connected: true,
     data: [{ model: "ack-fixture", isDefault: true }],
   });
   assert.deepEqual(calls, ["cache"]);
+  codex.emit("notification", { method: "account/updated" });
+  assert.deepEqual(notifications, [["personal-inference:event", "account", "account/updated"]]);
+  sender.emit("destroyed");
+  codex.emit("notification", { method: "account/updated" });
+  assert.equal(notifications.length, 1);
   service.dispose();
 });
 

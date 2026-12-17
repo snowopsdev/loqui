@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
-import { Check, Copy, FolderOpen, Terminal } from "./icons";
+import { Check, ChevronDown, CircleCheck, Copy, FolderOpen, Terminal } from "./icons";
 import { writeClipboardText } from "../utils/writeClipboardText";
 import type { CodexDiagnostics, PersonalInferenceAPI } from "../services/ai/personalInferenceTypes";
 import codexPolicy from "../config/codex.json";
@@ -96,10 +96,12 @@ function DiagnosticsResult({ result }: { result: CodexDiagnostics }) {
 }
 
 export default function CodexConnection({
+  children,
   onSignedInChange,
   onStatusChecked,
   checkStatusOnMount = false,
 }: {
+  children?: ReactNode;
   /** Called when a later status refresh finds the ChatGPT account signed in or out. */
   onSignedInChange?: (signedIn: boolean) => void;
   /** Setup may re-read the passive model catalog after an explicit status check. */
@@ -247,86 +249,104 @@ export default function CodexConnection({
   // A read status wins over the stored presence (a stale auth.json reads as signed out).
   const signedIn = status ? status.account?.type === "chatgpt" : storedAccount === true;
   return (
-    <div className="space-y-3 rounded-lg border p-4">
-      <div className="font-medium">{t("codexConnection.title")}</div>
-      <p className="text-sm text-muted-foreground">
-        {t("codexConnection.description", { minimumVersion: codexPolicy.minimumVersion })}
-      </p>
-      {signedIn && (
-        <>
-          <p className="text-sm">
-            {status?.account?.type === "chatgpt"
-              ? t("codexConnection.connected", {
-                  account: status.account.email || status.account.planType || "ChatGPT",
-                })
-              : t("codexConnection.signedInStored")}
+    <div className={children ? "space-y-2" : "space-y-3 rounded-lg border p-4"}>
+      {signedIn && children}
+      {!signedIn && (
+        <div className="space-y-1">
+          <div className="text-sm font-medium">{t("codexConnection.title")}</div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t("codexConnection.description", { minimumVersion: codexPolicy.minimumVersion })}
           </p>
-          {remaining !== null && (
-            <p className="text-sm text-muted-foreground">
-              {t("codexConnection.remaining", { percent: Math.round(remaining) })}
-            </p>
-          )}
-        </>
+        </div>
       )}
-      {loginId && !signedIn && <p className="text-sm">{t("codexConnection.waiting")}</p>}
-      <div className="flex flex-wrap items-center gap-2">
+      <details key={String(signedIn)} open={!signedIn} className="group/account text-xs">
         {signedIn ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => void action(() => api.codexLogout())}
-          >
-            {t("codexConnection.disconnect")}
-          </Button>
-        ) : loginId ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void action(async () => {
-                await api.codexCancelLogin(loginId);
-                setLoginId(null);
-              })
-            }
-          >
-            {t("codexConnection.cancel")}
-          </Button>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <CircleCheck aria-hidden className="size-3.5 shrink-0 text-locality-device" />
+            <span className="min-w-0 break-words">
+              {status?.account?.type === "chatgpt"
+                ? t("codexConnection.connected", {
+                    account: status.account.email || status.account.planType || "ChatGPT",
+                  })
+                : t("codexConnection.signedInStored")}
+            </span>
+            <ChevronDown aria-hidden className="size-3.5 shrink-0 group-open/account:rotate-180" />
+          </summary>
         ) : (
-          // Connect is the explicit action that starts Codex; only a status read that
-          // found Codex unavailable disables it.
-          <Button
-            disabled={busy || status?.available === false}
-            onClick={() =>
-              void action(async () => {
-                const login = await api.codexLogin();
-                setLoginId(login.loginId);
-              })
-            }
-          >
-            {t("codexConnection.connect")}
-          </Button>
+          <summary className="hidden" />
         )}
-        <Button
-          variant="ghost"
-          disabled={busy}
-          data-action="codex-check-status"
-          title={t("codexConnection.checkStatusTitle")}
-          onClick={() => void run(refresh)}
-        >
-          {t("codexConnection.checkStatus")}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={busy}
-          data-action="codex-diagnostics"
-          title={t("codexConnection.diagnostics.title")}
-          onClick={() => void diagnose()}
-        >
-          <Terminal aria-hidden />
-          {t(checking ? "codexConnection.diagnostics.running" : "codexConnection.diagnostics.run")}
-        </Button>
-      </div>
+        {remaining !== null && signedIn && (
+          <p className="py-1 text-xs text-muted-foreground">
+            {t("codexConnection.remaining", { percent: Math.round(remaining) })}
+          </p>
+        )}
+        {loginId && !signedIn && <p className="text-sm">{t("codexConnection.waiting")}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          {!signedIn &&
+            (loginId ? (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void action(async () => {
+                    await api.codexCancelLogin(loginId);
+                    setLoginId(null);
+                  })
+                }
+              >
+                {t("codexConnection.cancel")}
+              </Button>
+            ) : (
+              // Connect is the explicit action that starts Codex; only a status read that
+              // found Codex unavailable disables it.
+              <Button
+                disabled={busy || status?.available === false}
+                onClick={() =>
+                  void action(async () => {
+                    const login = await api.codexLogin();
+                    setLoginId(login.loginId);
+                  })
+                }
+              >
+                {t("codexConnection.connect")}
+              </Button>
+            ))}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            data-action="codex-check-status"
+            title={t("codexConnection.checkStatusTitle")}
+            onClick={() => void run(refresh)}
+          >
+            {t("codexConnection.checkStatus")}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            size="sm"
+            data-action="codex-diagnostics"
+            title={t("codexConnection.diagnostics.title")}
+            onClick={() => void diagnose()}
+          >
+            <Terminal aria-hidden />
+            {t(
+              checking ? "codexConnection.diagnostics.running" : "codexConnection.diagnostics.run"
+            )}
+          </Button>
+          {signedIn && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void action(() => api.codexLogout())}
+            >
+              {t("codexConnection.disconnect")}
+            </Button>
+          )}
+        </div>
+      </details>
       {diagnostics && (
         <DiagnosticsResult
           key={diagnostics.source + ":" + diagnostics.location}

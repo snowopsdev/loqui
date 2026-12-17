@@ -132,10 +132,10 @@ export function MeetingTranscriptionPanel() {
         onSelect={handleTranscriptionModeSelect}
         routeState={route.state}
       />
-      <StagedRoutePanel routeId="noteRecordingStt" />
-
-      {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
-      {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
+      <StagedRoutePanel routeId="noteRecordingStt">
+        {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
+        {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
+      </StagedRoutePanel>
       <MeetingSpeakerDetectionRow />
     </div>
   );

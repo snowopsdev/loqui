@@ -99,7 +99,7 @@ export function SettingsNav<T extends string>({
                           {item.label}
                         </span>
                         {item.description && (
-                          <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                          <span className="block text-[11px] leading-snug text-muted-foreground">
                             {item.description}
                           </span>
                         )}

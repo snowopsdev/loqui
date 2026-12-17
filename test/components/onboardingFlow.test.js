@@ -8,6 +8,7 @@ const { MIGRATED_STORAGE } = require("../lib/routeStateFixture");
 
 const PREVIEW = { step: "welcome", scenario: "ready", platform: "linux" };
 const SETTINGS_PAGE = {
+  "/ui/select": require("../helpers/harness/selectMock"),
   "/SettingsPage": "export default function SettingsPage() { return null; }",
 };
 
@@ -1897,15 +1898,24 @@ test("actual Flow connected without acknowledged models names model setup and on
     { initialStep: "cleanup", previewConfig: undefined },
     {
       api: {
+        credentials: {
+          list: async () => [{ id: "codex", present: true, generation: 1 }],
+          onChanged: () => () => {},
+        },
         personalInference: {
           codexStatus: async () => ({ available: true, account: { type: "chatgpt" } }),
           codexModelCatalog: async () => ({
             connected: true,
-            data: listed ? [{ model: "explicit-fixture", isDefault: true }] : [],
+            data: listed
+              ? [{ model: "default", isDefault: true }, { model: "explicit-fixture" }]
+              : [],
           }),
           codexModels: async () => {
             listed++;
-            return { data: [{ model: "explicit-fixture" }], nextCursor: null };
+            return {
+              data: [{ model: "default", isDefault: true }, { model: "explicit-fixture" }],
+              nextCursor: null,
+            };
           },
         },
       },
@@ -1917,8 +1927,10 @@ test("actual Flow connected without acknowledged models names model setup and on
   assert.ok(ui.text().includes("setupFlow.cleanup.now.modelSetup"));
   assert.equal(ui.text().includes("setupFlow.cleanup.now.needsConnection"), false);
   assert.equal(listed, 0);
-  await ui.click("setupFlow.cleanup.listModels");
+  await ui.click(ui.byAttr("data-action", "codex-models")[0]);
   assert.equal(listed, 1);
+  assert.equal(drafts.getState().draft, null, "listing alone does not choose a model");
+  await ui.click(ui.byAttr("data-model", "explicit-fixture")[0]);
   assert.equal(drafts.getState().draft.patch.cleanupModel, "explicit-fixture");
 });
 

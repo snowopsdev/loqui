@@ -35,8 +35,9 @@ test("change-driving: staged panel markup", async (t) => {
   // Change-driving (SET-13): no provider is chosen for the user.
   await t.test("change-driving: Cloud opens with no provider armed", () => {
     const html = render({ target: { mode: "providers", provider: "" } });
-    assert.match(html, /role="group"[^>]*aria-label="staging\.provider"/);
-    assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 0);
+    const id = html.match(/<label[^>]*for="([^"]+)"[^>]*>staging\.provider</)?.[1];
+    assert.ok(id && html.includes(`<select id="${id}"`));
+    assert.match(html, /<option[^>]*value=""[^>]*selected=""[^>]*>routes\.place\.chooseProvider/);
     assert.match(html, /staging\.keySaved/);
     assert.match(html, /staging\.noKey/);
   });
@@ -89,12 +90,34 @@ test("change-driving: staged panel markup", async (t) => {
     }
   );
 
-  await t.test("change-driving: a provider without a model list takes a labelled model id", () => {
-    const html = render({ routeId: "chat", target: { mode: "providers", provider: "openrouter" } });
-    const id = html.match(/<label[^>]*for="([^"]+)"[^>]*>staging\.modelId</)?.[1];
-    assert.ok(id && html.includes(`id="${id}"`));
-    assert.match(html, /staging\.useModel/);
-  });
+  await t.test(
+    "OpenRouter offers discovery first and keeps the labelled manual fallback collapsed",
+    () => {
+      const html = render({
+        routeId: "chat",
+        target: { mode: "providers", provider: "openrouter" },
+        credential: {
+          credentialId: "openrouter",
+          inputs: [
+            {
+              storeKey: "openrouterApiKey",
+              label: "common.apiKey",
+              value: "",
+              save: async () => ({ ok: true }),
+            },
+          ],
+        },
+      });
+      assert.match(
+        html,
+        /data-action="list-models".*<details class=.*reasoning\.enterprise\.customModelId/s
+      );
+      assert.equal((html.match(/common\.apiKey/g) ?? []).length, 1);
+      const id = html.match(/<label[^>]*for="([^"]+)"[^>]*>staging\.modelId</)?.[1];
+      assert.ok(id && html.includes(`id="${id}"`));
+      assert.match(html, /staging\.useModel/);
+    }
+  );
 
   // Change-driving (I5): v1 let upload edit the shared dictation URL.
   await t.test("change-driving: upload shows dictation's server read-only", () => {

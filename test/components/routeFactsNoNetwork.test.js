@@ -61,7 +61,7 @@ function callArguments(src, name) {
   return found;
 }
 
-const CODEX_CALL = /\b(?:refresh|codexStatus|codexRateLimits|codexModels)\s*\(/;
+const CODEX_CALL = /\b(?:refresh|discover|codexStatus|codexRateLimits|codexModels)\s*\(/;
 
 test("[source guard, baseline after Task 9] Settings' Codex views start nothing on mount", () => {
   // C1/I2: CodexConnection read codexStatus/codexRateLimits on mount (v1 :60-62) and CodexModelPicker
@@ -72,15 +72,12 @@ test("[source guard, baseline after Task 9] Settings' Codex views start nothing 
   const selector = read("src/components/ReasoningModelSelector.tsx");
   const views = [
     ["src/components/CodexConnection.tsx", read("src/components/CodexConnection.tsx")],
-    [
-      "CodexModelPicker (ReasoningModelSelector.tsx)",
-      selector.slice(selector.indexOf("function CodexModelPicker")),
-    ],
+    ["src/components/CodexModelPicker.tsx", read("src/components/CodexModelPicker.tsx")],
   ];
-  assert.ok(
-    views[1][1].startsWith("function CodexModelPicker"),
-    "CodexModelPicker still lives in ReasoningModelSelector.tsx"
-  );
+  for (const source of [selector, read("src/components/settings/routing/StagedRoutePanel.tsx")]) {
+    assert.match(source, /<CodexModelPicker\b/);
+    assert.doesNotMatch(source, /checkStatusOnMount|codexModels\(/);
+  }
   for (const [file, src] of views) {
     const effects = callArguments(src, "useEffect");
     assert.ok(effects.length > 0, `${file}: effects found`);

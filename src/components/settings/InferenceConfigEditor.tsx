@@ -24,7 +24,7 @@ import {
   useSettingsStore,
   type ResolvedLLMConfig,
 } from "../../stores/settingsStore";
-import { Cpu, Key, Network } from "../icons";
+import { Cloud, Cpu, Network } from "../icons";
 import ReasoningModelSelector from "../ReasoningModelSelector";
 import type { InferenceModeOption } from "../ui/SettingsSection";
 import { InferenceModeSelector } from "../ui/SettingsSection";
@@ -81,9 +81,13 @@ export default function InferenceConfigEditor({
       [
         {
           id: "providers",
-          label: t(`${prefix}.providers`),
-          description: t(`${prefix}.providersDesc`),
-          icon: <Key className="w-4 h-4" />,
+          label: t("settingsPage.aiModels.modes.providers"),
+          description: t(
+            scope === "dictationAgentVision"
+              ? "dictationAgent.modes.providersDesc"
+              : "settingsPage.aiModels.modes.providersDesc"
+          ),
+          icon: <Cloud className="w-4 h-4" />,
         },
         {
           id: "local",
@@ -186,48 +190,48 @@ export default function InferenceConfigEditor({
         />
       )}
 
-      <StagedRoutePanel routeId={routeId} />
+      <StagedRoutePanel routeId={routeId}>
+        {effectiveMode === "providers" && renderModelSelector("cloud")}
+        {effectiveMode === "local" && renderModelSelector("local")}
 
-      {effectiveMode === "providers" && renderModelSelector("cloud")}
-      {effectiveMode === "local" && renderModelSelector("local")}
+        {effectiveMode === "self-hosted" && (
+          <OpenAICompatiblePanel
+            credentialRef={`custom:${scope}`}
+            baseUrl={config.remoteUrl ?? ""}
+            onUseEndpoint={(url) =>
+              void commit({ mode: "self-hosted", remoteUrl: url, model: config.model })
+            }
+            apiKey={config.customApiKey ?? ""}
+            saveApiKey={saveCustomKey}
+            model={config.model}
+            onSelectModel={(model) =>
+              void commit({ mode: "self-hosted", remoteUrl: config.remoteUrl ?? "", model })
+            }
+            baseUrlPlaceholder="http://localhost:11434/v1"
+            helpExamples={
+              <p className="text-xs text-muted-foreground">
+                {t("reasoning.selfHosted.endpointHelp")}
+              </p>
+            }
+          />
+        )}
 
-      {effectiveMode === "self-hosted" && (
-        <OpenAICompatiblePanel
-          credentialRef={`custom:${scope}`}
-          baseUrl={config.remoteUrl ?? ""}
-          onUseEndpoint={(url) =>
-            void commit({ mode: "self-hosted", remoteUrl: url, model: config.model })
-          }
-          apiKey={config.customApiKey ?? ""}
-          saveApiKey={saveCustomKey}
-          model={config.model}
-          onSelectModel={(model) =>
-            void commit({ mode: "self-hosted", remoteUrl: config.remoteUrl ?? "", model })
-          }
-          baseUrlPlaceholder="http://localhost:11434/v1"
-          helpExamples={
-            <p className="text-xs text-muted-foreground">
-              {t("reasoning.selfHosted.endpointHelp")}
-            </p>
-          }
-        />
-      )}
+        {supportsProviderSearch(scope, config.provider, config.mode) && (
+          <ProviderSearchPreference key={scope} scope={scope as ProviderSearchScope} />
+        )}
 
-      {supportsProviderSearch(scope, config.provider, config.mode) && (
-        <ProviderSearchPreference key={scope} scope={scope as ProviderSearchScope} />
-      )}
-
-      {showThinkingToggle && (
-        <div className="flex items-start justify-between gap-3 pt-1">
-          <div className="flex-1 min-w-0">
-            <h4 className="text-sm font-medium text-foreground">
-              {t("reasoning.disableThinking.label")}
-            </h4>
-            <p className="text-xs text-muted-foreground">{t("reasoning.disableThinking.help")}</p>
+        {showThinkingToggle && (
+          <div className="flex items-start justify-between gap-3 pt-1">
+            <div className="flex-1 min-w-0">
+              <h4 className="text-sm font-medium text-foreground">
+                {t("reasoning.disableThinking.label")}
+              </h4>
+              <p className="text-xs text-muted-foreground">{t("reasoning.disableThinking.help")}</p>
+            </div>
+            <Toggle checked={config.disableThinking} onChange={setDisableThinking} />
           </div>
-          <Toggle checked={config.disableThinking} onChange={setDisableThinking} />
-        </div>
-      )}
+        )}
+      </StagedRoutePanel>
     </div>
   );
 }

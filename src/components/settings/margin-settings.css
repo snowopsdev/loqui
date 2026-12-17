@@ -193,6 +193,20 @@
   color: var(--color-foreground);
 }
 
+/* An available switch in the off position still needs a visible track on
+   both paper and lavender, especially in dark mode. */
+.margin-settings-detail button[role="switch"][aria-checked="false"]:enabled {
+  background-color: var(--color-input-border);
+}
+
+.margin-settings-detail button[role="switch"][aria-checked="false"]:enabled:hover {
+  background-color: var(--color-muted-foreground);
+}
+
+.margin-settings-detail button[role="switch"][aria-checked="false"]:enabled > span {
+  background-color: var(--ms-paper);
+}
+
 /* Section headings inside a pane. */
 .margin-settings-detail h3.text-xs {
   font-size: 0.875rem;
@@ -222,6 +236,11 @@
 .margin-settings-detail [role="tablist"] > [aria-hidden="true"]:first-child {
   background: var(--ms-paper);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ms-accent) 55%, transparent);
+}
+
+.margin-settings-detail [role="tab"] {
+  padding-inline: 0.5rem;
+  min-height: 1.875rem;
 }
 
 .margin-settings-detail [role="tab"][aria-selected="true"] {
@@ -275,10 +294,9 @@
 /* Staged connection changes (StagedRouteBar, the modal footer after the
    detail): paper with a violet edge, so pending changes read as a selection
    waiting to be applied rather than as another settings card. */
-.margin-settings-detail ~ [role="region"] {
+[data-settings-dialog]:has(.margin-settings-detail) [data-route-review] {
   border-color: color-mix(in srgb, var(--ms-accent) 55%, transparent);
   background: color-mix(in srgb, var(--ms-paper) 96%, transparent);
-  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--ms-accent) 45%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

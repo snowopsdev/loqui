@@ -207,7 +207,7 @@ test("change-driving: OpenRouter and custom slots reach ApiKeyInput as credentia
 // That starts the Codex app server (codexAppServer.js:359-367) and may ask GitHub to verify the
 // release (codexCli.js:309-340). For a signed-in account it then called codexRateLimits() (:44-48).
 // The test above stops at CodexModelPicker, so this one mounts the whole Codex tab path:
-// selector → CodexModelPicker → CodexConnection.
+// selector → CodexConnection → CodexModelPicker.
 test("change-driving: the Codex tab shows main's stored sign-in and asks ChatGPT only from its button", async (t) => {
   const calls = [];
   const listeners = [];
@@ -261,12 +261,12 @@ test("change-driving: the Codex tab shows main's stored sign-in and asks ChatGPT
   );
   await probes.act(() => tabs.props.onSelect("openrouter"));
   await probes.act(() => tabs.props.onSelect("codex"));
-  const picker = await probes.mount("picker", () => {
-    const element = findElement(selector(), (node) => node.type?.name === "CodexModelPicker");
+  const connection = await probes.mount("connection", () => {
+    const element = findElement(selector(), (node) => node.type?.name === "CodexConnection");
     return element.type(element.props);
   });
-  const connection = await probes.mount("connection", () => {
-    const element = findElement(picker(), (node) => node.type?.name === "CodexConnection");
+  await probes.mount("picker", () => {
+    const element = findElement(connection(), (node) => node.type?.name === "CodexModelPicker");
     return element.type(element.props);
   });
   await probes.settle();

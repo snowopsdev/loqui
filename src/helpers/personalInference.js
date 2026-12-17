@@ -400,8 +400,16 @@ function registerPersonalInferenceIPC({
   });
   handle("codex-cancel-login", (_event, loginId) => codex.cancelLogin(loginId));
   handle("codex-logout", () => codex.logout());
-  handle("codex-models", () => codex.models());
-  handle("codex-model-catalog", () => codex.modelCatalog());
+  // A saved sign-in lets a picker open without first calling codex-status.
+  // It still needs account notifications to retire stale model choices.
+  handle("codex-models", (event) => {
+    track(event.sender);
+    return codex.models();
+  });
+  handle("codex-model-catalog", (event) => {
+    track(event.sender);
+    return codex.modelCatalog();
+  });
   handle("codex-rate-limits", () => codex.rateLimits());
   handle("credential-status", async (_event, ref) => {
     validateCredentialRef(ref);

@@ -68,7 +68,8 @@ export function landOnSetting(anchorId: string, options: LandOptions): () => voi
   const visible = (el: HTMLElement | null): el is HTMLElement =>
     !!el && (typeof el.getClientRects !== "function" || el.getClientRects().length > 0);
   const finish = (el: HTMLElement) => {
-    el.scrollIntoView({ block: "center" });
+    if (el.tagName === "DETAILS") (el as HTMLDetailsElement).open = true;
+    el.scrollIntoView({ block: el.tagName === "DETAILS" ? "start" : "center" });
     clearFlash = flashSetting(el);
     onDone?.(true);
   };

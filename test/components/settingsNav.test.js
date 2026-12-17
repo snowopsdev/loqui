@@ -325,15 +325,11 @@ function assertSeparatedRows(html) {
     /role="radiogroup"/.test(node.tag ?? "") ? node : node.children.map(find).find(Boolean);
   const group = find(root);
   assert.ok(group, "radiogroup exists");
-  assert.match(group.tag, /class="divide-y divide-border\/60 dark:divide-border-subtle\/50"/);
+  assert.match(group.tag, /divide-y divide-border\/60 dark:divide-border-subtle\/50/);
+  assert.match(group.tag, /@xl:divide-x @xl:divide-y-0/);
   assert.equal(group.children.length, 2, "exactly two direct row children receive separators");
   for (const row of group.children) {
-    assert.equal(row.name, "div", "direct row is SettingsPanelRow");
-    assert.equal(
-      row.children.filter((child) => child.name === "button" && /role="radio"/.test(child.tag))
-        .length,
-      1,
-      "each direct row owns its radio without another wrapper"
-    );
+    assert.equal(row.name, "button", "direct row is entirely clickable");
+    assert.match(row.tag, /role="radio"/);
   }
 }

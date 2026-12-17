@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
   BookOpen,
+  ChevronDown,
   CircleCheck,
   CircleX,
   Copy,
@@ -533,22 +534,22 @@ function TranscriptionSection({
             onSelect={handleTranscriptionModeSelect}
             routeState={dictationRoute.state}
           />
-          <StagedRoutePanel routeId="dictationStt" />
+          <StagedRoutePanel routeId="dictationStt">
+            {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
+            {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
+            {previewAvailable && renderPreviewToggle()}
 
-          {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
-          {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
-          {previewAvailable && renderPreviewToggle()}
-
-          {effectiveTranscriptionMode === "self-hosted" && (
-            <SelfHostedPanel
-              service="transcription"
-              url={remoteTranscriptionUrl}
-              onUse={({ url, model }) =>
-                void commitDictation({ mode: "self-hosted", remoteUrl: url, model })
-              }
-              model={remoteTranscriptionModel}
-            />
-          )}
+            {effectiveTranscriptionMode === "self-hosted" && (
+              <SelfHostedPanel
+                service="transcription"
+                url={remoteTranscriptionUrl}
+                onUse={({ url, model }) =>
+                  void commitDictation({ mode: "self-hosted", remoteUrl: url, model })
+                }
+                model={remoteTranscriptionModel}
+              />
+            )}
+          </StagedRoutePanel>
         </>
       }
 
@@ -704,6 +705,7 @@ function SpeechToTextTabs({
       <SectionHeader description={t("settingsPage.speechToText.description")} />
       <ProviderTabs
         providers={subTabs}
+        wrap
         selectedId={tab}
         onSelect={(id) => setTab(id as SpeechTab)}
         renderIcon={(id) =>
@@ -763,9 +765,9 @@ function LlmsTabs({
 
   return (
     <div className="space-y-4">
-      <SectionHeader description={t("settingsPage.llms.description")} />
       <ProviderTabs
         providers={subTabs}
+        wrap
         selectedId={tab}
         onSelect={(id) => setTab(id as LlmTab)}
         renderIcon={(id) => {
@@ -2900,23 +2902,46 @@ EOF`,
             initialTab={
               activeSection === "llms" ? (initialSubTab as LlmTab | undefined) : undefined
             }
-            renderChatIntelligence={() => <ChatAgentSettings />}
+            renderChatIntelligence={() => (
+              <div data-setting-id="chatModel">
+                <ChatAgentSettings />
+              </div>
+            )}
             renderSupportModels={() => <LocalSupportModels />}
             renderDictationCleanup={() => (
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <AiModelsSection useCleanupModel={useCleanupModel} />
-                <div className="border-t border-border/70 pt-6">
-                  <SectionHeader
-                    title={t("settingsPage.prompts.title")}
-                    description={t("settingsPage.prompts.description")}
-                  />
-                  <PromptStudio />
-                </div>
+                <details
+                  data-setting-id="promptStudio"
+                  className="group/prompt border-t border-border/70 pt-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md py-1.5 focus-visible:outline-2 focus-visible:outline-ring">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        {t("settingsPage.prompts.title")}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                        {t("settingsPage.prompts.description")}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      aria-hidden
+                      className="size-4 shrink-0 group-open/prompt:rotate-180"
+                    />
+                  </summary>
+                  <div className="mt-3">
+                    <PromptStudio />
+                  </div>
+                </details>
               </div>
             )}
             renderDictationAgent={() => <DictationAgentSettings />}
             renderDictationTranslation={() => <DictationTranslationSettings />}
-            renderNoteFormatting={() => <NoteFormattingSettings />}
+            renderNoteFormatting={() => (
+              <div data-setting-id="noteFormattingModel">
+                <NoteFormattingSettings />
+              </div>
+            )}
           />
         </TabPanel>
       )}

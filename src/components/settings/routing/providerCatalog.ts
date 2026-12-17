@@ -1,3 +1,4 @@
+import { API_ENDPOINTS } from "../../../config/constants";
 import { MEETING_STREAMING_PROVIDER_IDS } from "../../../helpers/meetingTranscriptionRouting.js";
 import { STREAMING_ONLY_PROVIDERS } from "../../../helpers/transcriptionRoute";
 import { SETUP_AFTER_APPLY } from "../../../lib/routePlanner";
@@ -13,10 +14,17 @@ import type { SecretStoreKey, SettingsState } from "../../../stores/settingsStor
 
 export type ProviderCapability = "speech" | "text" | "vision";
 
-// ReasoningModelSelector's provider tabs, in its order (ReasoningModelSelector.tsx:47-60).
-// Every tab is a provider main runs (Task 1's TEXT_PROVIDER_IDS, which also
-// lists mistral and xai; they have no tab, so no editor could finish them).
-// Not named TEXT_PROVIDER_IDS: that name is Task 1's main-side list.
+// Both the current and staged editors disclose the same fixed destination
+// and use the same credential slot for explicit OpenRouter model requests.
+export const OPENROUTER_OPTIONS = {
+  credentialRef: "openrouter",
+  baseUrl: API_ENDPOINTS.OPENROUTER_BASE,
+  lockedBaseUrl: true,
+  apiKeyRequired: true,
+  getKeyUrl: "https://openrouter.ai/keys",
+} as const;
+
+// The text providers with a settings editor, in display order.
 export const TEXT_PROVIDER_TABS: readonly string[] = [
   "codex",
   "bedrock",
@@ -121,9 +129,9 @@ export interface StagedModelOption {
   name: string;
 }
 
-// Free-form ids: custom endpoints, OpenRouter, Codex (listed only on request,
-// Task 9) and the enterprise deployments take a typed model id.
-const TYPED_MODEL_PROVIDERS: ReadonlySet<string> = new Set([
+// These use endpoint, deployment or subscription-specific pickers instead
+// of a static registry list. Codex models come from the signed-in account.
+const NON_REGISTRY_PROVIDERS: ReadonlySet<string> = new Set([
   "custom",
   "openrouter",
   "codex",
@@ -135,7 +143,7 @@ const TYPED_MODEL_PROVIDERS: ReadonlySet<string> = new Set([
 // R2-9: the staged panel's model choice. Registry lists only; nothing is
 // discovered over the network here.
 export function modelsForRoute(id: RouteId, providerId: string): StagedModelOption[] {
-  if (!providerId || TYPED_MODEL_PROVIDERS.has(providerId)) return [];
+  if (!providerId || NON_REGISTRY_PROVIDERS.has(providerId)) return [];
   if (capabilityOf(id) === "speech") {
     return getTranscriptionModels(providerId).map((model) => ({ id: model.id, name: model.name }));
   }

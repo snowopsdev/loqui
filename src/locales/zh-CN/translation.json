@@ -875,7 +875,10 @@
       "euOnly": "Corti 模型仅在欧盟地区可用。"
     },
     "codex": {
-      "listModels": "列出 ChatGPT 模型（通过 Codex 应用）",
+      "listModels": "查看 ChatGPT 模型",
+      "defaultModel": "默认",
+      "noModels": "未找到模型。请检查 ChatGPT 状态后重试。",
+      "unavailable": "当前列表中没有此模型。请选择其他模型或刷新列表。",
       "listModelsTitle": "Codex 应用使用你的 ChatGPT 登录查询模型列表。Loqui 不发送已保存的密钥。"
     }
   },
@@ -1532,7 +1535,7 @@
         "providers": "云服务商",
         "local": "本地",
         "selfHosted": "自托管",
-        "providersDesc": "使用你自己的 API Key。",
+        "providersDesc": "使用 ChatGPT 订阅或服务商的 API 密钥。",
         "localDesc": "在此设备上运行。不会向外发送任何内容。",
         "selfHostedDesc": "你的服务器，在你的网络上。",
         "enterprise": "企业级",
@@ -1925,7 +1928,7 @@
       "audioStorageUnavailable": "Loqui 无法读取其音频文件夹，因此现在无法显示或清除存储的音频。"
     },
     "prompts": {
-      "description": "查看、自定义和测试用于文本整理和指令识别的统一系统提示词",
+      "description": "查看、编辑或测试听写文本整理指令。",
       "title": "提示词工作室"
     },
     "speechToText": {
@@ -3924,7 +3927,7 @@
     "connect": "连接 ChatGPT",
     "refresh": "刷新",
     "loginFailed": "无法完成登录。",
-    "signedInStored": "此设备已登录 ChatGPT。检查状态可查看账户和剩余用量。",
+    "signedInStored": "已在此设备上登录 ChatGPT",
     "checkStatus": "检查 ChatGPT 状态",
     "checkStatusTitle": "启动 Codex 应用，向 ChatGPT 查询登录状态和剩余用量。Loqui 启动后的首次检查还会向 GitHub 确认 Codex 是否为官方版本。不发送已保存的密钥。",
     "diagnostics": {

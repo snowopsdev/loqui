@@ -26,6 +26,7 @@ export interface CleanupModelCatalog {
 
 export interface ApplyCleanupChoiceOptions {
   choice: CleanupChoice;
+  codexModel?: string;
   settings: CleanupSettings;
   bridge?: CleanupBridge;
   catalog: CleanupModelCatalog;
@@ -39,6 +40,7 @@ export interface ApplyCleanupChoiceOptions {
  * complete patch, its review, commit and exact Undo, including reused scopes. */
 export async function applyCleanupChoice({
   choice,
+  codexModel,
   settings,
   bridge,
   catalog,
@@ -74,9 +76,14 @@ export async function applyCleanupChoice({
       // No Codex shipped defaults exist. Only main's account-bound explicitly
       // discovered inventory can acknowledge ownership; never borrow cloud ids.
       const models = snapshot.data.filter((entry) => entry.model.trim());
-      const model = models.some((entry) => entry.model === settings.cleanupModel)
-        ? settings.cleanupModel
-        : (models.find((entry) => entry.isDefault) ?? models[0])?.model;
+      // A specific pick is valid only while it belongs to this account.
+      // Never replace a stale explicit choice with a different model.
+      const preferred = codexModel ?? settings.cleanupModel;
+      const model = models.some((entry) => entry.model === preferred)
+        ? preferred
+        : codexModel === undefined
+          ? (models.find((entry) => entry.isDefault) ?? models[0])?.model
+          : undefined;
       if (!model) {
         setStatus("modelSetup");
         return;

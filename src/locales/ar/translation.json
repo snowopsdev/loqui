@@ -502,7 +502,10 @@
       "euOnly": "نماذج Corti متوفرة فقط في منطقة الاتحاد الأوروبي."
     },
     "codex": {
-      "listModels": "عرض نماذج ChatGPT (عبر تطبيق Codex)",
+      "listModels": "عرض نماذج ChatGPT",
+      "defaultModel": "الافتراضي",
+      "noModels": "لم يتم العثور على نماذج. تحقق من حالة ChatGPT وحاول مرة أخرى.",
+      "unavailable": "هذا النموذج غير متوفر في القائمة الحالية. اختر نموذجًا آخر أو حدّث القائمة.",
       "listModelsTitle": "يطلب تطبيق Codex قائمة النماذج من ChatGPT باستخدام تسجيل دخولك. لا يرسل Loqui مفتاحًا محفوظًا."
     }
   },
@@ -2475,7 +2478,7 @@
         "local": "محلي",
         "selfHosted": "مستضاف ذاتيًا",
         "enterprise": "مؤسسي",
-        "providersDesc": "أحضر مفتاح API الخاص بك.",
+        "providersDesc": "استخدم اشتراك ChatGPT أو مفتاح API من مزوّد الخدمة.",
         "localDesc": "يعمل على هذا الجهاز. لا تُرسل أي بيانات خارجه.",
         "selfHostedDesc": "خادمك الخاص على شبكتك.",
         "enterpriseDesc": "استخدم الحساب السحابي لمؤسستك (AWS، Azure، GCP)."
@@ -2889,7 +2892,7 @@
       "audioStorageUnavailable": "تعذّر على Loqui قراءة مجلد الصوت، لذا لا يمكنه عرض الصوت المخزّن أو مسحه الآن."
     },
     "prompts": {
-      "description": "عرض وتخصيص واختبار موجه النظام الموحد الذي يشغل تنظيف النص واكتشاف التعليمات",
+      "description": "اعرض تعليمات تنقيح الإملاء أو عدّلها أو اختبرها.",
       "title": "استوديو الموجهات"
     },
     "speechToText": {
@@ -4038,7 +4041,7 @@
     "connect": "Connect ChatGPT",
     "refresh": "Refresh",
     "loginFailed": "Sign-in could not be completed.",
-    "signedInStored": "تم تسجيل الدخول إلى ChatGPT على هذا الجهاز. تحقق من الحالة لعرض الحساب والاستخدام المتبقي.",
+    "signedInStored": "تم تسجيل الدخول إلى ChatGPT على هذا الجهاز",
     "checkStatus": "التحقق من حالة ChatGPT",
     "checkStatusTitle": "يشغّل تطبيق Codex للاستعلام من ChatGPT عن تسجيل الدخول والاستخدام المتبقي. يتحقق أول فحص بعد تشغيل Loqui أيضًا من GitHub للتأكد من أن Codex إصدار رسمي. لا يُرسل مفتاح محفوظ.",
     "diagnostics": {

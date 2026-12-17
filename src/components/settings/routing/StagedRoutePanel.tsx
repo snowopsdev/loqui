@@ -1,6 +1,8 @@
 import { isEnterpriseProvider } from "../../../models/ModelRegistry";
 import { stageDraftSetup } from "../../../stores/routeDraftStore";
-import { refreshRouteFacts } from "../../../stores/routeFactsStore";
+import OpenAICompatiblePanel from "../../OpenAICompatiblePanel";
+import CodexModelPicker from "../../CodexModelPicker";
+import { ProviderSelect, type ProviderOption } from "../../ui/ProviderSelect";
 import CodexConnection from "../../CodexConnection";
 import EnterpriseProviderConfig from "../../EnterpriseProviderConfig";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -16,6 +18,7 @@ import { Input } from "../../ui/input";
 import { stepLinear } from "../../ui/rovingNav";
 import { EndpointDraft } from "./EndpointDraft";
 import {
+  OPENROUTER_OPTIONS,
   capabilityOf,
   credentialFor,
   hasSavedCredential,
@@ -27,11 +30,6 @@ import {
 import { useRouteChange } from "./useRouteChange";
 import { routeDraftTarget } from "./stagedTarget";
 
-export interface StagedProviderOption {
-  id: string;
-  name: string;
-  key: "saved" | "missing" | "none";
-}
 export interface StagedCredentialInput {
   storeKey: string;
   label: string;
@@ -42,7 +40,7 @@ export interface StagedCredentialInput {
 export interface StagedRoutePanelViewProps {
   routeId: RouteId;
   target: RouteTarget;
-  providers: StagedProviderOption[];
+  providers: ProviderOption[];
   credential: { credentialId: CredentialId; inputs: StagedCredentialInput[] } | null;
   models: StagedModelOption[];
   sharedServerUrl: string | null;
@@ -51,8 +49,7 @@ export interface StagedRoutePanelViewProps {
   setup?: ReactNode;
 }
 
-// A typed model id for providers without a registry list (OpenRouter, Codex,
-// enterprise deployments). A local draft until "Use this model".
+// A typed model id for providers without a registry list (OpenRouter). A local draft until "Use this model".
 function ModelIdDraft({ value, onUse }: { value: string; onUse: (model: string) => void }) {
   const { t } = useTranslation();
   const id = useId();
@@ -102,65 +99,68 @@ export function StagedRoutePanelView({
   const selectedModel = models.findIndex((option) => option.id === target.model);
   const focusedIndex = models.findIndex((option) => option.id === focusedModel);
   const tabStop = focusedIndex >= 0 ? focusedIndex : Math.max(0, selectedModel);
+  const chosen = target.mode === "providers" ? target.provider : "";
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The review footer can push the next field below the fold, particularly
+    // in Routing. Leave keyboard focus where it is and skip retained tabs.
+    if (panel.current?.getClientRects?.().length) {
+      panel.current.scrollIntoView({ block: "nearest" });
+    }
+  }, [routeId, target.mode, chosen]);
   if (target.mode === "local") return null;
   const task = t(`routes.names.${routeId}`);
-  const chosen = target.mode === "providers" ? target.provider : "";
   const text = capabilityOf(routeId) !== "speech";
   const model = target.model ?? "";
+  const openRouterKey = chosen === "openrouter" ? credential?.inputs[0] : undefined;
+  const chooseModel = (model: string) => onTarget({ mode: "providers", provider: chosen, model });
   return (
     <section
-      aria-label={t("staging.region")}
-      className="space-y-3 rounded-lg border border-dashed border-locality-remote/70 bg-locality-remote/5 px-4 py-3 text-xs text-foreground"
+      ref={panel}
+      aria-label={
+        target.mode === "providers"
+          ? t("staging.cloud.title", { task })
+          : t("staging.server.title", { task })
+      }
+      className="scroll-mb-3 space-y-3 rounded-lg border border-dashed border-locality-remote/70 bg-locality-remote/5 px-4 py-3 text-xs text-foreground"
     >
-      <div>
-        <p className="text-sm font-semibold text-foreground">
-          {target.mode === "self-hosted"
-            ? t("staging.server.title", { task })
-            : t("staging.cloud.title", { task })}
-        </p>
-        <p className="mt-1 text-muted-foreground">
-          {target.mode === "self-hosted" ? t("staging.server.body") : t("staging.cloud.body")}
-        </p>
-      </div>
-      {target.mode === "providers" && (
-        <div role="group" aria-label={t("staging.provider")} className="flex flex-wrap gap-1.5">
-          {providers.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={chosen === option.id}
-              onClick={() => onTarget({ mode: "providers", provider: option.id })}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                chosen === option.id
-                  ? "border-ring bg-background ring-1 ring-ring"
-                  : "border-muted-foreground bg-background"
-              }`}
-            >
-              {option.name}
-              {option.key !== "none" && (
-                <span className="text-muted-foreground">
-                  {option.key === "saved" ? t("staging.keySaved") : t("staging.noKey")}
-                </span>
-              )}
-            </button>
-          ))}
+      {target.mode === "self-hosted" ? (
+        <div>
+          <p className="text-sm font-semibold">{t("staging.server.title", { task })}</p>
+          <p className="mt-1 text-muted-foreground">{t("staging.server.body")}</p>
         </div>
+      ) : (
+        <ProviderSelect
+          providers={providers}
+          selectedId={chosen}
+          onSelect={(provider) => onTarget({ mode: "providers", provider })}
+        />
       )}
-      {target.mode === "providers" && setsUpInEditor(chosen) && (
+      {isEnterpriseProvider(chosen) && (
         <p className="text-muted-foreground">
           {t("staging.setupHere", { provider: providerDisplayLabel(chosen, t) })}
         </p>
       )}
       {setup}
-      {credential?.inputs.map((input) => (
-        <ApiKeyInput
-          key={input.storeKey}
-          apiKey={input.value}
-          credentialId={credential.credentialId}
-          setApiKey={input.save}
-          label={input.label}
+      {openRouterKey ? (
+        <OpenAICompatiblePanel
+          {...OPENROUTER_OPTIONS}
+          apiKey={openRouterKey.value}
+          saveApiKey={openRouterKey.save}
+          model={model}
+          onSelectModel={chooseModel}
         />
-      ))}
+      ) : (
+        credential?.inputs.map((input) => (
+          <ApiKeyInput
+            key={input.storeKey}
+            apiKey={input.value}
+            credentialId={credential.credentialId}
+            setApiKey={input.save}
+            label={input.label}
+          />
+        ))
+      )}
       {/* R2-9: the model is chosen here, before Apply; picking one re-plans the draft and commits nothing. */}
       {target.mode === "providers" && chosen && chosen !== "custom" && models.length > 0 && (
         <div
@@ -172,6 +172,9 @@ export function StagedRoutePanelView({
               setFocusedModel(null);
           }}
         >
+          <span aria-hidden className="basis-full font-medium">
+            {t("staging.model")}
+          </span>
           {models.map((option, index) => (
             <button
               key={option.id}
@@ -197,7 +200,7 @@ export function StagedRoutePanelView({
                 setFocusedModel(models[next].id);
                 modelRefs.current[next]?.focus();
               }}
-              onClick={() => onTarget({ mode: "providers", provider: chosen, model: option.id })}
+              onClick={() => chooseModel(option.id)}
               className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 model === option.id
                   ? "border-ring bg-background ring-1 ring-ring"
@@ -214,12 +217,17 @@ export function StagedRoutePanelView({
         chosen &&
         chosen !== "custom" &&
         models.length === 0 &&
-        (chosen === "codex" || !setsUpInEditor(chosen)) && (
-          <ModelIdDraft
-            value={model}
-            onUse={(next) => onTarget({ mode: "providers", provider: chosen, model: next })}
-          />
-        )}
+        !setsUpInEditor(chosen) &&
+        (openRouterKey ? (
+          <details className="space-y-2">
+            <summary className="cursor-pointer text-muted-foreground">
+              {t("reasoning.enterprise.customModelId")}
+            </summary>
+            <ModelIdDraft value={model} onUse={chooseModel} />
+          </details>
+        ) : (
+          <ModelIdDraft key={chosen} value={model} onUse={chooseModel} />
+        ))}
       {target.mode === "providers" && chosen === "custom" && (
         <EndpointDraft
           label={t("staging.endpointUrl")}
@@ -266,7 +274,15 @@ export function StagedRoutePanelView({
   );
 }
 
-export function StagedRoutePanel({ routeId }: { routeId: RouteId }) {
+// A draft replaces the current picker in place. Showing both would let a
+// second editor change the live route underneath the pending review.
+export function StagedRoutePanel({
+  routeId,
+  children,
+}: {
+  routeId: RouteId;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const draft = useRouteDraftStore((s) => s.draft);
   const draftIdentity = useRouteDraftStore((s) => s.draftIdentity);
@@ -274,8 +290,8 @@ export function StagedRoutePanel({ routeId }: { routeId: RouteId }) {
   useResolvedRoutes(); // local facts and canonical settings keep the prospective setup live
   const { requestDraftTarget, copy } = useRouteChange();
   const target = draft ? routeDraftTarget(draft, copy, routeId) : null;
-  if (!draft || !target || target.mode === "local") return null;
-  const providers = providersForRoute(routeId).map((id): StagedProviderOption => {
+  if (!draft || !target || target.mode === "local") return children ?? null;
+  const providers = providersForRoute(routeId).map((id): ProviderOption => {
     const spec = credentialFor(routeId, id);
     return {
       id,
@@ -312,7 +328,18 @@ export function StagedRoutePanel({ routeId }: { routeId: RouteId }) {
       models={modelsForRoute(routeId, chosen)}
       setup={
         chosen === "codex" ? (
-          <CodexConnection onSignedInChange={() => void refreshRouteFacts(["credentials"])} />
+          <CodexConnection>
+            <CodexModelPicker
+              selectedModel={target.model ?? ""}
+              onSelect={(model) =>
+                void requestDraftTarget(
+                  draft.routeId,
+                  { mode: "providers", provider: "codex", model },
+                  routeId
+                )
+              }
+            />
+          </CodexConnection>
         ) : isEnterpriseProvider(chosen) ? (
           <EnterpriseProviderConfig
             key={JSON.stringify([routeId, draftIdentity, chosen])}

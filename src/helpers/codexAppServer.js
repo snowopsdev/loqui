@@ -494,26 +494,37 @@ class CodexAppServer extends EventEmitter {
     this._acknowledgeCatalogAccount(account.account);
     const generation = this.catalogGeneration;
     const identity = this.catalogAccount;
-    const models = [];
+    if (!this.catalogConnected || this.catalogAccountChanges) return { data: [], nextCursor: null };
+    const byModel = new Map();
     let cursor;
     do {
       const result = await this.request("model/list", { cursor, limit: 100 });
-      models.push(...result.data);
+      for (const entry of result.data) {
+        if (entry?.hidden || typeof entry?.model !== "string" || !entry.model.trim()) continue;
+        const model = entry.model.trim();
+        if (!byModel.has(model)) byModel.set(model, { ...entry, model });
+      }
       cursor = result.nextCursor;
     } while (cursor);
+    const models = [...byModel.values()];
     // Recheck the same account after discovery. Account notifications/logout/
     // disconnect invalidate even A→B→A while any request is in flight.
     const current = await this.request("account/read", { refreshToken: false });
     if (generation === this.catalogGeneration) this._acknowledgeCatalogAccount(current.account);
     if (identity && identity === this.catalogAccount && generation === this.catalogGeneration) {
-      this.catalogModels = models
-        .filter((entry) => typeof entry.model === "string" && entry.model.trim())
-        .map(({ model, isDefault }) => ({ model, isDefault: isDefault === true }));
+      this.catalogModels = models.map(({ model, displayName, isDefault }) => ({
+        model,
+        ...(typeof displayName === "string" && displayName.trim() ? { displayName } : {}),
+        isDefault: isDefault === true,
+      }));
       return { data: models, nextCursor: null };
     }
     // Preserve explicit discovery for accounts whose protocol omits identity,
     // but never acknowledge those ids in the passive setup catalog.
-    return { data: generation === this.catalogGeneration ? models : [], nextCursor: null };
+    return {
+      data: this.catalogConnected && generation === this.catalogGeneration ? models : [],
+      nextCursor: null,
+    };
   }
   async rateLimits() {
     await this.start();

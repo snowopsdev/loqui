@@ -503,7 +503,7 @@ export default function OnboardingFlow({
     };
   }, []);
   const chooseCleanup = useCallback(
-    async (choice: CleanupChoice) => {
+    async (choice: CleanupChoice, codexModel?: string) => {
       if (closedRef.current) return;
       const request = ++cleanupRequestRef.current;
       // Explicit setup intent supersedes the existing review/request, including
@@ -514,6 +514,7 @@ export default function OnboardingFlow({
       let availabilityRevision: number | null = getSetupCleanupRevision();
       await applyCleanupChoice({
         choice,
+        codexModel,
         settings: useSettingsStore.getState(),
         bridge: window.electronAPI,
         catalog: cleanupModelCatalog,
@@ -591,6 +592,14 @@ export default function OnboardingFlow({
   const [lastCleanupRemoteAttempt, setLastCleanupRemoteAttempt] =
     useState<CleanupRemoteAttempt | null>(null);
   const cleanupRoute = useResolvedRoute("dictationCleanup");
+  const selectedCodexModel =
+    cleanupDraft?.routeId === "dictationCleanup" &&
+    cleanupDraft.kind === "patch" &&
+    cleanupDraft.patch.cleanupProvider === "codex"
+      ? cleanupDraft.patch.cleanupModel
+      : cleanupRoute.providerId === "codex"
+        ? (cleanupRoute.model ?? undefined)
+        : undefined;
   const choiceProviderId =
     cleanupChoice === "codex" ? "codex" : cleanupChoice === "provider" ? "openai" : null;
   const cleanupProviderLabel =
@@ -679,6 +688,7 @@ export default function OnboardingFlow({
               choice={cleanupChoice}
               status={cleanupStatus}
               onChoose={chooseCleanup}
+              codexModel={selectedCodexModel}
               userText={lastTake?.rawText ?? lastTake?.text ?? null}
               route={cleanupRoute}
               providerLabel={cleanupProviderLabel}
@@ -691,7 +701,7 @@ export default function OnboardingFlow({
               onReuseChange={(value) => {
                 setReuseCleanup(value);
                 localStorage.setItem(reuseStorageKey, String(value));
-                if (cleanupChoice !== "none") void chooseCleanup(cleanupChoice);
+                if (cleanupChoice !== "none") void chooseCleanup(cleanupChoice, selectedCodexModel);
               }}
             />
             <StagedRouteBar placement="inline" shortcut={false} />

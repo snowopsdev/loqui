@@ -105,17 +105,17 @@ export function UploadTranscriptionPanel() {
         onSelect={handleTranscriptionModeSelect}
         routeState={route.state}
       />
-      <StagedRoutePanel routeId="uploadStt" />
-
-      {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
-      {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
-      {effectiveTranscriptionMode === "self-hosted" && (
-        <SelfHostedPanel
-          service="transcription"
-          url={remoteTranscriptionUrl}
-          model={remoteTranscriptionModel}
-        />
-      )}
+      <StagedRoutePanel routeId="uploadStt">
+        {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
+        {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
+        {effectiveTranscriptionMode === "self-hosted" && (
+          <SelfHostedPanel
+            service="transcription"
+            url={remoteTranscriptionUrl}
+            model={remoteTranscriptionModel}
+          />
+        )}
+      </StagedRoutePanel>
     </div>
   );
 }

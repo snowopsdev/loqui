@@ -1,10 +1,10 @@
 import { toLocalProviders } from "../utils/localProviders";
 import type { RouteTarget } from "../lib/routePlanner";
 import type { SettingsPatch } from "../lib/providerSwitchPlans";
-import { TEXT_PROVIDER_TABS } from "./settings/routing/providerCatalog";
+import { OPENROUTER_OPTIONS, TEXT_PROVIDER_TABS } from "./settings/routing/providerCatalog";
 import { unavailableSecretSave } from "../lib/credentialSlots";
 import type { AcknowledgedSecretSave } from "./ui/ApiKeyInput";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { API_ENDPOINTS } from "../config/constants";
 import {
@@ -24,6 +24,9 @@ import type {
 } from "../types/electron";
 import { getCachedPlatform } from "../utils/platform";
 import { getRemoteProviderIcon } from "../utils/providerIcons";
+import { providerDisplayLabel } from "../lib/locality";
+import { ProviderSelect } from "./ui/ProviderSelect";
+import CodexModelPicker from "./CodexModelPicker";
 import CodexConnection from "./CodexConnection";
 import EnterpriseProviderConfig from "./EnterpriseProviderConfig";
 import { CircleAlert, Cloud, Lock, Zap } from "./icons";
@@ -33,7 +36,7 @@ import ApiKeyInput from "./ui/ApiKeyInput";
 import { Button } from "./ui/button";
 import { GetApiKeyLink } from "./ui/GetApiKeyLink";
 import ModelCardList from "./ui/ModelCardList";
-import { ProviderTabs, type ProviderTabItem } from "./ui/ProviderTabs";
+import { ProviderTabs } from "./ui/ProviderTabs";
 
 type CloudModelOption = {
   value: string;
@@ -46,7 +49,6 @@ type CloudModelOption = {
 };
 
 const OPENROUTER_TAB = "openrouter";
-const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
 
 const CLOUD_PROVIDER_IDS: readonly string[] = TEXT_PROVIDER_TABS;
 
@@ -370,23 +372,7 @@ export default function ReasoningModelSelector({
     () =>
       CLOUD_PROVIDER_IDS.filter((id) =>
         providerSupports(id, requireImages ? "images" : "textGeneration")
-      ).map((id): ProviderTabItem => ({
-        id,
-        name:
-          id === "bedrock"
-            ? "Amazon Bedrock"
-            : id === "azure"
-              ? "Azure OpenAI"
-              : id === "vertex"
-                ? "Google Vertex AI"
-                : id === "codex"
-                  ? "Codex (ChatGPT)"
-                  : id === "custom"
-                    ? t("reasoning.custom.providerName")
-                    : id === OPENROUTER_TAB
-                      ? "OpenRouter"
-                      : REASONING_PROVIDERS[id as keyof typeof REASONING_PROVIDERS]?.name || id,
-      })),
+      ).map((id) => ({ id, name: providerDisplayLabel(id, t) })),
     [t, requireImages]
   );
   const cloudProviders = cloudProviderTabs;
@@ -543,12 +529,10 @@ export default function ReasoningModelSelector({
             </p>
           )}
           {cloudProviderTabs.length > 0 && (
-            <ProviderTabs
+            <ProviderSelect
               providers={cloudProviderTabs}
               selectedId={displayedCloudProvider}
               onSelect={handleCloudProviderChange}
-              colorScheme="purple"
-              wrap
             />
           )}
 
@@ -569,24 +553,22 @@ export default function ReasoningModelSelector({
                   onRoutePatch={onRoutePatch}
                 />
               ) : displayedCloudProvider === "codex" ? (
-                <CodexModelPicker
-                  selectedModel={localReasoningProvider === "codex" ? reasoningModel : ""}
-                  onSelect={handleModelSelect}
-                />
+                <CodexConnection>
+                  <CodexModelPicker
+                    selectedModel={localReasoningProvider === "codex" ? reasoningModel : ""}
+                    onSelect={handleModelSelect}
+                  />
+                </CodexConnection>
               ) : displayedCloudProvider === OPENROUTER_TAB ? (
                 <OpenAICompatiblePanel
                   key={OPENROUTER_TAB}
-                  credentialRef="openrouter"
-                  baseUrl={API_ENDPOINTS.OPENROUTER_BASE}
+                  {...OPENROUTER_OPTIONS}
                   apiKey={openrouterApiKey}
                   saveApiKey={setOpenrouterApiKey}
                   model={localReasoningProvider === OPENROUTER_TAB ? reasoningModel : ""}
                   onSelectModel={(model) =>
                     onCommit({ mode: "providers", provider: OPENROUTER_TAB, model })
                   }
-                  lockedBaseUrl
-                  apiKeyRequired
-                  getKeyUrl={OPENROUTER_KEYS_URL}
                 />
               ) : displayedCloudProvider === "custom" ? (
                 <OpenAICompatiblePanel
@@ -741,74 +723,6 @@ export default function ReasoningModelSelector({
           <GpuStatusBadge />
         </>
       )}
-    </div>
-  );
-}
-
-function CodexModelPicker({
-  selectedModel,
-  onSelect,
-}: {
-  selectedModel: string;
-  onSelect: (model: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [models, setModels] = useState<Array<{ value: string; label: string }>>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const requestGeneration = useRef(0);
-  const refresh = useCallback(async () => {
-    const request = ++requestGeneration.current;
-    setLoading(true);
-    setError("");
-    try {
-      const result = await window.electronAPI.personalInference.codexModels();
-      if (request !== requestGeneration.current) return;
-      setModels(
-        result.data.map((model) => ({
-          value: model.model,
-          label: model.displayName || model.model,
-        }))
-      );
-    } catch (err) {
-      if (request === requestGeneration.current) setError((err as Error).message);
-    } finally {
-      if (request === requestGeneration.current) setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    const unsubscribe = window.electronAPI.personalInference.onTextEvent((event) => {
-      if (event.type !== "account") return;
-      // Only the labeled list-models action discovers/acknowledges inventory.
-      // Account events invalidate both displayed models and pending requests.
-      requestGeneration.current += 1;
-      setModels([]);
-      setError("");
-      setLoading(false);
-    });
-    return () => {
-      requestGeneration.current += 1;
-      unsubscribe();
-    };
-  }, []);
-  return (
-    <div className="space-y-3">
-      <CodexConnection />
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={loading}
-        title={t("reasoning.codex.listModelsTitle")}
-        onClick={() => void refresh()}
-      >
-        {t("reasoning.codex.listModels")}
-      </Button>
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      <ModelCardList models={models} selectedModel={selectedModel} onModelSelect={onSelect} />
     </div>
   );
 }

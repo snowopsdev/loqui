@@ -129,6 +129,9 @@ export function RouteDestinationChip({
     route.locality === "remote"
       ? (providerName ?? t("routes.place.chooseProvider"))
       : t(`locality.${route.locality}`);
+  // A pending speech route may still carry the last provider's fallback model.
+  const model = route.locality === "remote" && !route.providerId ? null : route.model;
+  const label = model ? `${place} · ${model}` : place;
   const ringLabel =
     route.locality === "remote"
       ? t("locality.remote", { provider: providerName ?? "" })
@@ -141,8 +144,8 @@ export function RouteDestinationChip({
       )}
     >
       <LocalityRing locality={route.locality} label={ringLabel} size={16} />
-      <span className="truncate" dir="auto">
-        {route.model ? `${place} · ${route.model}` : place}
+      <span className="truncate" dir="auto" title={label}>
+        {label}
       </span>
     </span>
   );

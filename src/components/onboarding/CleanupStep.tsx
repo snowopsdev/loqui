@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import CodexModelPicker from "../CodexModelPicker";
 import CodexConnection from "../CodexConnection";
 import { RouteDestinationChip, RouteStateChip } from "../settings/routing/RouteChips";
 import { Button } from "../ui/button";
@@ -25,7 +26,8 @@ export interface CleanupRemoteAttempt {
 export interface CleanupStepProps {
   choice: CleanupChoice;
   status: CleanupStatus;
-  onChoose(choice: CleanupChoice): void;
+  codexModel?: string;
+  onChoose(choice: CleanupChoice, codexModel?: string): void;
   userText: string | null;
   route: ResolvedRoute;
   providerLabel: string;
@@ -71,22 +73,6 @@ export function CleanupStep(props: CleanupStepProps) {
   const identity = context.current;
   const { t } = useTranslation();
   const situation = cleanupSituation(props.choice, props.status, route);
-  const [listing, setListing] = useState(false);
-  const [listFailed, setListFailed] = useState(false);
-  const listModels = async () => {
-    setListing(true);
-    setListFailed(false);
-    try {
-      await window.electronAPI.personalInference.codexModels();
-      // The same availability/planner path consumes the acknowledged snapshot.
-      // A late explicit-list completion cannot replace a newer user choice.
-      if (context.current === identity) props.onChoose("codex");
-    } catch {
-      if (context.current === identity) setListFailed(true);
-    } finally {
-      setListing(false);
-    }
-  };
   const now =
     situation === "ready"
       ? t(
@@ -127,15 +113,12 @@ export function CleanupStep(props: CleanupStepProps) {
         />
       </section>
       {props.choice === "codex" ? (
-        <>
-          <CodexConnection onStatusChecked={() => props.onChoose("codex")} />
-          {situation === "modelSetup" ? (
-            <Button variant="outline" disabled={listing} onClick={() => void listModels()}>
-              {t("setupFlow.cleanup.listModels")}
-            </Button>
-          ) : null}
-          {listFailed ? <p role="alert">{t("setupFlow.cleanup.modelListFailed")}</p> : null}
-        </>
+        <CodexConnection onStatusChecked={() => props.onChoose("codex", props.codexModel)}>
+          <CodexModelPicker
+            selectedModel={props.codexModel ?? ""}
+            onSelect={(model) => props.onChoose("codex", model)}
+          />
+        </CodexConnection>
       ) : null}
       <p className="onb-muted" role="status">
         {showRouteState ? <RouteStateChip state={route.state} /> : null} {now}

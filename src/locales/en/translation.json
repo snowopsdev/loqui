@@ -875,7 +875,10 @@
       "euOnly": "Corti's models are only available in the EU region."
     },
     "codex": {
-      "listModels": "List models from ChatGPT (via the Codex app)",
+      "listModels": "List models from ChatGPT",
+      "defaultModel": "Default",
+      "noModels": "No models found. Check your ChatGPT status and try again.",
+      "unavailable": "This model isn’t in the current list. Choose another model or refresh.",
       "listModelsTitle": "The Codex app asks ChatGPT for its model list using your ChatGPT sign-in. Loqui sends no saved key."
     }
   },
@@ -1627,7 +1630,7 @@
         "local": "Local",
         "selfHosted": "Self-Hosted",
         "enterprise": "Enterprise",
-        "providersDesc": "Bring your own API key.",
+        "providersDesc": "Use a ChatGPT subscription or a provider API key.",
         "localDesc": "Runs on this device. Nothing leaves it.",
         "selfHostedDesc": "Your own server on your network.",
         "enterpriseDesc": "Use your organization's cloud account (AWS, Azure, GCP)."
@@ -2019,7 +2022,7 @@
       "audioStorageUnavailable": "Loqui couldn't read its audio folder, so it can't show or clear stored audio right now."
     },
     "prompts": {
-      "description": "View, customize, and test the unified system prompt that powers text cleanup and instruction detection",
+      "description": "View, edit, or test the instructions for dictation cleanup.",
       "title": "Prompt Studio"
     },
     "speechToText": {
@@ -3942,7 +3945,7 @@
     "connect": "Connect ChatGPT",
     "refresh": "Refresh",
     "loginFailed": "Sign-in could not be completed.",
-    "signedInStored": "Signed in to ChatGPT on this device. Check ChatGPT status to see the account and remaining usage.",
+    "signedInStored": "Signed in to ChatGPT on this device",
     "checkStatus": "Check ChatGPT status",
     "checkStatusTitle": "Starts the Codex app, which asks ChatGPT (via the Codex app) for your sign-in and remaining usage. The first check after Loqui starts also asks GitHub to confirm the Codex app is an official release. Loqui sends no saved key.",
     "diagnostics": {

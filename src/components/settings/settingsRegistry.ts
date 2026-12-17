@@ -269,13 +269,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     "dictionary auto learn corrections words vocabulary",
     link
   ),
-  // Models: every one of these feeds the route snapshot, so they navigate.
+  // Model and prompt results navigate to the relevant editor.
   item(
     "cleanupEnabled",
     "llms/dictationCleanup",
     "settingsPage.aiModels.enableTextCleanup",
     "settingsPage.aiModels.enableTextCleanupDescription",
-    "cleanup filler grammar punctuation llm",
+    "cleanup dictation text filler grammar punctuation llm chatgpt codex subscription cloud provider model",
     link
   ),
   item(
@@ -283,7 +283,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     "llms/dictationAgent",
     "dictationAgent.enabled",
     "settingsSearch.items.assistantEnabled.description",
-    "voice assistant agent",
+    "voice assistant agent chatgpt codex subscription provider model",
     link
   ),
   item(
@@ -300,7 +300,31 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     "llms/dictationTranslation",
     "dictationTranslation.enabled",
     "dictationTranslation.enabledDescription",
-    "translate translation language",
+    "translate translation language chatgpt codex subscription provider model",
+    link
+  ),
+  item(
+    "chatModel",
+    "llms/chatIntelligence",
+    "settingsPage.llms.tabs.chatIntelligence",
+    "settingsPage.aiModels.modes.providersDesc",
+    "chat chatgpt codex subscription cloud provider model llm",
+    link
+  ),
+  item(
+    "noteFormattingModel",
+    "llms/noteFormatting",
+    "settingsPage.llms.tabs.noteFormatting",
+    "settingsPage.aiModels.modes.providersDesc",
+    "notes formatting chatgpt codex subscription cloud provider model llm",
+    link
+  ),
+  item(
+    "promptStudio",
+    "llms/dictationCleanup",
+    "settingsPage.prompts.title",
+    "settingsPage.prompts.description",
+    "prompt studio cleanup instructions customize test",
     link
   ),
   item(
@@ -442,14 +466,18 @@ export function subTabLabelKey(entry: SettingEntry): string | null {
 }
 
 export function searchSettings(query: string, translate: (key: string) => string): SearchGroup[] {
-  const tokens = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+  const tokens = normalizeForSearch(query)
+    .replace(/\bchat\s+gpt\b/g, "chatgpt")
+    .split(/\s+/)
+    .filter(Boolean);
   if (tokens.length === 0) return [];
   const scored = SETTINGS_REGISTRY.map((entry, index) => {
     const section = parseSettingsPath(entry.path).section;
-    const label = normalizeForSearch(translate(entry.labelKey));
+    const tab = subTabLabelKey(entry);
+    const label = normalizeForSearch([translate(entry.labelKey), tab && translate(tab)].join(" "));
     const haystack = normalizeForSearch(
       [
-        translate(entry.labelKey),
+        label,
         translate(entry.descriptionKey),
         translate(`settingsModal.sections.${section}.label`),
         entry.keywords,
@@ -457,7 +485,7 @@ export function searchSettings(query: string, translate: (key: string) => string
       ].join(" ")
     );
     if (!tokens.every((tok) => haystack.includes(tok))) return null;
-    // Label hits rank above description/keyword hits; registry order breaks ties.
+    // Rank labels and visible task breadcrumbs above description or keyword hits.
     const score = tokens.filter((tok) => label.includes(tok)).length;
     return { entry, section, index, score };
   }).filter((x): x is NonNullable<typeof x> => x !== null);

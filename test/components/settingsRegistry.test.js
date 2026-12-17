@@ -157,6 +157,17 @@ test("[change-driving] settings registry", async (t) => {
       // the row whose label has both words ranks first.
       assert.equal(ids(registry.searchSettings("audio retention", en))[0], "audioRetention");
       assert.ok(ids(registry.searchSettings("cloud", en)).some((id) => id.startsWith("route:")));
+      for (const query of ["ChatGPT", "codex", "chat gpt", "dictation cleanup model"]) {
+        assert.equal(ids(registry.searchSettings(query, en))[0], "cleanupEnabled", query);
+      }
+      assert.deepEqual(ids(registry.searchSettings("codex", en)), [
+        "cleanupEnabled",
+        "assistantEnabled",
+        "translationEnabled",
+        "chatModel",
+        "noteFormattingModel",
+      ]);
+      assert.deepEqual(ids(registry.searchSettings("prompt studio", en)), ["promptStudio"]);
       assert.deepEqual(registry.searchSettings("xyzzy", en), []);
       assert.deepEqual(registry.searchSettings("   ", en), []);
     }

@@ -366,6 +366,53 @@ test("App retains original destinations through audio, banked consumption/busy, 
   );
   await React.act(async () => globalThis.__pillAppAssistant.setBusy(false));
   assert.equal(pillRoute().locality, "device");
+  // A plain dictation under the open, busy Agent panel belongs to the companion.
+  const typedWithoutScreen = {
+    agentOnly: true,
+    settings: { useCleanupModel: false, voiceAgentScreenContext: false },
+    intents: { voiceAgentRequested: true, translationRequested: false },
+    routes: { voiceAssistant: route("voiceAssistant", "remote", "gemini") },
+  };
+  let releaseWithoutScreen;
+  await React.act(async () => {
+    releaseWithoutScreen = globalThis.__pillAppAssistant.handleTypedAdmission(typedWithoutScreen);
+    globalThis.__pillAppAssistant.setBusy(true);
+  });
+  // The panel opens two frames after its window grows; the harness never fires them.
+  const idleFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  await React.act(async () => globalThis.__pillAppAssistant.openPanel());
+  await React.act(async () => new Promise((r) => setTimeout(r, 50)));
+  globalThis.requestAnimationFrame = idleFrame;
+  assert.equal(globalThis.__pillAppAssistant.open, true);
+  await render({
+    isRecording: true,
+    activeSession: {
+      ...session,
+      settings: { ...session.settings, voiceAgentScreenContext: true },
+      intents: { voiceAgentRequested: false, translationRequested: false },
+    },
+  });
+  await React.act(async () =>
+    globalThis.__pillAppAssistant.handleTypedResponse(typedWithoutScreen)
+  );
+  assert.match(
+    pill().attributes["aria-label"],
+    /^Voice Assistant · Agent: Sends to Google Gemini$/
+  );
+  assert.doesNotMatch(
+    tree.text(),
+    /screen context/i,
+    "the dictation's screen setting never describes the Agent's request"
+  );
+  await render({ isRecording: false, activeSession: null });
+  await React.act(async () => {
+    releaseWithoutScreen();
+    globalThis.__pillAppAssistant.setBusy(false);
+    globalThis.__pillAppAssistant.handleClose();
+    globalThis.__pillAppAssistant.completeContentFade();
+  });
+  await React.act(async () => new Promise((r) => setTimeout(r, 350)));
   // Production App consumes the typed owner; old spoken settlement cannot reclaim it.
   let releaseTyped;
   const typedPresentation = {

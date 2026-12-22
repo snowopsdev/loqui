@@ -227,6 +227,33 @@ for (const [stage, name] of [
     );
   });
 
+test("a collapsed Live Transcript keeps the frozen recipient in the reopen label", async (t) => {
+  const { html } = await renderApp(
+    t,
+    {
+      isRecording: true,
+      activeSession: {
+        routes: {
+          dictationStt: {
+            id: "dictationStt",
+            locality: "remote",
+            providerId: "anthropic",
+            provider: "Anthropic",
+            state: { status: "ready" },
+          },
+        },
+        settings: { useCleanupModel: false },
+        intents: {},
+      },
+    },
+    {
+      "/hooks/useLiveTranscriptPanel":
+        'import { useLiveTranscriptPanel as real } from "/hooks/useLiveTranscriptPanel.js"; export const useLiveTranscriptPanel = (p) => ({ ...real(p), manuallyCollapsed: true });',
+    }
+  );
+  assert.match(html, /aria-label="Preview · Speech: Sends to Anthropic/);
+});
+
 test("recording accessible tooltip uses the frozen recipient while live Settings stay device", async (t) => {
   const route = {
     id: "dictationStt",

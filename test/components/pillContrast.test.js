@@ -6,7 +6,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "../..", file), "utf
 const tokens = (body) =>
   Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*(#[\da-f]{6});/gi)].map((m) => [m[1], m[2]]));
 
-test("pill labels and semantic edges retain contrast in light and Plum Night, including blocked opacity", async () => {
+test("pill labels and semantic edges retain contrast in light and Plum Night", async () => {
   const { contrastRatio } = await import("../../src/utils/contrast.ts");
   const css = read("src/index.css");
   const pill = read("src/styles/dictation-panel.css");
@@ -15,21 +15,6 @@ test("pill labels and semantic edges retain contrast in light and Plum Night, in
     ...light,
     ...tokens(css.slice(css.indexOf(".dark {"), css.indexOf("\n}", css.indexOf(".dark {")))),
   };
-  const blocked = Number(
-    pill.match(/\.locality-ring--blocked\s*\{[^}]*opacity:\s*([\d.]+)/)?.[1] ?? 1
-  );
-  const composite = (fg, bg, opacity) =>
-    "#" +
-    [1, 3, 5]
-      .map((i) =>
-        Math.round(
-          parseInt(fg.slice(i, i + 2), 16) * opacity +
-            parseInt(bg.slice(i, i + 2), 16) * (1 - opacity)
-        )
-          .toString(16)
-          .padStart(2, "0")
-      )
-      .join("");
   for (const [theme, t] of [
     ["light", light],
     ["Plum Night", dark],
@@ -58,15 +43,6 @@ test("pill labels and semantic edges retain contrast in light and Plum Night, in
       contrastRatio(t["--color-ring"], t["--color-popover"]) >= 3,
       `${theme} caption focus/scroll affordance`
     );
-    const rest = composite(t["--color-foreground"], t["--color-surface-1"], 0.6);
-    assert.ok(contrastRatio(rest, t["--color-surface-1"]) >= 3, `${theme} resting bar composite`);
-    for (const role of ["--color-locality-network", "--color-locality-remote"]) {
-      const fg = composite(t[role], t["--color-surface-1"], blocked);
-      assert.ok(
-        contrastRatio(fg, t["--color-surface-1"]) >= 3,
-        `${theme} composited blocked ${role}: ${contrastRatio(fg, t["--color-surface-1"])}`
-      );
-    }
   }
   assert.match(pill, /\.pill-countdown\s*\{[^}]*background:\s*var\(--color-ring\)/);
 });

@@ -582,25 +582,29 @@ export default function App() {
     presentedOutcome,
     outcomeLocality.blocked ? PILL_SEALED_PAUSED_MS : undefined
   );
+  const agentOwnerSession =
+    assistant.typedPresentation ??
+    (bankedOperation
+      ? {
+          settings: bankedOperation.settings,
+          routes: bankedOperation.presentation?.routes ?? null,
+          intents: bankedOperation.presentation?.intents ?? {
+            voiceAgentRequested: true,
+            translationRequested: false,
+          },
+        }
+      : null);
+  // A dictation under the open Agent panel belongs to the companion, so it
+  // cannot replace the busy Agent's own destinations here.
+  const audioSession = voicePillOwnsActivity ? activeSession : (agentOwnerSession ?? activeSession);
   const pillSession =
     isRecording || isProcessing
-      ? activeSession
+      ? audioSession
       : cancelled
         ? (cancelHold?.session ?? null)
-        : assistant.typedPresentation
-          ? assistant.typedPresentation
-          : bankedOperation
-            ? {
-                settings: bankedOperation.settings,
-                routes: bankedOperation.presentation?.routes ?? null,
-                intents: bankedOperation.presentation?.intents ?? {
-                  voiceAgentRequested: true,
-                  translationRequested: false,
-                },
-              }
-            : recentOutcome && !agentPresentationBusy
-              ? outcomeSession
-              : null;
+        : (agentOwnerSession ?? (recentOutcome && !agentPresentationBusy ? outcomeSession : null));
+  const agentSession =
+    pillSession?.agentOnly || pillSession?.intents?.voiceAgentRequested ? pillSession : null;
   const pillLocality = usePillLocality(
     pillSession,
     isRecording ||
@@ -619,7 +623,10 @@ export default function App() {
   const startHint = t(activationMode === "push" ? "pill.tooltip.hold" : "pill.tooltip.press", {
     hotkey: formatPillHotkeyLabel(hotkey),
   });
-  const micTooltip = micTooltipLines.map((line, index) => (
+  const tooltipLines = canReopenLiveTranscript
+    ? [t("transcriptionPreview.label"), pillLocality.routeLine].filter(Boolean)
+    : micTooltipLines;
+  const pillTooltip = tooltipLines.map((line, index) => (
     <span key={index} className={index === 0 ? undefined : "text-muted-foreground"}>
       {line}
     </span>
@@ -670,10 +677,9 @@ export default function App() {
         : stageLabel
           ? stageLabel
           : canReopenLiveTranscript
-            ? t("transcriptionPreview.label")
+            ? withRoute(t("transcriptionPreview.label"))
             : assistant.mounted
-              ? // A dictation under the open Agent panel belongs to the companion.
-                pillSession?.agentOnly || pillSession?.intents?.voiceAgentRequested
+              ? agentSession
                 ? withRoute(t("settingsPage.agentConfig.title"))
                 : t("settingsPage.agentConfig.title")
               : liveTranscript.mounted
@@ -690,9 +696,9 @@ export default function App() {
     !agentModeActive || pillStage === "meeting"
       ? null
       : voicePillIsRecording
-        ? agentPillCaption(pillSession, "listening", t)
+        ? agentPillCaption(agentSession, "listening", t)
         : voiceActivity.isAgentThinking || agentAnswering
-          ? agentPillCaption(pillSession, "thinking", t)
+          ? agentPillCaption(agentSession, "thinking", t)
           : null;
   const visiblePillCaption = pillCaption ?? agentCaption;
   const readingSurfaceActive = Boolean(cancelled || visiblePillCaption || isPillTooltipVisible);
@@ -897,7 +903,7 @@ export default function App() {
           }}
         >
           <PillTooltip
-            content={canReopenLiveTranscript ? t("transcriptionPreview.label") : micTooltip}
+            content={pillTooltip}
             disabled={anyPanelMounted || isCommandMenuOpen || Boolean(visiblePillCaption)}
             elementRef={pillCaptionRef}
             onVisibilityChange={setIsPillTooltipVisible}

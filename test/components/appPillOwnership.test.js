@@ -131,12 +131,17 @@ test("App passes the frozen active session to locality while live Settings say o
       voiceAssistant: frozenRoute("voiceAssistant", "remote", "Anthropic"),
     }),
   });
-  const { html } = await renderApp(t, {
-    isProcessing: true,
-    processingStage: "cleaning",
-    activeSession,
-  });
-  assert.match(html, /data-locality="remote"/);
+  t.after(() => delete globalThis.__appPillLocality);
+  await renderApp(
+    t,
+    { isProcessing: true, processingStage: "cleaning", activeSession },
+    {
+      "/components/dictation/pillLocality":
+        'export * from "/components/dictation/pillLocality.ts"; import { usePillLocality as real } from "/components/dictation/pillLocality.ts"; export const usePillLocality = (...args) => (globalThis.__appPillLocality = real(...args));',
+    }
+  );
+  assert.equal(globalThis.__appPillLocality.locality, "remote");
+  assert.match(globalThis.__appPillLocality.routeLine, /Anthropic/);
 });
 
 for (const [name, target, alsoSentTo] of [
@@ -155,7 +160,7 @@ for (const [name, target, alsoSentTo] of [
         },
       },
     });
-    assert.match(html, /class="pill-caption voice-ink dark" tabindex="0"/);
+    assert.match(html, /class="pill-caption" tabindex="0"/);
     assert.match(html, /data-pill-state="cancelled"[^>]*role="button"/);
     if (alsoSentTo.length) {
       for (const receiver of ["OpenAI", "Anthropic", "Google Gemini"])
@@ -164,42 +169,19 @@ for (const [name, target, alsoSentTo] of [
   });
 }
 
-test("live words render in the caption layer, after the pill and outside it (D9)", async (t) => {
-  const { html } = await renderApp(t, {
-    isRecording: true,
-    liveText: { committed: "hey maya can", partial: "you", cleaned: null },
-  });
-  const caption = html.indexOf('class="pill-caption voice-ink dark"');
-  assert.ok(caption > html.indexOf("voice-pill-glow-anchor"), "the caption follows the pill");
-  assert.doesNotMatch(html.slice(0, caption), /condense-word/);
-  assert.equal((html.slice(caption).match(/class="condense-word/g) || []).length, 4);
-});
-
-for (const stage of ["transcribing", "cleaning"]) {
-  test(`live words stay outside the pill during ${stage}`, async (t) => {
+for (const stage of ["recording", "transcribing", "cleaning"]) {
+  test(`${stage} shows no words row beside the pill`, async (t) => {
     const { html } = await renderApp(t, {
-      isProcessing: true,
-      processingStage: stage,
-      liveText: { committed: "raw committed", partial: "tail", cleaned: null },
+      ...(stage === "recording"
+        ? { isRecording: true }
+        : { isProcessing: true, processingStage: stage }),
+      liveText: { committed: "hey maya can", partial: "you", cleaned: null },
     });
-    assert.match(html, /class="condense-word is-partial"[^>]*>tail</);
-    assert.doesNotMatch(
-      html.slice(0, html.indexOf('class="pill-caption voice-ink dark"')),
-      /condense-word/
-    );
+    assert.match(html, new RegExp(`data-pill-state="${stage}"`));
+    assert.doesNotMatch(html, /condense-word|class="pill-caption/);
+    assert.doesNotMatch(html, /hey maya can/);
   });
 }
-
-test("the mounted full transcript panel takes precedence over condensed words", async (t) => {
-  const { html } = await renderApp(
-    t,
-    { isRecording: true, liveText: { committed: "raw words", partial: "tail", cleaned: null } },
-    {
-      "/hooks/useLiveTranscriptPanel": `export const useLiveTranscriptPanel = () => ({ mounted: true, open: false, openRef: { current: false }, entrancePhase: "content", phase: "listening", text: "full transcript", measurementText: "full transcript", close(){}, reopen(){}, requestHeight(){}, holdFinal(){} });`,
-    }
-  );
-  assert.doesNotMatch(html, /condense-word|condense-track/);
-});
 
 test("idle App accessible label is plain text with instruction and owned route", async (t) => {
   const { html } = await renderApp(t);

@@ -9,13 +9,8 @@ export const VOICE_PILL_MAX_WIDTH = 184;
 export const VOICE_PILL_FOOTPRINT = Object.freeze({
   idle: Object.freeze({ width: 40, height: 40 }),
   recording: Object.freeze({ width: 98, height: 36 }),
-  // Floating recording with its own clock and Stop. Still leaves room for the
-  // hover cancel: 148 + VOICE_PILL_CANCEL.gap + size = VOICE_PILL_MAX_WIDTH.
-  recordingTimed: Object.freeze({ width: 148, height: 36 }),
-  transcribing: Object.freeze({ width: 144, height: 36 }),
-  cleaning: Object.freeze({ width: 144, height: 36 }),
-  // Label room = width − 54px (30 ring, 4+12 padding, 6 gap, 2 border).
-  pasted: Object.freeze({ width: 164, height: 36 }),
+  // Transcribing, cleaning and pasted use the idle circle. The states below
+  // carry text. Label room = width − 54px (22 mark, 12+12 padding, 6 gap, 2 border).
   cancelled: Object.freeze({ width: 160, height: 36 }),
   meeting: Object.freeze({ width: 124, height: 36 }),
   meetingInterrupted: Object.freeze({ width: 184, height: 36 }),
@@ -30,15 +25,18 @@ export const PILL_SEALED_PAUSED_MS = 4000;
 export const VOICE_PILL_CANCEL = Object.freeze({ size: 28, gap: 8 });
 
 export const LISTENING_ENTRANCE_TIMING = Object.freeze({
-  // The press-ack hold is gone; the first bar lands one expansion after press.
-  thinkingMs: 0,
+  // A short hold that reads as an acknowledged press before the control
+  // changes shape.
+  thinkingMs: 260,
   // A recording that starts under the open assistant panel first hands the
   // footer from final actions back to the pill (actions retreat + pill
   // entrance — getAssistantFooterTransitionTimeline). The expansion must not
   // start until that handoff settles, or both animate the same control.
   assistantFooterThinkingMs: 420,
   expansionMs: 300,
-  waveformDelayMs: 0,
+  // Hold the finished footprint briefly so the waveform reveal cannot be
+  // perceived as part of the width animation.
+  waveformDelayMs: 100,
 });
 
 // The pill's morph between the two VOICE_PILL_FOOTPRINT boxes. The cancel
@@ -262,7 +260,7 @@ export function resolveVoiceActivityPresentation({
   }
 
   if (isProcessing) {
-    return { activeState: "transcribing", compactPill: true, isAgentThinking: false };
+    return { activeState: "transcribing", compactPill: false, isAgentThinking: false };
   }
 
   return { activeState: null, compactPill: false, isAgentThinking: false };
@@ -279,15 +277,6 @@ export function resolveAgentModeActive({
   assistantPanelMounted,
 }) {
   return Boolean((isAssistantVoice && (isRecording || isProcessing)) || assistantPanelMounted);
-}
-
-/**
- * The floating pill carries its own elapsed time and Stop only for a plain
- * dictation it owns. An open panel has its own controls, and Agent listening
- * keeps the orbit identity.
- */
-export function shouldShowPillRecordingControls({ isRecording, panelOpen, agentMode }) {
-  return Boolean(isRecording && !panelOpen && !agentMode);
 }
 
 export const PILL_OUTCOME_BEAT_MS = 700;

@@ -4,8 +4,8 @@ const path = require("node:path");
 const test = require("node:test");
 const { renderStatic } = require("../helpers/harness/reactSsr");
 
-// Spec §4: motion uses the shared tokens only. This pins Plan 04's pill,
-// caption, word-row and orbit motion to them.
+// Spec §4: motion uses the shared tokens only. This pins Plan 04's pill and
+// caption motion to them.
 const repoRoot = path.join(__dirname, "../..");
 const read = (p) => fs.readFileSync(path.join(repoRoot, p), "utf8");
 const flat = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
@@ -15,16 +15,12 @@ const withoutJsComments = (src) =>
 // Picked beats, shared next to Plan 01's tokens in src/index.css.
 const BEAT_TOKENS = {
   "--motion-nudge": "260ms",
-  "--motion-bounce": "640ms",
-  "--motion-condense-fly": "140ms",
-  "--motion-condense-land": "220ms",
-  "--motion-rewrite-underline": "600ms",
 };
 
 // Plan 04's rules in dictation-panel.css. Older rules in that file keep their
 // timings until their owners migrate them.
 const SCOPED =
-  /\.voice-identity-(?:listening|agent)|\.processing-signal-|\.liquid-cancel-skin path|\.pill-|\.condense-|\.agent-orbit|\.voice-pill-(?:sheen|levels|identity-icon|identity-logo|expand-chevron)\b|\.locality-ring--blocked|\[data-pill-state=/;
+  /\.voice-identity-(?:listening|agent)|\.processing-signal-|\.liquid-cancel-skin path|\.pill-|\.voice-pill-(?:sheen|levels|identity-logo|expand-chevron)\b|\[data-pill-state=/;
 
 // The declared exception list (Global Constraints, "Motion tokens"). Loop
 // periods are the only literal timings a scoped rule may carry:
@@ -44,9 +40,8 @@ const SCOPED =
 // Tasks 12, 13 and 14 add theirs.
 const MOTION_SOURCES = [
   "src/components/dictation/VoicePill.tsx",
+  "src/components/dictation/PillWaveform.tsx",
   "src/components/dictation/PillCaption.tsx",
-  "src/components/dictation/CondensationWords.tsx",
-  "src/components/dictation/AgentOrbit.tsx",
   "src/components/dictation/PillTooltip.tsx",
 ];
 
@@ -100,15 +95,11 @@ test("the pill's transitions and beats use the shared tokens", () => {
   );
   assert.match(
     css,
-    /\.voice-pill-identity-icon \{[^}]*width var\(--motion-base\) var\(--motion-ease-std\)/
+    /\.pill-waveform-bar \{[^}]*height var\(--motion-instant\) var\(--motion-ease-std\)/
   );
   assert.match(
     css,
     /\.voice-pill-control\[data-pill-state="failed"\] \{[^}]*animation: pill-nudge var\(--motion-nudge\) var\(--motion-ease-std\)/
-  );
-  assert.match(
-    css,
-    /\.pill-success-check \{[^}]*draw-check var\(--motion-base\) var\(--motion-ease-std\) var\(--motion-instant\) both, pill-pop var\(--motion-bounce\) var\(--motion-spring-bounce\) both/
   );
 });
 
@@ -150,7 +141,7 @@ test("pill sources carry no literal timings (spec §4)", () => {
 test("Plan 04's pill rules use tokens; decorative loops also use tokens", () => {
   const rules = scopedRules(read("src/styles/dictation-panel.css"));
   assert.ok(
-    rules.some((rule) => rule.selector === ".pill-success-check"),
+    rules.some((rule) => rule.selector === ".pill-caption"),
     "the scan sees the new rules"
   );
   for (const { selector, body } of rules) {
@@ -169,7 +160,7 @@ test("reduced motion keeps the pill's opacity cues and drops its movement", () =
   // index.css crushes every animation to 0.01ms; these fades opt back in.
   assert.match(
     reduced,
-    /\.pill-success-check, \.pill-caption \{ animation: notice-fade var\(--motion-fast\) linear both !important; \}/
+    /\.pill-caption \{ animation: notice-fade var\(--motion-fast\) linear both !important; \}/
   );
   assert.match(reduced, /\.voice-pill-control\[data-pill-state="failed"\] \{ animation: none; \}/);
   // The token transitions keep their fade: index.css keeps opacity in

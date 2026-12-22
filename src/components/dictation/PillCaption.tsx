@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { VOICE_INK } from "./voiceInk";
 
 export function PillCaption({
   children,
@@ -57,7 +56,7 @@ export function PillCaption({
   return (
     <div
       ref={captionRef}
-      className={`pill-caption ${VOICE_INK}${className ? ` ${className}` : ""}`}
+      className={`pill-caption${className ? ` ${className}` : ""}`}
       style={gapPx === 8 ? undefined : { bottom: `calc(100% + ${gapPx}px)` }}
       tabIndex={0}
       data-direction={horizontalDirection}

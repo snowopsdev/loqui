@@ -132,8 +132,7 @@ test("the stack shows at most three chips; a words card owns the pill slot", asy
     words: "keep me",
   });
   const pill = renderStatic(NoticeStack, { placement: "pill", horizontalDirection: "right" });
-  // Beside the pill the card is Margin's dark ink voice surface in every app theme.
-  assert.match(pill, /class="words-card voice-ink dark"/);
+  assert.match(pill, /class="words-card"/, "the card follows the app theme");
   // In the 168px pill slot the card owns the space; chips wait until it is dismissed.
   assert.equal((pill.match(/class="notice-chip"/g) || []).length, 0);
   const panel = renderStatic(NoticeStack, { placement: "panel" });
@@ -186,16 +185,3 @@ for (const diagnostic of [false, true]) {
     assert.match(expanded, />Open notes</);
   });
 }
-
-test("satellites use half their active phase period", () => {
-  const css = fs.readFileSync(path.join(repoRoot, "src/styles/dictation-panel.css"), "utf8");
-  assert.match(
-    css,
-    /\.agent-orbit\s*\{[^}]*--agent-orbit-period:\s*var\(--motion-agent-thinking\)/
-  );
-  assert.match(
-    css,
-    /data-phase="answering"[^}]*--agent-orbit-period:\s*var\(--motion-agent-answering\)/
-  );
-  assert.match(css, /animation-delay:\s*calc\(-0\.5 \* var\(--agent-orbit-period\)\)/);
-});

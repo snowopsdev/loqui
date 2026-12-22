@@ -253,14 +253,8 @@
   );
   /* Plan 04 picked beats and gated Signal cadence. */
   --motion-nudge: 260ms;
-  --motion-bounce: 640ms;
-  --motion-condense-fly: 140ms;
-  --motion-condense-land: 220ms;
-  --motion-rewrite-underline: 600ms;
   --motion-signal-comet: 1600ms;
   --motion-signal-breathe: 1900ms;
-  --motion-agent-thinking: 2400ms;
-  --motion-agent-answering: 1200ms;
   --motion-thinking-shimmer: 2000ms;
   --motion-meeting-dot: 1200ms;
   --motion-ease-ambient: ease-in-out;

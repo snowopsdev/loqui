@@ -58,26 +58,6 @@ test("pill labels and semantic edges retain contrast in light and Plum Night, in
       contrastRatio(t["--color-ring"], t["--color-popover"]) >= 3,
       `${theme} caption focus/scroll affordance`
     );
-    const partialOpacity = Number(
-      pill.match(/\.condense-word\.is-partial\s*\{[^}]*opacity:\s*([\d.]+)/)?.[1]
-    );
-    const partial = composite(
-      t["--color-popover-foreground"],
-      t["--color-popover"],
-      partialOpacity
-    );
-    assert.ok(contrastRatio(partial, t["--color-popover"]) >= 4.5, `${theme} partial word text`);
-    assert.ok(
-      contrastRatio(t["--color-ring"], t["--color-popover"]) >= 3,
-      `${theme} rewrite underline and spark`
-    );
-    const violet = composite(t["--color-agent-brand"], t["--color-foreground"], 0.85);
-    for (const surface of ["--color-surface-1", "--color-background", "--color-popover"]) {
-      assert.ok(
-        contrastRatio(violet, t[surface]) >= 3,
-        `${theme} Agent orbit/ticks/satellite boundary: ${contrastRatio(violet, t[surface])}`
-      );
-    }
     const rest = composite(t["--color-foreground"], t["--color-surface-1"], 0.6);
     assert.ok(contrastRatio(rest, t["--color-surface-1"]) >= 3, `${theme} resting bar composite`);
     for (const role of ["--color-locality-network", "--color-locality-remote"]) {
@@ -88,30 +68,5 @@ test("pill labels and semantic edges retain contrast in light and Plum Night, in
       );
     }
   }
-  assert.match(
-    pill,
-    /\.voice-pill-levels \[data-level-bar\]\s*\{[^}]*outline:\s*1px solid var\(--color-ring\)/
-  );
-  assert.match(
-    read("src/components/dictation/VoicePill.tsx"),
-    /data-level-bar-rest=""[\s\S]*?opacity-60/
-  );
-  assert.match(
-    pill,
-    /\.voice-pill-control\[data-pill-state="recording"\]\s*\{[^}]*border-color:\s*var\(--color-ring\)/
-  );
-  assert.match(
-    pill,
-    /\.condense-word\.is-changed::after\s*\{[^}]*background:\s*var\(--color-ring\)/
-  );
-  assert.match(pill, /\.condense-spark\s*\{[^}]*background:\s*var\(--color-ring\)/);
-  assert.match(
-    pill,
-    /\.agent-orbit\s*\{[^}]*color:\s*color-mix\(in srgb, var\(--color-agent-brand\) 85%, var\(--color-foreground\)\)/
-  );
-  assert.match(
-    pill,
-    /\.agent-orbit__satellite--b::before\s*\{[^}]*border:\s*1px solid currentColor/
-  );
   assert.match(pill, /\.pill-countdown\s*\{[^}]*background:\s*var\(--color-ring\)/);
 });

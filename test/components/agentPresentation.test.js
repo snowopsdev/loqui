@@ -163,10 +163,8 @@ for (const [name, attachment, acceptedImage, terminal] of [
     ]);
     const caption = () =>
       agentPillCaption(owner.typedPresentation, "thinking", (k, o) => `${k}|${o?.where ?? ""}`);
-    assert.match(
-      caption(),
-      acceptedImage ? /thinkingScreenContext\|Anthropic/ : /thinking\|OpenAI/
-    );
+    if (acceptedImage) assert.match(caption(), /thinkingScreenContext\|Anthropic/);
+    else assert.equal(caption(), null, "only screen context needs a caption");
     await act(() =>
       useSettingsStore.setState({
         dictationAgentProvider: "gemini",
@@ -385,6 +383,10 @@ for (const kind of ["typed", "spoken"])
               'import {useAssistantPanel as real} from "/hooks/useAssistantPanel.js"; export const useAssistantPanel=p=>(globalThis.__agentAppOwner=real(p));',
             "/chat/useChatMessageSender":
               'import {useChatMessageSender as real} from "/components/chat/useChatMessageSender.ts"; export const useChatMessageSender=p=>(globalThis.__agentSend=real(p));',
+            "/hooks/useAgentAnswering":
+              'import {useAgentAnswering as real} from "/hooks/useAgentAnswering.ts"; export const useAgentAnswering=(...a)=>(globalThis.__agentAnswering=real(...a));',
+            "/components/dictation/pillLocality":
+              'export * from "/components/dictation/pillLocality.ts"; import {usePillLocality as real} from "/components/dictation/pillLocality.ts"; export const usePillLocality=(...a)=>(globalThis.__agentLocality=real(...a));',
             "/components/dictation/VoiceModePanelCore":
               "export const VoiceModePanelCore=p=>p.children;",
             "/components/dictation/LiveTranscriptPanel":
@@ -428,7 +430,11 @@ for (const kind of ["typed", "spoken"])
         });
         commandId = owner().pendingCommand?.id;
         assert.equal(owner().busy, true);
-        const orbit = () => tree.find((n) => n.attributes?.class === "agent-orbit");
+        const answering = () => globalThis.__agentAnswering;
+        const glowing = () =>
+          tree.find((n) => n.attributes?.class === "processing-signal-glow").attributes[
+            "data-active"
+          ] === "true";
         if (!beforeToken) {
           await act(() => userSave.resolve());
           await act(() =>
@@ -438,7 +444,8 @@ for (const kind of ["typed", "spoken"])
               chunk: { type: "content", text: "actual first response" },
             })
           );
-          assert.equal(orbit()?.attributes["data-phase"], "answering");
+          assert.equal(answering(), true);
+          assert.equal(glowing(), true, "the glow lasts while the Agent is busy");
           await act(() => listener({ requestId: requests[0].requestId, type: "end" }));
           const cancel = tree.find(
             (n) => n.tagName === "BUTTON" && n.attributes?.["aria-label"] === "common.cancel"
@@ -477,14 +484,13 @@ for (const kind of ["typed", "spoken"])
           "pending user/assistant persistence keeps the real business busy flag"
         );
         assert.equal(
-          Boolean(orbit()),
+          answering(),
           false,
           "actual App immediately removes the retired answering phase"
         );
-        const locality = tree.find((n) => n.attributes?.class === "locality-ring");
         if (kind === "typed")
           assert.match(
-            locality.attributes["aria-label"],
+            globalThis.__agentLocality.label,
             /unknownProvider|Unknown provider/,
             "retired work stays unknown-safe"
           );
@@ -522,7 +528,7 @@ for (const kind of ["typed", "spoken"])
           true,
           "late response/cancellation/settlement cannot clear B thinking"
         );
-        assert.notEqual(orbit()?.attributes["data-phase"], "answering");
+        assert.equal(answering(), false);
         await act(() => releaseB());
         assert.equal(saves.filter((s) => s.role === "user").length, 1);
         let next;
@@ -538,13 +544,13 @@ for (const kind of ["typed", "spoken"])
           })
         );
         assert.equal(
-          orbit()?.attributes["data-phase"],
-          "answering",
+          answering(),
+          true,
           "a new actual request still starts its own first-token flourish"
         );
         await act(() => new Promise((r) => setTimeout(r, 1030)));
         assert.equal(
-          Boolean(orbit()),
+          answering(),
           false,
           "the new actual request ends answering after 1000ms while business remains busy"
         );

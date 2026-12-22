@@ -151,6 +151,19 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
         tree.props(n)?.[name]?.(event);
       }
     });
+  // Runs frames at once. Nested frames (the panel opens on the second) run
+  // too, but the waveform's endless sampling loop stops instead of recursing.
+  let frameDepth = 0;
+  const immediateFrame = (cb) => {
+    if (frameDepth >= 4) return 1;
+    frameDepth += 1;
+    try {
+      cb(performance.now());
+    } finally {
+      frameDepth -= 1;
+    }
+    return 1;
+  };
   const present = () => {
     assert.equal(pill().attributes["data-pill-state"], "meeting");
     assert.equal(pill().attributes.role, "group");
@@ -201,7 +214,7 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
       Boolean(
         tree.find(
           (n) =>
-            n.attributes?.class?.includes("voice-pill-identity-icon") &&
+            n.attributes?.class?.includes("voice-identity-icon") &&
             n.attributes.class.includes("animate-pulse")
         )
       ),
@@ -253,10 +266,7 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
   present();
   // Plain dictation preparation belongs to the opposite-edge companion while
   // the Agent panel is open; only preparation owned by this pill can replace it.
-  globalThis.requestAnimationFrame = (cb) => {
-    cb();
-    return 1;
-  };
+  globalThis.requestAnimationFrame = immediateFrame;
   await act(() => globalThis.__meetingAssistant.openPanel());
   assert.equal(globalThis.__meetingAssistant.open, true);
   globalThis.__meetingAudio.isPreparing = true;
@@ -298,19 +308,17 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
     globalThis.__meetingAssistant.setBusy(true);
   });
   assert.equal(pill().attributes["data-pill-state"], "thinking");
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "agent-orbit")?.attributes["data-phase"],
-    "thinking"
-  );
+  const glowing = () =>
+    tree.find((n) => n.attributes?.class === "processing-signal-glow").attributes["data-active"] ===
+    "true";
+  assert.equal(glowing(), true);
   await act(() => globalThis.__meetingAssistant.handleTypedResponse(presentation));
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "agent-orbit")?.attributes["data-phase"],
-    "answering"
-  );
+  assert.equal(glowing(), true, "the glow lasts while the Agent is busy");
+  assert.notEqual(pill().attributes["data-pill-state"], "meeting", "the reply still owns the pill");
   await act(() => retireA());
   assert.equal(globalThis.__meetingAssistant.busy, true);
   present();
-  assert.equal(Boolean(tree.find((n) => n.attributes?.class === "agent-orbit")), false);
+  assert.equal(glowing(), false);
   assert.equal(
     Boolean(
       tree.find((n) =>
@@ -372,10 +380,7 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
   globalThis.__meetingAudio.cancelled = null;
   await render();
   present();
-  globalThis.requestAnimationFrame = (cb) => {
-    cb();
-    return 1;
-  };
+  globalThis.requestAnimationFrame = immediateFrame;
   await act(() => globalThis.__meetingAssistant.openPanel());
   await act(() => globalThis.__meetingAssistant.setResponseReady(true));
   assert.equal(globalThis.__meetingAssistant.footerPhase, "pill-exiting");

@@ -12,7 +12,7 @@ const {
   createRendererServer,
 } = require("../lib/rendererTestHarness");
 
-// The caption also carries the shared ink scope classes; match its own token.
+// Match the caption's own class token.
 const isCaption = (node) =>
   String(node.attributes?.class ?? "")
     .split(/\s+/)
@@ -90,7 +90,6 @@ test("mounted caption fits actual viewport/anchor bounds in either dock and foll
   });
   await React.act(async () => t.mock.timers.tick(150));
   assert.deepEqual(writes, [], "a resting caption is sampled without rewriting its style");
-  assert.match(caption.attributes.class, /\bvoice-ink dark\b/, "captions share the ink scope");
   await render("right", 14);
   assert.equal(
     caption.style.maxHeight,

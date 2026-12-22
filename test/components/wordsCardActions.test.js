@@ -261,7 +261,7 @@ test("the pill stack sends observed card content height to the native resize bri
   });
   showCard(stack.notices);
   await stack.render({ placement: "pill" });
-  const card = stack.find((node) => node.attributes?.class === "words-card voice-ink dark");
+  const card = stack.find((node) => node.attributes?.class === "words-card");
   card.offsetHeight = 120;
   card.scrollHeight = 137;
   await React.act(async () => resize());
@@ -432,7 +432,7 @@ test("the floating paste card keeps Paste again, Copy, drag, Alt+Enter and a key
   });
   await stack.render({ placement: "pill", primaryHotkeyLabel: "Alt+Enter" });
   const card = stack.find((node) => node.tagName === "SECTION");
-  assert.equal(card.attributes.class, "words-card voice-ink dark");
+  assert.equal(card.attributes.class, "words-card");
   assert.equal(card.attributes.role, "alert");
   const paste = stack.find(
     (node) => node.tagName === "BUTTON" && node.textContent === "notices.actions.pasteAgain"

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 import { PillCaption } from "./PillCaption";
-import { VOICE_INK } from "./voiceInk";
 
 interface PillTooltipProps {
   children: React.ReactNode;
@@ -78,7 +77,7 @@ export function PillTooltip({
           </PillCaption>
           <span
             aria-hidden="true"
-            className={`${VOICE_INK} absolute bottom-full ${arrowClass} mb-1.5 z-10 w-0 h-0 border-l-2 border-r-2 border-t-2 border-transparent border-t-popover`}
+            className={`absolute bottom-full ${arrowClass} mb-1.5 z-10 w-0 h-0 border-l-2 border-r-2 border-t-2 border-transparent border-t-popover`}
           />
         </>
       )}

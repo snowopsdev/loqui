@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Loader2, X } from "../icons";
-import { VOICE_INK } from "../dictation/voiceInk";
 import { TechnicalErrorDetails } from "./TechnicalErrorDetails";
 import { Button } from "./button";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
@@ -21,15 +20,12 @@ export function WordsFirstCard({
   hotkeyLabel = null,
   moreCount = 0,
   onShowMore,
-  floating = false,
 }: {
   notice: Notice;
   onHeight?: (px: number) => void;
   hotkeyLabel?: string | null;
   moreCount?: number;
   onShowMore?: () => void;
-  /** Beside the pill over an arbitrary desktop: dark ink in every app theme. */
-  floating?: boolean;
 }) {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLElement>(null);
@@ -83,7 +79,7 @@ export function WordsFirstCard({
   return (
     <section
       ref={rootRef}
-      className={floating ? `words-card ${VOICE_INK}` : "words-card"}
+      className="words-card"
       data-tone={warning ? "warning" : undefined}
       role={warning ? "status" : "alert"}
       aria-live={warning ? "polite" : "assertive"}

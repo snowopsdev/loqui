@@ -53,13 +53,14 @@ test("Live Transcript entrance beats land strictly after one another", async () 
   assert.ok(timeline.streamAtMs > timeline.contentAtMs);
 });
 
-test("press to first bar is one expansion, with no hold (VO-Q5)", async () => {
+test("the logo holds, the pill grows, then the bars appear", async () => {
   const { getListeningEntranceTimeline, LISTENING_ENTRANCE_TIMING } = await load();
   const timeline = getListeningEntranceTimeline();
-  assert.equal(timeline.expandAtMs, 0);
-  assert.equal(timeline.waveformAtMs, LISTENING_ENTRANCE_TIMING.expansionMs);
-  assert.ok(timeline.waveformAtMs <= 300);
-  // The Agent footer handoff still needs its hold.
+  assert.equal(timeline.expandAtMs, LISTENING_ENTRANCE_TIMING.thinkingMs);
+  assert.ok(timeline.expandAtMs > 0);
+  assert.ok(timeline.waveformAtMs >= timeline.expandAtMs + LISTENING_ENTRANCE_TIMING.expansionMs);
+  assert.ok(timeline.waveformAtMs <= 700);
+  // The Agent footer handoff still needs its longer hold.
   assert.ok(getListeningEntranceTimeline({ afterAssistantFooterHandoff: true }).expandAtMs >= 400);
 });
 
@@ -73,10 +74,6 @@ test("every pill footprint fits the 184px dock budget", async () => {
   assert.deepEqual(VOICE_PILL_FOOTPRINT, {
     idle: { width: 40, height: 40 },
     recording: { width: 98, height: 36 },
-    recordingTimed: { width: 148, height: 36 },
-    transcribing: { width: 144, height: 36 },
-    cleaning: { width: 144, height: 36 },
-    pasted: { width: 164, height: 36 },
     cancelled: { width: 160, height: 36 },
     meeting: { width: 124, height: 36 },
     meetingInterrupted: { width: 184, height: 36 },
@@ -89,22 +86,10 @@ test("every pill footprint fits the 184px dock budget", async () => {
   }
 });
 
-test("the timed recording pill still leaves room for the hover cancel", async () => {
+test("the recording pill leaves room for the hover cancel", async () => {
   const { VOICE_PILL_FOOTPRINT, VOICE_PILL_CANCEL, VOICE_PILL_MAX_WIDTH } = await load();
-  const { width } = VOICE_PILL_FOOTPRINT.recordingTimed;
+  const { width } = VOICE_PILL_FOOTPRINT.recording;
   assert.ok(width + VOICE_PILL_CANCEL.gap + VOICE_PILL_CANCEL.size <= VOICE_PILL_MAX_WIDTH);
-});
-
-test("only a plain floating recording carries its own clock and Stop", async () => {
-  const { shouldShowPillRecordingControls: show } = await load();
-  assert.equal(show({ isRecording: true, panelOpen: false, agentMode: false }), true);
-  assert.equal(show({ isRecording: false, panelOpen: false, agentMode: false }), false);
-  assert.equal(show({ isRecording: true, panelOpen: true, agentMode: false }), false, "panel Stop");
-  assert.equal(
-    show({ isRecording: true, panelOpen: false, agentMode: true }),
-    false,
-    "Agent orbit"
-  );
 });
 
 test("pill stage priority: live work, then cancel, then outcome, then meeting", async () => {
@@ -161,7 +146,7 @@ test("pill stage priority: live work, then cancel, then outcome, then meeting", 
   );
 });
 
-test("regular dictation processing is a transcribing capsule, Agent keeps thinking", async () => {
+test("regular dictation processing is transcribing, Agent processing is thinking", async () => {
   const { resolveVoiceActivityPresentation } = await load();
   assert.deepEqual(
     resolveVoiceActivityPresentation({
@@ -170,7 +155,7 @@ test("regular dictation processing is a transcribing capsule, Agent keeps thinki
       isAssistantVoice: false,
       assistantThinking: false,
     }),
-    { activeState: "transcribing", compactPill: true, isAgentThinking: false }
+    { activeState: "transcribing", compactPill: false, isAgentThinking: false }
   );
   assert.equal(
     resolveVoiceActivityPresentation({
@@ -759,7 +744,7 @@ test("model thinking stays in the rotating circle after transcription ends", asy
   );
 });
 
-test("regular dictation transcription is a labelled capsule", async () => {
+test("regular dictation transcription collapses to the glowing circle", async () => {
   const { resolveVoiceActivityPresentation } = await load();
   assert.deepEqual(
     resolveVoiceActivityPresentation({
@@ -768,7 +753,7 @@ test("regular dictation transcription is a labelled capsule", async () => {
       isAssistantVoice: false,
       assistantThinking: false,
     }),
-    { activeState: "transcribing", compactPill: true, isAgentThinking: false }
+    { activeState: "transcribing", compactPill: false, isAgentThinking: false }
   );
 });
 

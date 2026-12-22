@@ -3,7 +3,7 @@ import { notify, getNotices, runNoticeAction, wordsCardNotice } from "./componen
 import { useUndoCancelHotkey } from "./hooks/useUndoCancelHotkey";
 import { usePillHotkey } from "./hooks/usePillHotkey";
 import { getCachedPlatform } from "./utils/platform";
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import "./index.css";
 import { useHotkey } from "./hooks/useHotkey";
@@ -17,7 +17,6 @@ import { useSetupIncomplete } from "./hooks/useSetupIncomplete";
 import { useAudioRecording } from "./hooks/useAudioRecording";
 import { useAssistantPanel } from "./hooks/useAssistantPanel";
 import { useOnboardingAssistantDemo } from "./hooks/useOnboardingAssistantDemo";
-import { markDictation } from "./lib/dictationTiming";
 import { useLiveTranscriptPanel } from "./hooks/useLiveTranscriptPanel";
 import { useMainWindowSizeOwner } from "./hooks/useMainWindowSizeOwner";
 import { useMainProcessNotifications } from "./hooks/useMainProcessNotifications";
@@ -26,8 +25,6 @@ import { useWindowResizeCompensation } from "./hooks/useWindowResizeCompensation
 import { useSettingsStore } from "./stores/settingsStore";
 import { useTrayQuickActions } from "./hooks/useTrayQuickActions";
 import { usePillLocality, agentPillCaption } from "./components/dictation/pillLocality";
-import { CondensationWords } from "./components/dictation/CondensationWords";
-import { condenseWords, diffWords } from "./components/dictation/condensation";
 import { useAgentAnswering } from "./hooks/useAgentAnswering";
 import { PillCaption } from "./components/dictation/PillCaption";
 import { useRecentOutcome } from "./hooks/useRecentOutcome";
@@ -41,7 +38,6 @@ import { buildPillTooltipLines } from "./components/dictation/pillTooltipLines";
 import { PillTooltip } from "./components/dictation/PillTooltip";
 import { PillCommandMenu } from "./components/dictation/PillCommandMenu";
 import { LiquidCancelButton } from "./components/dictation/LiquidCancelButton";
-import { RecordingClock } from "./components/dictation/RecordingClock";
 import { useRecordingStartedAt } from "./components/dictation/useRecordingStartedAt";
 import { createMainWindowResizeCoordinator } from "./utils/mainWindowResizeCoordinator";
 import {
@@ -65,7 +61,6 @@ import {
   shouldActivateVoicePill,
   shouldOfferLiveTranscriptReopen,
   shouldSuppressPillForAssistantActions,
-  shouldShowPillRecordingControls,
 } from "./helpers/voicePillPresentation";
 
 const formatPillHotkeyLabel = (value) =>
@@ -249,7 +244,6 @@ export default function App() {
     getAudioLevel,
     activeSession,
     outcomePresentation,
-    liveText,
     cancelHold,
     cancelled,
     undoCancel,
@@ -672,17 +666,7 @@ export default function App() {
       : pillStage === "sealedPaused"
         ? t("pill.caption.sealedPaused")
         : null;
-  const condensed = useMemo(() => {
-    if (liveTranscript.mounted) return [];
-    if (pillStage === "pasted" && liveText.cleaned) {
-      const raw = `${liveText.committed} ${liveText.partial}`.trim();
-      return diffWords(raw, liveText.cleaned);
-    }
-    if (pillStage === "recording" || pillStage === "transcribing" || pillStage === "cleaning") {
-      return condenseWords(liveText.committed, liveText.partial);
-    }
-    return [];
-  }, [liveTranscript.mounted, pillStage, liveText]);
+  // Screen context leaves the pill's plain look: say so while it is in use.
   const agentCaption =
     !agentModeActive || pillStage === "meeting"
       ? null
@@ -692,15 +676,7 @@ export default function App() {
           ? agentPillCaption(pillSession, "thinking", t)
           : null;
   const visiblePillCaption = pillCaption ?? agentCaption;
-  const agentOrbitVisible =
-    agentModeActive &&
-    (voicePillIsRecording ||
-      assistant.thinking ||
-      agentAnswering ||
-      (isAssistantVoice && isProcessing));
-  const readingSurfaceActive = Boolean(
-    cancelled || visiblePillCaption || condensed.length || isPillTooltipVisible
-  );
+  const readingSurfaceActive = Boolean(cancelled || visiblePillCaption || isPillTooltipVisible);
   useLayoutEffect(() => {
     // Captions/panels can replace a focused tooltip without a blur event. The
     // remaining DOM owns focus; another reading surface alone cannot inherit it.
@@ -708,7 +684,7 @@ export default function App() {
     pillFocusedRef.current = false;
     setIsPillFocused(false);
     if (cancelled && !pillHoveredRef.current) resumeUndo();
-  }, [cancelled, visiblePillCaption, condensed, anyPanelMounted, isPillTooltipVisible, resumeUndo]);
+  }, [cancelled, visiblePillCaption, anyPanelMounted, isPillTooltipVisible, resumeUndo]);
   usePillAutoHide({
     floatingIconAutoHide,
     isRecording,
@@ -742,22 +718,9 @@ export default function App() {
   // targets, not rendered sizes: the pill transitions between footprints over
   // GROW_TRANSITION, and the skin tweens its geometry to match
   // (usePillFootprintTween in LiquidCancelButton).
-  // Only the dictation this pill owns gets its clock and Stop (Agent keeps the
-  // orbit; a dictation under the open Agent panel belongs to the companion).
-  const pillRecordingControls = shouldShowPillRecordingControls({
-    isRecording: voicePillIsRecording,
-    panelOpen: anyPanelOpen,
-    agentMode: agentModeActive,
-  });
-  // The open panel already names the processing stage and shows its progress.
-  const panelOwnsStage =
-    liveTranscript.open && (pillStage === "transcribing" || pillStage === "cleaning");
-  const cancelPillFootprint = panelOwnsStage
-    ? VOICE_PILL_FOOTPRINT.idle
-    : pillRecordingControls && isCompactPill
-      ? VOICE_PILL_FOOTPRINT.recordingTimed
-      : (VOICE_PILL_FOOTPRINT[pillStage] ??
-        (isCompactPill ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle));
+  const cancelPillFootprint =
+    (pillStage !== "recording" && VOICE_PILL_FOOTPRINT[pillStage]) ||
+    (isCompactPill ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle);
   const activateVoicePill = () => {
     if (cancelled) {
       if (!hasDragged) void undoCancel();
@@ -843,12 +806,6 @@ export default function App() {
     ownership: pillOwnership,
   });
 
-  const showingCompactWords =
-    isRecording && !pillVisuallySuppressed && !visiblePillCaption && condensed.length > 0;
-  useEffect(() => {
-    if (showingCompactWords) markDictation("words");
-  }, [showingCompactWords]);
-
   useLinuxPillInteractivity({
     pillRef: pillPresenceRef,
     captionRef: pillCaptionRef,
@@ -922,12 +879,7 @@ export default function App() {
         >
           <PillTooltip
             content={canReopenLiveTranscript ? t("transcriptionPreview.label") : micTooltip}
-            disabled={
-              anyPanelMounted ||
-              isCommandMenuOpen ||
-              Boolean(visiblePillCaption) ||
-              condensed.length > 0
-            }
+            disabled={anyPanelMounted || isCommandMenuOpen || Boolean(visiblePillCaption)}
             elementRef={pillCaptionRef}
             onVisibilityChange={setIsPillTooltipVisible}
             align={panelStartPosition === "center" ? "center" : voiceHorizontalDirection}
@@ -935,14 +887,7 @@ export default function App() {
             <VoicePill
               ref={buttonRef}
               variant={anyPanelOpen ? "panel" : "floating"}
-              state={
-                commonPillState === "thinking" &&
-                agentModeActive &&
-                !assistant.thinking &&
-                assistant.busy
-                  ? "idle"
-                  : commonPillState
-              }
+              state={commonPillState}
               label={
                 pillStage === "meeting" ? (
                   <MeetingCapsule
@@ -954,7 +899,7 @@ export default function App() {
                       )
                     }
                   />
-                ) : panelOwnsStage ? undefined : (
+                ) : (
                   stageLabel
                 )
               }
@@ -962,15 +907,11 @@ export default function App() {
                 pillStage === "meeting" && Boolean(meetingRecording?.interruption)
               }
               aria-keyshortcuts={pillStage === "cancelled" && undoHotkey.held ? "Alt+Z" : undefined}
-              locality={pillLocality}
               countdown={
                 pillStage === "cancelled" && cancelHold
                   ? { ...cancelHold, paused: cancelled.paused }
                   : null
               }
-              clock={<RecordingClock startedAt={recordingStartedAt} />}
-              onStop={pillRecordingControls ? () => void stopRecording() : undefined}
-              stopLabel={t("capture.stopRecording")}
               expanded={!anyPanelOpen && isCompactPill}
               collapseToLogo={
                 listeningEntrance.collapseToLogo || assistantFooter.collapsePillToLogo
@@ -980,18 +921,11 @@ export default function App() {
               integratedWithPanel={liveTranscript.open}
               liquidFused={cancelSkinActive}
               agentMode={agentModeActive}
-              agentPhase={agentAnswering ? "answering" : undefined}
               showExpandChevron={canReopenLiveTranscript && isHovered}
               getAudioLevel={getAudioLevel}
               isDragging={isDragging}
               horizontalDirection={voiceHorizontalDirection}
-              role={
-                pillStage === "meeting" || pillRecordingControls
-                  ? "group"
-                  : pillIsInteractive
-                    ? "button"
-                    : "status"
-              }
+              role={pillStage === "meeting" ? "group" : pillIsInteractive ? "button" : "status"}
               tabIndex={pillIsInteractive ? 0 : undefined}
               aria-label={
                 pillStage === "meeting"
@@ -1063,16 +997,8 @@ export default function App() {
             </kbd>
           ) : null}
           {visiblePillCaption ? (
-            <PillCaption
-              elementRef={pillCaptionRef}
-              horizontalDirection={voiceHorizontalDirection}
-              gapPx={!pillCaption && agentCaption && agentOrbitVisible ? 14 : 8}
-            >
-              {visiblePillCaption}
-            </PillCaption>
-          ) : condensed.length > 0 ? (
             <PillCaption elementRef={pillCaptionRef} horizontalDirection={voiceHorizontalDirection}>
-              <CondensationWords words={condensed} />
+              {visiblePillCaption}
             </PillCaption>
           ) : null}
           <LiquidCancelButton

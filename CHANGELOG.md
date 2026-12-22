@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-beta.7 - 2026-12-22
+
+- The dictation pill goes back to the simpler orange glow design. It shows the Loqui mark and moving bars while listening, then a small circle with an orange glow while it transcribes and cleans up. The Agent uses the same design in violet, and the pill follows your light or dark theme.
+- The pill no longer shows a clock, a Stop button, stage names or live words. Click the pill to stop recording. To see your words as you speak, turn on Live Transcription Preview in Settings.
+- Screen readers still hear what the pill is doing and where your words are sent. Point at the pill to see the destination when no panel is open.
+- Dictating while the Agent panel is open no longer mixes up the two requests. The pill describes the Agent's own settings, and a lost microphone no longer hides the Agent's glow or a meeting's Stop button.
+- With Live Transcription Preview off, the dictation timing test in Settings can no longer measure when the first words appear.
+- This beta uses the existing Loqui profile.
+
 ## 0.1.0-beta.6 - 2026-12-17
 
 - Choose a ChatGPT model by name in setup or Settings. For dictation cleanup, go to Language Models → Dictation Cleanup → Cloud Providers, choose ChatGPT (Codex), then open Model. Loqui asks Codex for the models available to your signed-in account when you first open the list or refresh it.

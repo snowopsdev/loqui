@@ -786,8 +786,9 @@ export default function App() {
       : activeVoicePanelMode === "live-transcript"
         ? t("transcriptionPreview.label")
         : undefined;
+  // The companion shows its own microphone trouble.
   const commonPillState =
-    micState === "unavailable"
+    voicePillIsRecording && micState === "unavailable"
       ? "unavailable"
       : listeningEntrance.activeState ||
         (pillStage && pillStage !== "recording" ? pillStage : null) ||

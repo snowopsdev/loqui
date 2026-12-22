@@ -276,6 +276,16 @@ test("actual App meeting Stop, outcomes, ownership gates and setting/reveal use 
   await fire(stop(), "onKeyDown", { key: "Enter" });
   await fire(stop(), "onClick");
   assert.equal(dictationCount(), beforeCompanionStop);
+  globalThis.__meetingAudio.isPreparing = false;
+  globalThis.__meetingAudio.isRecording = true;
+  for (const status of ["reconnecting", "unavailable"]) {
+    globalThis.__meetingAudio.micCaptureStatus = status;
+    await render();
+    present();
+  }
+  globalThis.__meetingAudio.micCaptureStatus = "ok";
+  globalThis.__meetingAudio.isRecording = false;
+  globalThis.__meetingAudio.isPreparing = true;
   globalThis.__meetingAudio.isAssistantVoice = true;
   await render();
   assert.equal(pill().attributes["data-pill-state"], "processing");

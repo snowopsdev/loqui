@@ -405,7 +405,11 @@ test("App retains original destinations through audio, banked consumption/busy, 
     /screen context/i,
     "the dictation's screen setting never describes the Agent's request"
   );
-  await render({ isRecording: false, activeSession: null });
+  for (const micCaptureStatus of ["reconnecting", "unavailable"]) {
+    await render({ micCaptureStatus });
+    assert.equal(glowing(), true, `the companion's ${micCaptureStatus} mic leaves the Agent glow`);
+  }
+  await render({ isRecording: false, activeSession: null, micCaptureStatus: "ok" });
   await React.act(async () => {
     releaseWithoutScreen();
     globalThis.__pillAppAssistant.setBusy(false);

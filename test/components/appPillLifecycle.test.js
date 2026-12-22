@@ -91,6 +91,8 @@ test("App retains original destinations through audio, banked consumption/busy, 
         'import { useLinuxPillInteractivity as real } from "/hooks/useLinuxPillInteractivity.ts"; export const useLinuxPillInteractivity = (p) => { globalThis.__pillAppInput = p; return real(p); };',
       "/hooks/useMainWindowSizeOwner":
         'import { useMainWindowSizeOwner as real } from "/hooks/useMainWindowSizeOwner.js"; export const useMainWindowSizeOwner = (p) => { const value = real(p); return { ...value, panelReturnResizeActive: globalThis.__pillAppReturnResize ?? value.panelReturnResizeActive }; };',
+      "/components/dictation/pillLocality":
+        'export * from "/components/dictation/pillLocality.ts"; import { usePillLocality as real } from "/components/dictation/pillLocality.ts"; export const usePillLocality = (...args) => (globalThis.__pillAppLocality = real(...args));',
       "/hooks/useAssistantPanel":
         'import { useAssistantPanel as real } from "/hooks/useAssistantPanel.js"; export const useAssistantPanel = (p) => (globalThis.__pillAppAssistant = real(p));',
       "/components/dictation/AssistantPanel":
@@ -138,7 +140,11 @@ test("App retains original destinations through audio, banked consumption/busy, 
     await React.act(async () => root.render(React.createElement(App)));
   };
   const pill = () => tree.find((n) => n.attributes?.["data-pill-state"]);
-  const ring = () => tree.find((n) => n.attributes?.["data-locality"]);
+  // The pill resolves its own route last; the hover tooltip and labels read it.
+  const pillRoute = () => globalThis.__pillAppLocality;
+  const glowing = () =>
+    tree.find((n) => n.attributes?.class === "processing-signal-glow").attributes["data-active"] ===
+    "true";
   const updateSettings = async () =>
     React.act(async () =>
       useSettingsStore.setState({
@@ -213,7 +219,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
   assert.equal(
     globalThis.__pillAppOptions.isPillHovered(),
     true,
-    "a focused persistent trigger retains shared ownership under words"
+    "a focused persistent trigger retains shared ownership while recording"
   );
   await render({
     isRecording: false,
@@ -228,7 +234,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
       .onBlurCapture({ currentTarget: tooltipAnchor(), relatedTarget: null });
     idlePresence().onBlurCapture({ currentTarget: { contains: () => false }, relatedTarget: null });
   });
-  for (const replacement of ["caption", "words", "panel"]) {
+  for (const replacement of ["caption", "panel"]) {
     await render();
     pill().focus();
     await React.act(async () => {
@@ -261,12 +267,6 @@ test("App retains original destinations through audio, banked consumption/busy, 
           },
         },
         cancelHold: { generation: 99, durationMs: 5000, session },
-      });
-    } else if (replacement === "words") {
-      await render({
-        isRecording: true,
-        activeSession: session,
-        liveText: { committed: "remaining words", partial: "", cleaned: null },
       });
     } else {
       await React.act(async () => globalThis.__pillAppAssistant.openPanel());
@@ -307,11 +307,12 @@ test("App retains original destinations through audio, banked consumption/busy, 
   await React.act(async () => tree.props(tooltipAnchor()).onMouseEnter());
   assert.equal(tooltip(), null, "Agent caption owns the layer on actual hover");
   await React.act(async () => tree.props(tooltipAnchor()).onMouseLeave());
-  assert.match(ring().attributes["aria-label"], /Anthropic/);
+  assert.match(pillRoute().label, /Anthropic/);
   await updateSettings();
-  assert.equal(ring().attributes["data-locality"], "remote");
+  assert.match(pill().attributes["aria-label"], /^Recording.*Anthropic/);
+  assert.equal(pillRoute().locality, "remote");
   await render({ isRecording: false, isProcessing: true, processingStage: "cleaning" });
-  assert.match(ring().attributes["aria-label"], /Anthropic/);
+  assert.match(pillRoute().label, /Anthropic/);
   const operation = Object.freeze({
     sessionId: "A",
     settings: session.settings,
@@ -326,6 +327,11 @@ test("App retains original destinations through audio, banked consumption/busy, 
   assert.equal(globalThis.__pillAppAssistant.pendingCommand, null);
   await React.act(async () => globalThis.__pillAppAssistant.setBusy(true));
   assert.equal(globalThis.__pillAppAssistant.activeOperation, operation);
+  assert.match(
+    pill().attributes["aria-label"],
+    /^Voice Assistant.*Agent: Sends to Anthropic.*Screen context: Sends to OpenAI/,
+    "the busy Agent names its frozen route"
+  );
   assert.equal(pill().attributes.role, "status", "banked panel currently owns input");
   const presence = tree.find((n) => n.attributes?.class?.includes("assistant-pill-presence"));
   await React.act(async () => tree.props(presence).onMouseEnter());
@@ -336,7 +342,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
   );
   await React.act(async () => tree.props(presence).onMouseLeave());
   assert.equal(globalThis.__pillAppOptions.isPillHovered(), false);
-  assert.match(ring().attributes["aria-label"], /Anthropic/);
+  assert.match(pillRoute().label, /Anthropic/);
   assert.equal(
     globalThis.__pillAppAssistant.activeOperation.presentation.intents.voiceAgentRequested,
     true
@@ -351,15 +357,66 @@ test("App retains original destinations through audio, banked consumption/busy, 
     globalThis.__pillAppAssistant.handleCommandSettled(command.id, { showPanel: false });
   });
   assert.equal(globalThis.__pillAppAssistant.activeOperation, null);
-  assert.equal(ring().attributes["data-locality"], "device");
+  assert.equal(pillRoute().locality, "device");
   await React.act(async () => globalThis.__pillAppAssistant.setBusy(true));
   assert.match(
-    ring().attributes["aria-label"],
+    pillRoute().label,
     /Unknown provider/,
     "busy without exposed admission remains unknown-safe"
   );
   await React.act(async () => globalThis.__pillAppAssistant.setBusy(false));
-  assert.equal(ring().attributes["data-locality"], "device");
+  assert.equal(pillRoute().locality, "device");
+  // A plain dictation under the open, busy Agent panel belongs to the companion.
+  const typedWithoutScreen = {
+    agentOnly: true,
+    settings: { useCleanupModel: false, voiceAgentScreenContext: false },
+    intents: { voiceAgentRequested: true, translationRequested: false },
+    routes: { voiceAssistant: route("voiceAssistant", "remote", "gemini") },
+  };
+  let releaseWithoutScreen;
+  await React.act(async () => {
+    releaseWithoutScreen = globalThis.__pillAppAssistant.handleTypedAdmission(typedWithoutScreen);
+    globalThis.__pillAppAssistant.setBusy(true);
+  });
+  // The panel opens two frames after its window grows; the harness never fires them.
+  const idleFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  await React.act(async () => globalThis.__pillAppAssistant.openPanel());
+  await React.act(async () => new Promise((r) => setTimeout(r, 50)));
+  globalThis.requestAnimationFrame = idleFrame;
+  assert.equal(globalThis.__pillAppAssistant.open, true);
+  await render({
+    isRecording: true,
+    activeSession: {
+      ...session,
+      settings: { ...session.settings, voiceAgentScreenContext: true },
+      intents: { voiceAgentRequested: false, translationRequested: false },
+    },
+  });
+  await React.act(async () =>
+    globalThis.__pillAppAssistant.handleTypedResponse(typedWithoutScreen)
+  );
+  assert.match(
+    pill().attributes["aria-label"],
+    /^Voice Assistant · Agent: Sends to Google Gemini$/
+  );
+  assert.doesNotMatch(
+    tree.text(),
+    /screen context/i,
+    "the dictation's screen setting never describes the Agent's request"
+  );
+  for (const micCaptureStatus of ["reconnecting", "unavailable"]) {
+    await render({ micCaptureStatus });
+    assert.equal(glowing(), true, `the companion's ${micCaptureStatus} mic leaves the Agent glow`);
+  }
+  await render({ isRecording: false, activeSession: null, micCaptureStatus: "ok" });
+  await React.act(async () => {
+    releaseWithoutScreen();
+    globalThis.__pillAppAssistant.setBusy(false);
+    globalThis.__pillAppAssistant.handleClose();
+    globalThis.__pillAppAssistant.completeContentFade();
+  });
+  await React.act(async () => new Promise((r) => setTimeout(r, 350)));
   // Production App consumes the typed owner; old spoken settlement cannot reclaim it.
   let releaseTyped;
   const typedPresentation = {
@@ -399,10 +456,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
   };
   await React.act(async () => root.render(React.createElement(App)));
   assert.match(tree.text(), /Thinking with screen context.*Google Gemini/);
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "agent-orbit").attributes["data-phase"],
-    "thinking"
-  );
+  assert.equal(glowing(), true);
   await React.act(async () => {
     useSettingsStore.setState({
       voiceAgentScreenContext: false,
@@ -411,11 +465,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
     globalThis.__pillAppAssistant.handleTypedResponse(typedPresentation);
   });
   assert.match(tree.text(), /Thinking with screen context.*Google Gemini/);
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "agent-orbit").attributes["data-phase"],
-    "answering",
-    "actual App passes answering after the first token"
-  );
+  assert.equal(glowing(), true, "the glow lasts while the Agent is busy");
   const audioBeforeConcurrentHold = globalThis.__pillAppAudio;
   globalThis.__pillAppAudio = {
     ...audioBeforeConcurrentHold,
@@ -444,19 +494,11 @@ test("App retains original destinations through audio, banked consumption/busy, 
   assert.equal(tooltip(), null, "D3 disclosure keeps priority over generic hover");
   await React.act(async () => tree.props(tooltipAnchor()).onMouseLeave());
   assert.equal(pill().attributes.role, "button");
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "agent-orbit"),
-    null,
-    "answering never wraps or masks Undo"
-  );
+  assert.equal(glowing(), false, "answering never wraps or masks Undo");
   globalThis.__pillAppAudio = audioBeforeConcurrentHold;
   await React.act(async () => root.render(React.createElement(App)));
   await React.act(async () => new Promise((resolve) => setTimeout(resolve, 1030)));
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "agent-orbit"),
-    null,
-    "actual App never remounts thinking when the dissolve ends"
-  );
+  assert.equal(glowing(), true, "the end of answering leaves busy work glowing");
   await React.act(async () => {
     releaseTyped();
     assert.equal(
@@ -483,7 +525,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
   await render({ cancelled: held, cancelHold: { generation: 1, durationMs: 5000, session } });
   assert.equal(pill().attributes["data-pill-state"], "cancelled");
   assert.equal(pill().attributes.role, "button");
-  assert.match(ring().attributes["aria-label"], /Anthropic/);
+  assert.match(pillRoute().label, /Anthropic/);
   assert.match(tree.text(), /may have received/);
   assert.doesNotMatch(tree.text(), /already received/);
   const shortcut = tree.find((n) => n.attributes?.class === "pill-undo-shortcut");
@@ -571,7 +613,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
     "fresh internal generation remounts the actual countdown DOM"
   );
   await render({ cancelled: null, cancelHold: null, isProcessing: true, activeSession: session });
-  assert.match(ring().attributes["aria-label"], /Anthropic/, "Undo uses original session");
+  assert.match(pillRoute().label, /Anthropic/, "Undo uses original session");
   const outcome = { kind: "pasted", words: 19, at: Date.now() };
   await render({
     isProcessing: false,
@@ -585,27 +627,18 @@ test("App retains original destinations through audio, banked consumption/busy, 
     },
   });
   assert.equal(pill().attributes["data-pill-state"], "pasted");
-  assert.match(ring().attributes["aria-label"], /Anthropic/);
-  assert.match(tree.text(), /19 words/);
-  assert.match(tree.text(), /Thursday/);
-  assert.ok(
-    tree.find((n) => n.attributes?.class === "condense-word is-changed"),
-    "App derives cleanup rewrites for the actual pasted outcome"
-  );
+  assert.match(pillRoute().label, /Anthropic/);
+  assert.match(pill().attributes["aria-label"], /19 words/, "the outcome stays announced");
+  assert.doesNotMatch(tree.text(), /Thursday/, "no words row beside the pill");
   await React.act(async () => new Promise((r) => setTimeout(r, 740)));
   assert.equal(pill().attributes["data-pill-state"], "idle");
-  assert.equal(ring().attributes["data-locality"], "device");
-  assert.equal(
-    tree.find((n) => n.attributes?.class === "condense-track"),
-    null,
-    "word row ends with the actual outcome beat"
-  );
+  assert.equal(pillRoute().locality, "device");
   const preempted = { kind: "pasted", words: 2, at: Date.now() };
   await render({ outcome: preempted, outcomePresentation: { outcome: preempted, session } });
   assert.equal(pill().attributes["data-pill-state"], "pasted");
   await React.act(async () => globalThis.__pillAppAssistant.setBusy(true));
   assert.match(
-    ring().attributes["aria-label"],
+    pillRoute().label,
     /Unknown provider/,
     "an old outcome cannot disclose a different typed operation"
   );
@@ -624,7 +657,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
   assert.equal(pill().style.width, "124px");
   assert.match(tree.text(), /Paused/);
   assert.match(tree.text(), /Sealed mode is on/);
-  assert.match(ring().attributes.class, /locality-ring--blocked/);
+  assert.equal(pillRoute().blocked, true);
 
   // Exercise each footer gate independently with the real panel lifecycle.
   // Native resize acknowledgement is a synthetic leaf; this override supplies

@@ -60,7 +60,6 @@ export function NoticeStack({
           hotkeyLabel={primaryHotkeyLabel}
           moreCount={moreWords}
           onShowMore={showMore}
-          floating={placement === "pill"}
         />
       ) : null}
       {chips

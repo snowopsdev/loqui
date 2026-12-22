@@ -173,11 +173,6 @@
   box-shadow: var(--shadow-elevated, 0 8px 24px rgb(0 0 0 / 0.14));
   animation: notice-in var(--motion-base) var(--motion-ease-enter) both;
 }
-/* Beside the pill: Margin's dark ink voice surface (VOICE_INK) in every theme. */
-.words-card.voice-ink {
-  background: var(--color-background);
-  color: var(--color-foreground);
-}
 .words-card__header {
   display: flex;
   align-items: center;
@@ -245,11 +240,6 @@
 .words-card__words.is-drag {
   transform: scale(1.03);
   box-shadow: var(--shadow-elevated, 0 8px 24px rgb(0 0 0 / 0.14));
-}
-.words-card.voice-ink .words-card__words {
-  padding-inline: 0;
-  background: transparent;
-  font-size: 15px;
 }
 .words-card__actions {
   display: flex;

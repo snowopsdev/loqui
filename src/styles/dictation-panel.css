@@ -3,38 +3,6 @@
    index.css ahead of its own rules; nothing here shares selectors with the
    app-wide styles that remain there. */
 
-/* Margin ink (VOICE_INK in components/dictation/voiceInk.ts). Every floating
-   voice surface carries `voice-ink dark`. `.dark` (index.css) supplies the full
-   dark token set, including Margin's shared dark roles (--margin-paper, -source,
-   -selected, -accent, -divider), and this compound selector outranks it to
-   build the surface from those roles in both app themes. Only custom
-   properties live here, so Tailwind utilities keep resolving through them and
-   no geometry, hit area or measurement changes. */
-.voice-ink.dark {
-  color-scheme: dark;
-  --color-background: var(--margin-paper);
-  --color-foreground: #faf7fc;
-  --color-card: var(--margin-source);
-  --color-card-foreground: #faf7fc;
-  --color-popover: var(--margin-source);
-  --color-popover-foreground: #faf7fc;
-  --color-secondary: #2b2732;
-  --color-secondary-foreground: #ece7f2;
-  --color-muted: #2b2732;
-  --color-muted-foreground: #c8c0d3;
-  --color-border: var(--margin-divider);
-  --color-border-subtle: #36313d;
-  --color-border-hover: #5c5265;
-  --color-input: #16141a;
-  --color-input-border: #7d7087;
-  --color-surface-0: var(--margin-paper);
-  --color-surface-1: #1f1c24;
-  --color-surface-2: var(--margin-source);
-  --color-surface-3: #322d38;
-  --color-surface-raised: #3a3441;
-  --color-surface-window: #141217;
-}
-
 /* Source details (the context a command reads from) carry Margin's violet. */
 .voice-source-chip {
   color: var(--margin-accent);
@@ -132,13 +100,11 @@
     opacity 200ms var(--motion-ease-std),
     transform 200ms var(--motion-ease-std);
 }
-.live-transcript-stop:hover,
-.voice-pill-stop:hover {
+.live-transcript-stop:hover {
   background: color-mix(in oklch, var(--color-live) 88%, white);
 }
 /* Foreground, not the orange ring, so focus reads against the orange fill. */
-.live-transcript-stop:focus-visible,
-.voice-pill-stop:focus-visible {
+.live-transcript-stop:focus-visible {
   outline: 2px solid var(--color-foreground);
   outline-offset: 2px;
 }
@@ -798,12 +764,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 500 12.5px/1 var(--font-family-sans);
+  font: 500 12.5px/1.3 var(--font-family-sans);
   font-variant-numeric: tabular-nums;
 }
 
 /* VoicePill's own transitions, on the shared tokens (spec §4). The sheen and
-   the level bars only fade. The identity/chevron swap also drops 4px and
+   the waveform only fade. The identity/chevron swap also drops 4px and
    scales; Tailwind v4's translate-* and scale-* set the individual translate
    and scale properties, so both are listed. Under reduced motion index.css
    drops transform, translate and scale from transition-property, and the
@@ -812,41 +778,19 @@
 .voice-pill-levels {
   transition: opacity var(--motion-fast) var(--motion-ease-std);
 }
+/* Eases each 80ms level sample into the next (PillWaveform). */
+.pill-waveform-bar {
+  transition: height var(--motion-instant) var(--motion-ease-std);
+}
 .voice-pill-identity-logo,
 .voice-pill-expand-chevron {
   transition-property: opacity, transform, translate, scale;
   transition-duration: var(--motion-base);
   transition-timing-function: var(--motion-ease-std);
 }
-.voice-pill-identity-icon {
-  transition:
-    width var(--motion-base) var(--motion-ease-std),
-    height var(--motion-base) var(--motion-ease-std);
-}
-
-.voice-pill-control[data-pill-state="pasted"] {
-  border-color: var(--color-success);
-}
 .voice-pill-control[data-pill-state="failed"] {
   border-color: var(--color-destructive);
   animation: pill-nudge var(--motion-nudge) var(--motion-ease-std) 1;
-}
-.voice-pill-control[data-pill-state="recording"] {
-  border-color: var(--color-ring);
-}
-
-.pill-success-check {
-  color: var(--color-success);
-  stroke-dasharray: 24;
-  animation:
-    draw-check var(--motion-base) var(--motion-ease-std) var(--motion-instant) both,
-    pill-pop var(--motion-bounce) var(--motion-spring-bounce) both;
-}
-@keyframes pill-pop {
-  from {
-    transform: scale(0.4);
-    opacity: 0;
-  }
 }
 @keyframes pill-nudge {
   20% {
@@ -889,11 +833,6 @@
   }
 }
 
-/* Transcribing is all orange; cleaning keeps Plan 01's orange→magenta tail. */
-.processing-signal-glow[data-stage="transcribing"] {
-  --signal-deep: var(--signal-core);
-}
-
 /* Words and honest copy live on their own layer above the pill (D9). */
 .pill-caption {
   position: absolute;
@@ -927,28 +866,9 @@
   outline-offset: 2px;
 }
 
-.locality-ring--blocked {
-  /* The strike carries blocking; opacity would erase the ring contrast. */
-  opacity: 1;
-}
-.locality-ring--blocked::after {
-  content: "";
-  position: absolute;
-  inset: 45% -2px auto;
-  height: 2px;
-  background: currentColor;
-  transform: rotate(-45deg);
-}
-
 .liquid-cancel-skin[data-pill-state="transcribing"] path,
 .liquid-cancel-skin[data-pill-state="cleaning"] path {
   stroke: color-mix(in oklab, var(--color-border) 60%, transparent);
-}
-.liquid-cancel-skin[data-pill-state="recording"] path {
-  stroke: var(--color-ring);
-}
-.liquid-cancel-skin[data-pill-state="pasted"] path {
-  stroke: var(--color-success);
 }
 .liquid-cancel-skin[data-pill-state="failed"] path {
   stroke: var(--color-destructive);
@@ -960,120 +880,14 @@
   border-color: transparent;
 }
 
-/* Word rows have their own clipped track; let only their decorative spark
-   travel through the gap. Disclosure captions keep their bounded scroll box. */
-.pill-caption:has(.condense-track) {
-  overflow: visible;
-}
-
-/* Condensation (VO-R1 C): words land in the caption layer, newest at the end;
-   older words fade out under a 24px mask on the leading edge. */
-.condense-track {
-  display: flex;
-  max-width: 100%;
-  padding-block-end: 3px; /* keep the rewrite underline inside the clipped track */
-  justify-content: flex-end;
-  gap: 4px;
-  overflow: hidden;
-  white-space: nowrap;
-  mask-image: linear-gradient(90deg, transparent, #000 24px);
-}
-[dir="rtl"] .condense-track {
-  mask-image: linear-gradient(270deg, transparent, #000 24px);
-}
-/* The picked beat: the spark flies --motion-condense-fly (140ms) and the word
-   lands over --motion-condense-land (220ms), starting one --motion-instant
-   after the spark leaves, so it settles as the spark fades. */
-.condense-word {
-  position: relative;
-  flex: none;
-  font: 500 13px/1.3 var(--font-family-sans);
-  animation: condense-in var(--motion-condense-land) var(--motion-ease-enter) var(--motion-instant)
-    both;
-}
-.condense-word.is-partial {
-  opacity: 0.7;
-  font-style: italic;
-  transition: opacity var(--motion-fast) var(--motion-ease-std);
-}
-@keyframes condense-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-    filter: blur(6px);
-  }
-}
-.condense-word.is-changed::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: -3px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-ring);
-  animation: condense-underline var(--motion-rewrite-underline) var(--motion-ease-std) both;
-}
-@keyframes condense-underline {
-  to {
-    opacity: 0;
-  }
-}
-/* The spark: a 2px mark that rises from the pill's top-edge height (the caption sits
-   8px above the pill) to the newest word at the row's trailing end, then
-   fades. A wide row may place it beside a narrow pill, at the trailing word
-   slot. The rise and the fade are two animations, so each runs on a token
-   and the rise is exactly --motion-condense-fly. It is positioned on
-   .pill-caption, outside the masked track, and never overlaps the pill's
-   bars (D9). */
-.condense-spark {
-  position: absolute;
-  inset-inline-end: 18px;
-  bottom: -8px;
-  width: 2px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--color-ring);
-  animation:
-    condense-spark-rise var(--motion-condense-fly) var(--motion-ease-std) both,
-    condense-spark-fade var(--motion-fast) var(--motion-ease-exit) var(--motion-condense-fly) both;
-  pointer-events: none;
-}
-@keyframes condense-spark-rise {
-  from {
-    transform: translateY(0) scaleY(1);
-  }
-  to {
-    transform: translateY(-14px) scaleY(0.3);
-  }
-}
-@keyframes condense-spark-fade {
-  to {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  /* No flight. The words still fade in, and the rewrite underline is colour,
-     not movement, so it keeps its full length. index.css crushes every
-     animation to 0.01ms here, hence !important. */
-  .condense-spark {
-    display: none;
-  }
-  .condense-word {
-    animation: notice-fade var(--motion-fast) linear both !important;
-  }
-  .condense-word.is-changed::after {
-    animation-duration: var(--motion-rewrite-underline) !important;
-  }
-
   /* Movement goes; the cue stays. The red edge carries a failure without the
-     nudge. The check and the caption fade in instead of popping or rising.
+     nudge. The caption fades in instead of rising.
      index.css crushes every animation to 0.01ms under reduced motion, so the
      fade needs !important to keep its length. */
   .voice-pill-control[data-pill-state="failed"] {
     animation: none;
   }
-  .pill-success-check,
   .pill-caption {
     animation: notice-fade var(--motion-fast) linear both !important;
   }
@@ -1160,130 +974,6 @@
   pointer-events: none;
 }
 
-/* Preserve LevelBars' canonical fill and sampler. The live-orange boundary
-   keeps its brighter gradient endpoint legible on the light capsule. */
-.voice-pill-levels [data-level-bar] {
-  outline: 1px solid var(--color-ring);
-}
-
-/* Agent Mode (VO-R8 B): violet orbit, satellites, radial level ticks. */
-.agent-orbit {
-  --agent-orbit-period: var(--motion-agent-thinking);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  color: color-mix(in srgb, var(--color-agent-brand) 85%, var(--color-foreground));
-}
-.agent-orbit__ticks {
-  position: absolute;
-  inset: -12px;
-  width: 64px;
-  height: 64px;
-}
-.agent-orbit__ticks line {
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-.agent-orbit__ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 9999px;
-  padding: 2px;
-  background: conic-gradient(from var(--signal-angle), transparent 0 40%, currentColor 80% 100%);
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-}
-.agent-orbit[data-phase="thinking"] .agent-orbit__ring {
-  animation: agent-orbit var(--motion-agent-thinking) linear infinite;
-}
-/* The spin-up uses the shared token for its picked 1.2 s cadence. The
-   dissolve is an ordinary exit: --motion-hero after --motion-slow, which ends
-   at 880 ms, inside useAgentAnswering's AGENT_ANSWERING_MS. */
-.agent-orbit[data-phase="answering"] {
-  --agent-orbit-period: var(--motion-agent-answering);
-}
-.agent-orbit[data-phase="answering"] .agent-orbit__ring {
-  animation:
-    agent-orbit var(--motion-agent-answering) linear infinite,
-    agent-orbit-fade var(--motion-hero) var(--motion-ease-exit) var(--motion-slow) forwards;
-}
-.agent-orbit__satellite {
-  position: absolute;
-  inset: 0;
-  animation: agent-satellite var(--agent-orbit-period) linear infinite;
-}
-.agent-orbit__satellite::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 50%;
-  top: -5px;
-  width: 4px;
-  height: 4px;
-  margin-inline-start: -2px;
-  border-radius: 9999px;
-  background: currentColor;
-  box-shadow: 0 0 6px currentColor;
-}
-.agent-orbit__satellite--b {
-  animation-delay: calc(-0.5 * var(--agent-orbit-period));
-}
-.agent-orbit__satellite--b::before {
-  background: white;
-  border: 1px solid currentColor;
-}
-.voice-pill-control[data-agent-mode="true"][data-pill-state="thinking"] .voice-identity-agent {
-  animation: agent-breathe var(--motion-agent-thinking) var(--motion-ease-ambient) infinite;
-}
-@keyframes agent-orbit {
-  to {
-    --signal-angle: 360deg;
-  }
-}
-@keyframes agent-orbit-fade {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes agent-satellite {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes agent-breathe {
-  50% {
-    transform: scale(1.06);
-  }
-}
-/* Satellites dissolve with the ring, inside the answering owner. Their
-   shared active period keeps the two dots half a cycle apart in both phases. */
-.agent-orbit[data-phase="answering"] .agent-orbit__satellite::before {
-  animation: agent-orbit-fade var(--motion-hero) var(--motion-ease-exit) var(--motion-slow) forwards;
-}
-@media (prefers-reduced-motion: reduce) {
-  .agent-orbit__ring,
-  .agent-orbit__satellite,
-  .voice-pill-control[data-agent-mode="true"] .voice-identity-agent {
-    animation: none !important;
-    transform: none;
-  }
-  .agent-orbit__ring {
-    background: currentColor;
-  }
-  .agent-orbit[data-phase="answering"] .agent-orbit__ring,
-  .agent-orbit[data-phase="answering"] .agent-orbit__satellite::before {
-    /* Keep the opacity exit; outrank the global reduced-motion duration reset. */
-    animation: agent-orbit-fade var(--motion-hero) var(--motion-ease-exit) var(--motion-slow)
-      forwards !important;
-  }
-}
-
 /* The tooltip keeps the shared caption fit/scroll/focus policy. The invisible
    bridge covers its 8px gap so pointer travel into the reading surface stays open. */
 .pill-tooltip-anchor:has(.pill-tooltip)::before {
@@ -1307,11 +997,6 @@
 .dark .voice-pill-control {
   --pill-hairline: rgb(0 0 0 / 0.4);
 }
-/* Ink already separates from light wallpapers; a faint light rim keeps the
-   pill's edge on dark ones without ringing it in white. */
-.voice-pill-control.voice-ink {
-  --pill-hairline: rgb(255 255 255 / 0.12);
-}
 .voice-pill-control[data-pill-state="idle"]:not([data-liquid-fused]) {
   box-shadow:
     0 0 0 1px var(--pill-hairline),
@@ -1325,30 +1010,6 @@
   .processing-signal-glow::after {
   opacity: 0;
   animation: none;
-}
-
-/* Floating recording: elapsed time and its own Stop target beside the meter
-   (VOICE_PILL_FOOTPRINT.recordingTimed). Orange means the mic is open. */
-.voice-pill-clock {
-  flex: none;
-  width: 36px;
-  margin-inline-start: 4px;
-  text-align: center;
-  font: 600 11.5px/1 var(--font-family-sans);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-muted-foreground);
-}
-.voice-pill-stop {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-inline-start: 2px;
-  border-radius: 9999px;
-  background: var(--color-live);
-  color: var(--color-live-foreground);
-  transition: background-color var(--motion-fast) var(--motion-ease-std);
 }
 
 /* VO-R12 A inside the pill (D2). */

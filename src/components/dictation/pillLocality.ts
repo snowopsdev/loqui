@@ -161,24 +161,20 @@ export function usePillLocality(session: PillSession | null, busy: boolean): Pil
   return combinePillLocality(busy ? sessionPillRoutes(session) : [stt, cleanup], t, sealed);
 }
 
-/** Frozen Agent intent and effective destination, never a receipt. */
+/** Where an Agent take sends the screen, or null when screen context is off. */
 export function agentPillCaption(
   session: PillSession | null,
   phase: "listening" | "thinking",
   t: T
-): string {
-  const screen = session?.settings.voiceAgentScreenContext === true;
-  const route = session?.routes?.[screen ? "assistantVision" : "voiceAssistant"];
+): string | null {
+  if (session?.settings.voiceAgentScreenContext !== true) return null;
+  const route = session.routes?.assistantVision;
   const where = !route
     ? t("locality.unknownProvider")
     : route.locality === "remote"
       ? routeProviderLabel(route, t)
       : t(`locality.${route.locality}`);
   return phase === "listening"
-    ? screen
-      ? t("pill.agent.screenContext", { where })
-      : t("pill.agent.listening")
-    : screen
-      ? t("pill.agent.thinkingScreenContext", { where })
-      : t("pill.agent.thinking", { where });
+    ? t("pill.agent.screenContext", { where })
+    : t("pill.agent.thinkingScreenContext", { where });
 }

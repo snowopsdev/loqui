@@ -1,19 +1,18 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { VOICE_INK } from "./voiceInk";
+
+// Matches the bottom offset of .pill-caption in dictation-panel.css.
+const CAPTION_GAP_PX = 8;
 
 export function PillCaption({
   children,
   horizontalDirection,
   elementRef,
-  gapPx = 8,
   role = "status",
   className,
 }: {
   children: ReactNode;
   horizontalDirection: "left" | "right" | "center";
   elementRef?: RefObject<HTMLDivElement | null>;
-  /** Extra clearance for the Agent listening ticks, within the same fixed window. */
-  gapPx?: number;
   /** Tooltip reuses the same bounded reading surface without live announcements. */
   role?: "status" | "tooltip";
   className?: string;
@@ -37,7 +36,7 @@ export function PillCaption({
             ? anchor.x + (anchor.width - width) / 2
             : anchor.x + anchor.width - width;
       const left = `${Math.max(12, Math.min(preferred, window.innerWidth - 12 - width)) - anchor.x}px`;
-      const maxHeight = `${Math.max(0, anchor.y - gapPx - 12)}px`;
+      const maxHeight = `${Math.max(0, anchor.y - CAPTION_GAP_PX - 12)}px`;
       if (placed === `${left} ${maxHeight}`) return;
       placed = `${left} ${maxHeight}`;
       element.style.left = left;
@@ -53,12 +52,11 @@ export function PillCaption({
       clearInterval(timer);
       window.removeEventListener("resize", fit);
     };
-  }, [captionRef, horizontalDirection, children, gapPx]);
+  }, [captionRef, horizontalDirection, children]);
   return (
     <div
       ref={captionRef}
-      className={`pill-caption ${VOICE_INK}${className ? ` ${className}` : ""}`}
-      style={gapPx === 8 ? undefined : { bottom: `calc(100% + ${gapPx}px)` }}
+      className={`pill-caption${className ? ` ${className}` : ""}`}
       tabIndex={0}
       data-direction={horizontalDirection}
       role={role}

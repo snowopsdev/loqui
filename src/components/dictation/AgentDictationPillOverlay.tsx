@@ -19,11 +19,9 @@ import {
   resolveVoicePillDock,
   resolveVoicePillInteraction,
   shouldOfferLiveTranscriptReopen,
-  shouldShowPillRecordingControls,
 } from "../../helpers/voicePillPresentation";
 import { LiquidCancelButton } from "./LiquidCancelButton";
 import { LiveTranscriptPanel, type LiveTranscriptPhase } from "./LiveTranscriptPanel";
-import { RecordingClock } from "./RecordingClock";
 import { useRecordingStartedAt } from "./useRecordingStartedAt";
 import { VoiceModePanelCore, type VoiceModePanelStage } from "./VoiceModePanelCore";
 import { VoicePill, type VoicePillState } from "./VoicePill";
@@ -181,22 +179,8 @@ export default function AgentDictationPillOverlay() {
   // skin's geometry tween, and the pill goes headless while the skin owns the
   // fused surface.
   const [cancelSkinActive, setCancelSkinActive] = useState(false);
-  // This window owns a plain dictation started under the open Agent panel.
-  const recordingControls = shouldShowPillRecordingControls({
-    isRecording,
-    panelOpen: liveTranscript.open,
-    agentMode: false,
-  });
   const stopDictation = () => void window.electronAPI.toggleAgentPanelDictation?.();
-  const cancelPillFootprint = isProcessing
-    ? liveTranscript.open
-      ? VOICE_PILL_FOOTPRINT.idle
-      : VOICE_PILL_FOOTPRINT[processingStage]
-    : !expanded
-      ? VOICE_PILL_FOOTPRINT.idle
-      : recordingControls
-        ? VOICE_PILL_FOOTPRINT.recordingTimed
-        : VOICE_PILL_FOOTPRINT.recording;
+  const cancelPillFootprint = expanded ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle;
   // The shared rule (a mounted transcript locks the pill except while
   // recording) comes from the tested helper; the companion additionally
   // requires main-process consent and no transcript still processing.
@@ -215,11 +199,13 @@ export default function AgentDictationPillOverlay() {
   });
   const label = isRecording
     ? t(micUnavailable ? "app.mic.waitingForMicrophone" : "app.mic.recording")
-    : isProcessing || isPreparing
-      ? t("app.mic.processing")
-      : canReopenLiveTranscript
-        ? t("transcriptionPreview.label")
-        : t("app.mic.clickToSpeak");
+    : isProcessing
+      ? t(`pill.stage.${processingStage}`)
+      : isPreparing
+        ? t("app.mic.processing")
+        : canReopenLiveTranscript
+          ? t("transcriptionPreview.label")
+          : t("app.mic.clickToSpeak");
   const getAudioLevel = useCallback(() => audioLevelRef.current, []);
 
   const activatePill = () => {
@@ -249,9 +235,6 @@ export default function AgentDictationPillOverlay() {
           <VoicePill
             variant={liveTranscript.open ? "panel" : "floating"}
             state={state}
-            label={
-              isProcessing && !liveTranscript.open ? t(`pill.stage.${processingStage}`) : undefined
-            }
             expanded={!liveTranscript.open && expanded}
             collapseToLogo={listeningEntrance.collapseToLogo}
             waveformVisible={listeningEntrance.waveformVisible}
@@ -261,13 +244,10 @@ export default function AgentDictationPillOverlay() {
             showExpandChevron={canReopenLiveTranscript && hovered}
             getAudioLevel={getAudioLevel}
             horizontalDirection={horizontalDirection}
-            role={recordingControls ? "group" : pillInteractive ? "button" : "status"}
+            role={pillInteractive ? "button" : "status"}
             aria-label={label}
             aria-disabled={!pillInteractive}
             onClick={activatePill}
-            clock={<RecordingClock startedAt={recordingStartedAt} />}
-            onStop={recordingControls ? stopDictation : undefined}
-            stopLabel={t("capture.stopRecording")}
           />
           <LiquidCancelButton
             visible={cancelVisible}

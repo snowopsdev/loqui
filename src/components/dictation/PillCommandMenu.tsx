@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import { VOICE_INK } from "./voiceInk";
 
 interface PillCommandMenuProps {
   buttonRef: React.RefObject<HTMLDivElement | null>;
@@ -99,7 +98,7 @@ export function PillCommandMenu({
       onPointerDown={() => {
         keyboardRef.current = false;
       }}
-      className={`${VOICE_INK} absolute bottom-full end-0 mb-3 w-48 origin-bottom-right overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg backdrop-blur-sm animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-(--motion-fast) ease-(--motion-ease-enter) rtl:origin-bottom-left`}
+      className={`absolute bottom-full end-0 mb-3 w-48 origin-bottom-right overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg backdrop-blur-sm animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-1 duration-(--motion-fast) ease-(--motion-ease-enter) rtl:origin-bottom-left`}
       onMouseEnter={() => {
         setWindowInteractivity(true);
       }}

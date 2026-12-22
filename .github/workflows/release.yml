@@ -42,7 +42,11 @@ jobs:
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Install media and isolated X11 test dependencies
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb libx11-dev libxtst-dev libxext-dev
+        run: |
+          # GitHub's default Azure mirror can slow to a crawl and time the job out.
+          sudo sed -i 's#http://azure\.archive\.ubuntu\.com#http://archive.ubuntu.com#' /etc/apt/apt-mirrors.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg xvfb libx11-dev libxtst-dev libxext-dev
       - run: npm ci --ignore-scripts
       - name: Cache pinned Electron download
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

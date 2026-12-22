@@ -3,7 +3,6 @@ import { AlertTriangle, ChevronUp } from "../icons";
 import { cn } from "../lib/utils";
 import { PillWaveform } from "./PillWaveform";
 import { VoiceIdentityIcon } from "./VoiceIdentityIcon";
-import { RESTING_WAVE_SILHOUETTE, WAVEFORM_BAR_COUNT } from "./waveformMath";
 import {
   VOICE_PILL_FOOTPRINT,
   VOICE_PILL_GROW_TRANSITION,
@@ -52,12 +51,6 @@ const LABELLED = new Set<VoicePillState>(["cancelled", "sealedPaused", "meeting"
 // Every working stage is the same circle under the same comet; the stage name
 // stays in the accessible label.
 const WORKING = new Set<VoicePillState>(["thinking", "transcribing", "cleaning"]);
-// Sized from WAVEFORM_BAR_COUNT so a bar-count change can never silently
-// desync the resting silhouette from the live waveform's footprint.
-const RESTING_WAVE_HEIGHTS = Array.from(
-  { length: WAVEFORM_BAR_COUNT },
-  (_, index) => RESTING_WAVE_SILHOUETTE[index % RESTING_WAVE_SILHOUETTE.length]
-);
 
 // Mirrored by .liquid-cancel-skin[data-pill-state] in dictation-panel.css,
 // which redraws this chrome while the cancel skin owns the fused surface —
@@ -117,10 +110,6 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     !collapseToIdentity &&
     (isRecording || hasLabel || expanded || (isPanel && !waveformOnlyWhileRecording));
   const showWaveformSlot = showCompactPill && !hasLabel;
-  const showDivider = showWaveformSlot && waveformVisible && !isRecording && !isUnavailable;
-  // The hidden divider's margins carry the compact pill's 6px icon-to-waveform
-  // gap; a visible divider keeps 4px flanking its 1px rule.
-  const dividerMargin = showWaveformSlot ? (showDivider ? 4 : COMPACT_CONTENT_GAP_PX / 2) : 0;
   const footprint =
     state === "meeting"
       ? VOICE_PILL_FOOTPRINT[meetingInterrupted ? "meetingInterrupted" : "meeting"]
@@ -206,56 +195,29 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
           <span className="pill-stage-label ms-1.5">{label}</span>
         )
       ) : (
-        <>
-          <div
-            className="shrink-0 overflow-hidden bg-border/60"
-            style={{
-              height: showWaveformSlot ? 16 : 20,
-              width: showDivider ? 1 : 0,
-              marginLeft: dividerMargin,
-              marginRight: dividerMargin,
-              opacity: showDivider ? 1 : 0,
-              transition: `width ${VOICE_PILL_GROW_TRANSITION}, margin ${VOICE_PILL_GROW_TRANSITION}, opacity var(--motion-fast) var(--motion-ease-std)`,
-            }}
-          />
-          <div
-            className="voice-pill-waveform relative grid shrink-0 place-items-center overflow-hidden text-foreground"
-            style={{
-              width: showWaveformSlot ? 52 : 0,
-              height: showWaveformSlot ? 24 : 32,
-              transition: `width ${VOICE_PILL_GROW_TRANSITION}, height ${VOICE_PILL_GROW_TRANSITION}`,
-            }}
-          >
-            {isUnavailable ? (
-              showWaveformSlot && <AlertTriangle size={16} aria-hidden="true" />
-            ) : (
-              <>
-                <div
-                  className="voice-pill-levels absolute inset-0 flex items-center justify-center gap-0.75"
-                  style={{ opacity: showDivider ? 1 : 0 }}
-                  aria-hidden="true"
-                >
-                  {RESTING_WAVE_HEIGHTS.map((height, index) => (
-                    <span
-                      key={index}
-                      className="w-0.5 rounded-full bg-current"
-                      style={{ height }}
-                    />
-                  ))}
-                </div>
-                {/* Its sampling loop runs only while listening (DESIGN.md "Motion"). */}
-                <PillWaveform
-                  getLevel={getAudioLevel}
-                  active={isRecording}
-                  className={cn(
-                    "voice-pill-levels absolute inset-0",
-                    showWaveformSlot && waveformVisible && isRecording ? "opacity-100" : "opacity-0"
-                  )}
-                />
-              </>
-            )}
-          </div>
-        </>
+        <div
+          className="voice-pill-waveform relative grid shrink-0 place-items-center overflow-hidden text-foreground"
+          style={{
+            width: showWaveformSlot ? 52 : 0,
+            height: showWaveformSlot ? 24 : 32,
+            marginInlineStart: showWaveformSlot ? COMPACT_CONTENT_GAP_PX : 0,
+            transition: `width ${VOICE_PILL_GROW_TRANSITION}, margin ${VOICE_PILL_GROW_TRANSITION}, height ${VOICE_PILL_GROW_TRANSITION}`,
+          }}
+        >
+          {isUnavailable ? (
+            showWaveformSlot && <AlertTriangle size={16} aria-hidden="true" />
+          ) : (
+            /* Its sampling loop runs only while listening (DESIGN.md "Motion"). */
+            <PillWaveform
+              getLevel={getAudioLevel}
+              active={isRecording}
+              className={cn(
+                "voice-pill-levels absolute inset-0",
+                showWaveformSlot && waveformVisible && isRecording ? "opacity-100" : "opacity-0"
+              )}
+            />
+          )}
+        </div>
       )}
 
       {countdown ? (

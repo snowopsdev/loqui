@@ -11,10 +11,8 @@ const readDictationStyles = () =>
   fs.readFileSync(path.join(sourceRoot, "src/index.css"), "utf8") +
   fs.readFileSync(path.join(sourceRoot, "src/styles/dictation-panel.css"), "utf8");
 
-// The pill stacks the resting silhouette and the live waveform, both sized
-// from the shared bar count.
 const totalWaveBars = async () =>
-  (await import("../../src/components/dictation/waveformMath.ts")).WAVEFORM_BAR_COUNT * 2;
+  (await import("../../src/components/dictation/waveformMath.ts")).WAVEFORM_BAR_COUNT;
 const countBars = (html) => (html.match(/rounded-full bg-current/g) || []).length;
 
 // The pill's rendered footprints are a native-window contract (see

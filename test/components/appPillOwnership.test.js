@@ -195,6 +195,38 @@ test("push idle App names Hold and the route as plain text", async (t) => {
   assert.match(html, /aria-label="Hold .* to talk[^"<>]*Speech:/);
 });
 
+for (const [stage, name] of [
+  ["transcribing", "Transcribing"],
+  ["cleaning", "Cleaning up"],
+])
+  test(`${stage} accessible label names the stage and its frozen recipient`, async (t) => {
+    const remote = (id) => ({
+      id,
+      locality: "remote",
+      providerId: "anthropic",
+      provider: "Anthropic",
+      state: { status: "ready" },
+    });
+    const { html } = await renderApp(t, {
+      isProcessing: true,
+      processingStage: stage,
+      activeSession: {
+        routes: {
+          dictationStt: remote("dictationStt"),
+          dictationCleanup: remote("dictationCleanup"),
+        },
+        settings: { useCleanupModel: true },
+        intents: {},
+      },
+    });
+    assert.match(
+      html,
+      new RegExp(
+        `aria-label="${name}[^"<>]*Speech: Sends to Anthropic[^"<>]*Cleanup: Sends to Anthropic`
+      )
+    );
+  });
+
 test("recording accessible tooltip uses the frozen recipient while live Settings stay device", async (t) => {
   const route = {
     id: "dictationStt",

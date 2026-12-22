@@ -2,54 +2,38 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { renderStatic } = require("../helpers/harness/reactSsr");
 
-test("mounted answering hook resets on early finish/new thinking and the real pill glows only while thinking", async (t) => {
+test("mounted answering hook resets on early finish/new thinking and never restarts", async (t) => {
   const React = require("react");
   const { createRoot } = require("react-dom/client");
   const { installBrowserGlobals, installHookDom } = require("../lib/rendererTestHarness");
-  const { installTree } = require("../helpers/harness/fakeDomTree");
   let root;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
   });
   installBrowserGlobals(t);
-  installHookDom(t);
-  const tree = installTree();
+  const container = installHookDom(t);
   const { useAgentAnswering, AGENT_ANSWERING_MS } =
     await import("../../src/hooks/useAgentAnswering.ts");
-  const { VoicePill } = await import("../../src/components/dictation/VoicePill.tsx");
-  root = createRoot(tree.container);
+  root = createRoot(container);
   let answering;
   function Harness({ thinking, busy }) {
     answering = useAgentAnswering(thinking, busy);
-    return React.createElement(VoicePill, {
-      variant: "floating",
-      state: thinking ? "thinking" : "idle",
-      agentMode: true,
-      getAudioLevel: () => 0,
-    });
+    return null;
   }
   const render = (thinking, busy) =>
     React.act(async () => root.render(React.createElement(Harness, { thinking, busy })));
-  const glowing = () =>
-    tree.find((n) => n.attributes?.class === "processing-signal-glow").attributes["data-active"] ===
-    "true";
   await render(true, true);
-  assert.equal(glowing(), true);
   await render(false, true);
   assert.equal(answering, true);
-  assert.equal(glowing(), false, "the first token ends the glow");
   await render(false, false);
   assert.equal(answering, false);
-  assert.equal(glowing(), false);
   await render(true, true);
   assert.equal(answering, false);
-  assert.equal(glowing(), true);
   await render(false, true);
   await React.act(
     async () => new Promise((resolve) => setTimeout(resolve, AGENT_ANSWERING_MS + 30))
   );
-  assert.equal(answering, false);
-  assert.equal(glowing(), false, "does not restart after answering");
+  assert.equal(answering, false, "does not restart after answering");
 });
 
 test("the violet glow never wraps an owned Undo/outcome capsule", async () => {

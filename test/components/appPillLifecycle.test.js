@@ -309,6 +309,7 @@ test("App retains original destinations through audio, banked consumption/busy, 
   await React.act(async () => tree.props(tooltipAnchor()).onMouseLeave());
   assert.match(pillRoute().label, /Anthropic/);
   await updateSettings();
+  assert.match(pill().attributes["aria-label"], /^Recording.*Anthropic/);
   assert.equal(pillRoute().locality, "remote");
   await render({ isRecording: false, isProcessing: true, processingStage: "cleaning" });
   assert.match(pillRoute().label, /Anthropic/);
@@ -326,6 +327,11 @@ test("App retains original destinations through audio, banked consumption/busy, 
   assert.equal(globalThis.__pillAppAssistant.pendingCommand, null);
   await React.act(async () => globalThis.__pillAppAssistant.setBusy(true));
   assert.equal(globalThis.__pillAppAssistant.activeOperation, operation);
+  assert.match(
+    pill().attributes["aria-label"],
+    /^Voice Assistant.*Agent: Sends to Anthropic.*Screen context: Sends to OpenAI/,
+    "the busy Agent names its frozen route"
+  );
   assert.equal(pill().attributes.role, "status", "banked panel currently owns input");
   const presence = tree.find((n) => n.attributes?.class?.includes("assistant-pill-presence"));
   await React.act(async () => tree.props(presence).onMouseEnter());

@@ -199,11 +199,13 @@ export default function AgentDictationPillOverlay() {
   });
   const label = isRecording
     ? t(micUnavailable ? "app.mic.waitingForMicrophone" : "app.mic.recording")
-    : isProcessing || isPreparing
-      ? t("app.mic.processing")
-      : canReopenLiveTranscript
-        ? t("transcriptionPreview.label")
-        : t("app.mic.clickToSpeak");
+    : isProcessing
+      ? t(`pill.stage.${processingStage}`)
+      : isPreparing
+        ? t("app.mic.processing")
+        : canReopenLiveTranscript
+          ? t("transcriptionPreview.label")
+          : t("app.mic.clickToSpeak");
   const getAudioLevel = useCallback(() => audioLevelRef.current, []);
 
   const activatePill = () => {

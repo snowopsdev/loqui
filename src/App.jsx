@@ -660,6 +660,25 @@ export default function App() {
             : pillStage === "sealedPaused"
               ? t("pill.stage.paused")
               : undefined;
+  // The pill shows neither the stage nor the route, so its label names both.
+  const withRoute = (text) => [text, pillLocality.routeLine].filter(Boolean).join(" · ");
+  const pillAriaLabel =
+    pillStage === "meeting"
+      ? t("meetingRecorder.groupAria")
+      : pillStage === "transcribing" || pillStage === "cleaning"
+        ? withRoute(stageLabel)
+        : stageLabel
+          ? stageLabel
+          : canReopenLiveTranscript
+            ? t("transcriptionPreview.label")
+            : assistant.mounted
+              ? // A dictation under the open Agent panel belongs to the companion.
+                pillSession?.agentOnly || pillSession?.intents?.voiceAgentRequested
+                ? withRoute(t("settingsPage.agentConfig.title"))
+                : t("settingsPage.agentConfig.title")
+              : liveTranscript.mounted
+                ? t("transcriptionPreview.label")
+                : micTooltipLabel;
   const pillCaption =
     pillStage === "cancelled" && cancelled.remoteAlreadySent
       ? disclosureCopy(cancelled.remoteAlreadySent, t)
@@ -927,18 +946,7 @@ export default function App() {
               horizontalDirection={voiceHorizontalDirection}
               role={pillStage === "meeting" ? "group" : pillIsInteractive ? "button" : "status"}
               tabIndex={pillIsInteractive ? 0 : undefined}
-              aria-label={
-                pillStage === "meeting"
-                  ? t("meetingRecorder.groupAria")
-                  : (stageLabel ??
-                    (canReopenLiveTranscript
-                      ? t("transcriptionPreview.label")
-                      : assistant.mounted
-                        ? t("settingsPage.agentConfig.title")
-                        : liveTranscript.mounted
-                          ? t("transcriptionPreview.label")
-                          : micTooltipLabel))
-              }
+              aria-label={pillAriaLabel}
               onMouseDown={(e) => {
                 if (anyPanelMounted) {
                   setHasDragged(false);
